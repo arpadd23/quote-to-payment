@@ -1,0 +1,14 @@
+3 runs each, gzip; the median run by performance score is kept.
+
+| Page | Form factor | Performance | Accessibility | Best practices | SEO | LCP | CLS | Transfer |
+|---|---|---|---|---|---|---|---|---|
+| index.html | mobile | 98 (runs 98, 98, 98) | 100 | 100 | 100 | 0.90 s | 0 | 264 KiB |
+| index.html | desktop | 100 (runs 100, 100, 100) | 100 | 100 | 100 | 0.41 s | 0 | 264 KiB |
+| en.html | mobile | 95 (runs 95, 95, 98) | 100 | 100 | 100 | 2.51 s | 0 | 232 KiB |
+| en.html | desktop | 100 (runs 100, 100, 100) | 100 | 100 | 100 | 0.41 s | 0 | 248 KiB |
+
+index.html mobile: below 0.9: max-potential-fid (0.62), unused-javascript (0.5), cache-insight (0.5), forced-reflow-insight (0), network-dependency-tree-insight (0), render-blocking-insight (0); report design/quality/lighthouse-index-mobile-gzip.report.html
+index.html desktop: below 0.9: unused-javascript (0), cache-insight (0), forced-reflow-insight (0), network-dependency-tree-insight (0), render-blocking-insight (0); report design/quality/lighthouse-index-desktop-gzip.report.html
+en.html mobile: below 0.9: largest-contentful-paint (0.89), max-potential-fid (0.63), unused-javascript (0), cache-insight (0), network-dependency-tree-insight (0), render-blocking-insight (0); report design/quality/lighthouse-en-mobile-gzip.report.html
+en.html desktop: below 0.9: unused-javascript (0), cache-insight (0), forced-reflow-insight (0), network-dependency-tree-insight (0), render-blocking-insight (0); report design/quality/lighthouse-en-desktop-gzip.report.html
+QUALITY FAILED: a target is missed (mobile performance 90, LCP under 2.5 s, CLS under 0.1).

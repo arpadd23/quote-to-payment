@@ -1,0 +1,274 @@
+// Accessibility checks in a real browser, on the built pages served under a sub-path, both
+// languages: headings, landmarks, names of every control, the keyboard path through the page
+// and its visible focus, operating every kind of action by keyboard (the edit state included),
+// the live region, status dots beside words, and text at 200 percent. Run after a build:
+// node design/a11y.mjs. Prints one line per check; exits 1 if any fails.
+// What it cannot judge (how a screen reader voices the page) is listed in
+// design/quality/accessibility.md.
+
+import { chromium } from 'playwright';
+import { cardWith, dayOf, nextDay, openPage, pageProblems, settle } from './browser.mjs';
+import { serve } from './serve.mjs';
+
+const { server, origin, base } = await serve();
+const browser = await chromium.launch();
+const problems = [];
+const results = [];
+
+function record(check, ok, detail = '') {
+  results.push({ check, ok, detail });
+}
+
+/** The focused element, described. */
+async function focused(page) {
+  return page.evaluate(() => {
+    const el = document.activeElement;
+    if (!el || el === document.body) return null;
+    const style = getComputedStyle(el);
+    const rect = el.getBoundingClientRect();
+    return {
+      tag: el.tagName.toLowerCase(),
+      name: (el.getAttribute('aria-label') || el.textContent || '').trim().replace(/[ ]+/g, ' ').slice(0, 50),
+      outline: style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2,
+      visible: rect.width > 0 && rect.height > 0,
+      key: el.id || `${el.tagName}:${(el.textContent || '').trim().slice(0, 30)}:${Math.round(rect.top + window.scrollY)}:${Math.round(rect.left)}`,
+    };
+  });
+}
+
+async function structure(page, label, lang) {
+  const found = await page.evaluate(() => {
+    const headings = [...document.querySelectorAll('h1, h2, h3, h4, h5, h6')]
+      .filter((h) => h.offsetParent !== null || getComputedStyle(h).position === 'absolute')
+      .map((h) => Number(h.tagName[1]));
+    const jumps = headings.filter((level, i) => i > 0 && level > headings[i - 1] + 1).length;
+    const count = (selector) => document.querySelectorAll(selector).length;
+    const dots = [...document.querySelectorAll('.dot')];
+    // Words beside a dot: in its own element, or in the row or station it marks.
+    const bareDots = dots.filter((dot) => {
+      const holder = dot.parentElement?.textContent?.trim() ? dot.parentElement : dot.closest('li, tr, p, div');
+      return dot.getAttribute('aria-hidden') !== 'true' || (holder?.textContent ?? '').trim() === '';
+    }).length;
+    const positiveTabindex = [...document.querySelectorAll('[tabindex]')].filter((el) => Number(el.getAttribute('tabindex')) > 0).length;
+    return {
+      h1: count('h1'),
+      firstHeading: headings[0],
+      jumps,
+      main: count('main'),
+      banner: count('body > div > header, body header.header'),
+      footer: count('footer'),
+      nav: count('nav'),
+      lang: document.documentElement.lang,
+      dots: dots.length,
+      bareDots,
+      positiveTabindex,
+    };
+  });
+  record(`${label}: one h1, headings start at h1 and never skip a level`, found.h1 === 1 && found.firstHeading === 1 && found.jumps === 0, JSON.stringify({ h1: found.h1, jumps: found.jumps }));
+  record(`${label}: landmarks (header, main, footer, nav)`, found.main === 1 && found.banner >= 1 && found.footer === 1 && found.nav >= 1, JSON.stringify({ main: found.main, footer: found.footer, nav: found.nav }));
+  record(`${label}: page language is ${lang}`, found.lang === lang, found.lang);
+  record(`${label}: every status dot is hidden from screen readers and sits beside words`, found.bareDots === 0, `${found.dots} dots, ${found.bareDots} bare`);
+  record(`${label}: no positive tabindex (tab order is document order)`, found.positiveTabindex === 0, String(found.positiveTabindex));
+
+  // Every control has an accessible name, from the browser's own accessibility tree.
+  const cdp = await page.context().newCDPSession(page);
+  const { nodes } = await cdp.send('Accessibility.getFullAXTree');
+  // Not 'group': Chromium maps every <details> to an unnamed group, and its <summary> is what
+  // names the disclosure. The page's own role=group elements are named (checked in e2e text).
+  const roles = new Set(['button', 'link', 'textbox', 'combobox', 'switch', 'tab', 'checkbox', 'radio', 'spinbutton', 'searchbox', 'region', 'form', 'navigation', 'tabpanel', 'article']);
+  const unnamed = nodes
+    .filter((node) => !node.ignored && roles.has(node.role?.value) && !(node.name?.value ?? '').trim())
+    .map((node) => node.role.value);
+  record(`${label}: every control, form field and named region has an accessible name`, unnamed.length === 0, unnamed.join(', ') || `${nodes.length} nodes`);
+  await cdp.detach();
+}
+
+/** Tabs through the whole page and checks that every visible control is reached, each with a visible focus ring. */
+async function tabPath(page, label) {
+  // On a fresh page the first Tab lands on the skip link.
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForSelector('.header__day-number');
+  await settle(page);
+  await page.keyboard.press('Tab');
+  const first = await focused(page);
+  record(`${label}: the first Tab stop is the skip link, shown with the focus ring`, first?.tag === 'a' && /Ugrás|Skip/.test(first?.name ?? '') && first.outline, first?.name);
+  // Then day 1, walked from the top.
+  await nextDay(page);
+  await page.locator('.skip-link').focus();
+  const seen = [await focused(page)];
+  const keys = new Set([seen[0].key]);
+  for (let i = 0; i < 400; i++) {
+    await page.keyboard.press('Tab');
+    const now = await focused(page);
+    if (!now) break;
+    if (keys.has(now.key)) break;
+    keys.add(now.key);
+    seen.push(now);
+  }
+  // The walk's first stop was focused from code, which shows no ring by design (:focus-visible);
+  // its ring under the keyboard is checked above.
+  const noRing = seen.slice(1).filter((f) => !f.outline).map((f) => `${f.tag} "${f.name}"`);
+  const reachable = await page.evaluate(() =>
+    [...document.querySelectorAll('a[href], button, select, input, summary, [role=textbox], [tabindex="0"]')].filter((el) => {
+      const rect = el.getBoundingClientRect();
+      // A field inside a closed disclosure is not shown and not reachable until it opens.
+      const closed = el.closest('details:not([open])') !== null && el.tagName !== 'SUMMARY';
+      return !closed && rect.width > 0 && rect.height > 0 && getComputedStyle(el).visibility !== 'hidden' && el.getAttribute('tabindex') !== '-1';
+    }).length,
+  );
+  record(`${label}: Tab reaches every visible control (${seen.length} of ${reachable})`, seen.length >= reachable, seen.slice(0, 6).map((f) => f.name).join(' > '));
+  record(`${label}: every focused control shows the focus ring`, noRing.length === 0, noRing.slice(0, 5).join('; '));
+}
+
+async function keyboardOperation(page, label) {
+  const press = async (locator, key = 'Enter') => {
+    await locator.focus();
+    await page.keyboard.press(key);
+    await settle(page);
+  };
+  // Day 0: the Promotion, by Enter.
+  const promote = await cardWith(page, /^Mehet magától[?]/);
+  await press(promote.getByRole('button', { name: 'Mehet magától', exact: true }));
+  record(`${label}: a Promotion is decided with Enter`, (await cardWith(page, /^Mehet magától[?]/)) === undefined);
+  // Next day, by Space.
+  await press(page.locator('[data-primary="next-day"]'), ' ');
+  record(`${label}: "Következő nap" works with Space`, (await dayOf(page)) === 1, `day ${await dayOf(page)}`);
+  record(`${label}: focus stays on the day button after the day`, (await focused(page))?.name.includes('Következő nap') === true, (await focused(page))?.name);
+
+  // The edit state by keyboard: open, type, leave with Escape, open again, send with Enter.
+  const message = await cardWith(page, /Jóváhagyom és elküldöm/);
+  const id = await message.getAttribute('data-proposal');
+  const card = page.locator(`[data-proposal="${id}"]`);
+  await press(card.getByRole('button', { name: 'Szerkesztem' }));
+  const inBody = await page.evaluate(() => document.activeElement?.classList.contains('editor__body') === true);
+  record(`${label}: opening the edit puts the caret into the message`, inBody);
+  await page.keyboard.type(' Köszönjük.');
+  await page.keyboard.press('Escape');
+  await settle(page);
+  const afterEscape = await focused(page);
+  record(`${label}: Escape leaves the edit and returns focus to "Szerkesztem"`, (await card.locator('.editor').count()) === 0 && afterEscape?.name === 'Szerkesztem', afterEscape?.name);
+  await press(card.getByRole('button', { name: 'Szerkesztem' }));
+  await page.keyboard.type(' Köszönjük.');
+  await page.keyboard.press('Shift+Tab');
+  const inSubject = await page.evaluate(() => document.activeElement?.classList.contains('editor__subject') === true);
+  record(`${label}: Shift+Tab moves from the message to the subject`, inSubject);
+  await page.keyboard.press('Enter');
+  await settle(page);
+  record(`${label}: Enter in the subject sends the edited message`, (await page.locator(`.proposal-list > li:not(.is-leaving) > [data-proposal="${id}"]`).count()) === 0);
+  record(`${label}: focus lands on the next Proposal or the list heading after a Decision`, (await focused(page)) !== null, (await focused(page))?.name);
+
+  // A reply with an agreed Amount, by keyboard: the disclosure, the field, the verdict.
+  while ((await dayOf(page)) < 9) await nextDay(page);
+  const counter = await cardWith(page, /reggelizőterem/);
+  await press(counter.locator('summary'));
+  const field = counter.getByLabel('Megegyezett nettó összeg');
+  await field.focus();
+  await page.keyboard.type('527 760');
+  await counter.locator('.agreed__sums').getByText(/670.255.Ft/).waitFor();
+  record(`${label}: the agreed net Amount field is labelled and previews gross by typing`, true);
+  await press(counter.getByRole('button', { name: 'Megnyertük' }));
+  record(`${label}: "Megnyertük" works by keyboard`, (await cardWith(page, /reggelizőterem/)) === undefined);
+}
+
+async function liveRegion(page, label) {
+  await page.evaluate(() => {
+    window.__said = [];
+    const region = document.querySelector('[role=status]');
+    new MutationObserver(() => window.__said.push(region.textContent)).observe(region, { childList: true, characterData: true, subtree: true });
+  });
+  const start = await dayOf(page);
+  for (let i = 0; i < 3; i++) await nextDay(page);
+  // Decisions in between must not repeat the day's sentence.
+  const send = await cardWith(page, /Jóváhagyom és elküldöm/);
+  if (send) {
+    await send.getByRole('button', { name: 'Jóváhagyom és elküldöm' }).click();
+    await settle(page);
+  }
+  const said = await page.evaluate(() => window.__said.filter((text, i, all) => text !== all[i - 1]));
+  const sentences = said.filter((text) => text.trim() !== '');
+  const days = sentences.map((text) => /-?[0-9]+/.exec(text)?.[0]);
+  const expected = [start + 1, start + 2, start + 3].map(String);
+  record(
+    `${label}: the live region says each new day and its new Proposals once`,
+    JSON.stringify(days) === JSON.stringify(expected) && sentences.every((s) => /javaslat|proposal/.test(s)),
+    sentences.join(' | '),
+  );
+}
+
+async function resize(page, label) {
+  // The visitor's own default text size at 200 percent (32px instead of 16px), as a browser's
+  // text-size setting or text-only zoom sets it: every rem and em on the page doubles.
+  const cdp = await page.context().newCDPSession(page);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
+    await page.waitForTimeout(300);
+    const found = await pageProblems(page);
+    const size = await page.evaluate(() => getComputedStyle(document.querySelector('main p') ?? document.body).fontSize);
+    record(`${label}: text at 200% (default size 32px) at ${width}px, nothing cut off, no sideways scroll`, found.length === 0, `body text ${size}; ${found.join('; ')}`);
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } });
+  }
+  await cdp.detach();
+  // Browser zoom to 200%: the same page at half the width.
+  await page.setViewportSize({ width: 640, height: 450 });
+  const zoomed = await pageProblems(page);
+  record(`${label}: 1280px zoomed to 200% (640 CSS px)`, zoomed.length === 0, zoomed.join('; '));
+}
+
+async function phoneTabs(page, label) {
+  await page.locator('#proposals-tab').focus();
+  await page.keyboard.press('ArrowRight');
+  const after = await page.evaluate(() => document.activeElement?.id);
+  await page.keyboard.press('End');
+  const end = await page.evaluate(() => document.activeElement?.id);
+  await page.keyboard.press('Home');
+  const home = await page.evaluate(() => document.activeElement?.id);
+  record(`${label}: the phone tabs move with arrow keys, Home and End`, after === 'briefing-tab' && end === 'ledger-tab' && home === 'proposals-tab', `${after}, ${end}, ${home}`);
+  const panelVisible = await page.locator('#proposals-region').isVisible();
+  record(`${label}: the selected tab shows its panel`, panelVisible);
+}
+
+try {
+  for (const [file, lang] of [
+    ['index.html', 'hu'],
+    ['en.html', 'en'],
+  ]) {
+    const { page, context } = await openPage(browser, { base, origin, file, width: 1440, problems });
+    await structure(page, `${lang} 1440 day 0`, lang);
+    await nextDay(page);
+    await structure(page, `${lang} 1440 day 1`, lang);
+    await tabPath(page, `${lang} 1440 day 1`);
+    await context.close();
+  }
+  {
+    const { page, context } = await openPage(browser, { base, origin, file: 'index.html', width: 1440, problems });
+    await keyboardOperation(page, 'hu 1440');
+    await liveRegion(page, 'hu 1440');
+    await resize(page, 'hu');
+    await context.close();
+  }
+  {
+    const { page, context } = await openPage(browser, { base, origin, file: 'index.html', width: 390, height: 844, problems });
+    await nextDay(page);
+    await structure(page, 'hu 390 day 1', 'hu');
+    await tabPath(page, 'hu 390 day 1');
+    await phoneTabs(page, 'hu 390');
+    await context.close();
+  }
+  {
+    const { page, context } = await openPage(browser, { base, origin, file: 'en.html', width: 1440, problems });
+    await resize(page, 'en');
+    await context.close();
+  }
+} catch (error) {
+  problems.push(error instanceof Error ? (error.stack ?? error.message) : String(error));
+} finally {
+  await browser.close();
+  server.close();
+}
+
+for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.check}${r.detail ? `  [${r.detail}]` : ''}`);
+for (const p of problems) console.log(`PROBLEM  ${p}`);
+const failed = results.filter((r) => !r.ok).length + problems.length;
+console.log(failed === 0 ? `A11Y PASSED: ${results.length} checks.` : `A11Y FAILED: ${failed} of ${results.length} checks or problems.`);
+process.exitCode = failed === 0 ? 0 : 1;

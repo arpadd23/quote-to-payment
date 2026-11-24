@@ -1,0 +1,103 @@
+// What the browser checks share: opening a page of the built demo with every problem the
+// page could show collected, and driving it the way a visitor does.
+
+/** Text that must never reach the visitor: a lost value, a broken number, a raw slot. */
+export const BAD_TEXT = /undefined|NaN|[[]object|[{][a-zA-Z]+[}]/;
+
+/**
+ * Opens `file` under `base` in a fresh context. Every console error or warning, page error,
+ * failed response and request that leaves `origin` is pushed onto `problems`.
+ */
+export async function openPage(browser, { base, origin, file, width, height = 900, theme = 'dark', reducedMotion = 'reduce', problems }) {
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion });
+  await context.addInitScript((value) => {
+    try {
+      window.localStorage.setItem('theme', value);
+    } catch {}
+  }, theme);
+  const page = await context.newPage();
+  const label = `${file} ${width} ${theme}`;
+  page.on('console', (message) => {
+    if (message.type() === 'error' || message.type() === 'warning') problems.push(`${label}: console ${message.type()}: ${message.text()}`);
+  });
+  page.on('pageerror', (error) => problems.push(`${label}: page error: ${error.message}`));
+  page.on('request', (request) => {
+    if (!request.url().startsWith(origin)) problems.push(`${label}: request left the server: ${request.url()}`);
+  });
+  page.on('response', (response) => {
+    if (response.status() >= 400) problems.push(`${label}: ${response.status()} ${response.url()}`);
+  });
+  await page.goto(base + file, { waitUntil: 'networkidle' });
+  await page.waitForSelector('.header__day-number');
+  await page.evaluate(() => document.fonts.ready);
+  return { page, context, label };
+}
+
+/** Waits until no command runs and the list has closed up after a Decision. */
+export async function settle(page) {
+  await page.waitForFunction(() => document.querySelector('main')?.dataset['busy'] === 'false', null, { timeout: 60_000 });
+  await page.waitForFunction(() => !document.querySelector('.is-leaving'));
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+export async function dayOf(page) {
+  const text = await page.locator('.header__day-number').innerText();
+  const match = /-?[0-9]+/.exec(text);
+  return match ? Number(match[0]) : Number.NaN;
+}
+
+/** Presses the primary "next day" button and waits for the day to be played. */
+export async function nextDay(page) {
+  const before = await dayOf(page);
+  await page.locator('[data-primary="next-day"]').click();
+  await page.waitForFunction((day) => {
+    const text = document.querySelector('.header__day-number')?.textContent ?? '';
+    return !text.startsWith(`${day}.`) && !text.endsWith(` ${day}`);
+  }, before);
+  await settle(page);
+}
+
+/** The visible Proposal cards, top to bottom. */
+export function cards(page) {
+  return page.locator('.proposal-list > li:not(.is-leaving) > article[data-proposal]');
+}
+
+/** The first card whose text matches, or undefined. */
+export async function cardWith(page, pattern) {
+  const all = cards(page);
+  const count = await all.count();
+  for (let i = 0; i < count; i++) {
+    const card = all.nth(i);
+    if (pattern.test(await card.innerText())) return card;
+  }
+  return undefined;
+}
+
+/** What is wrong with the page right now: sideways scroll, bad text, focus lost to the body. */
+export async function pageProblems(page, { afterAction = false } = {}) {
+  return page.evaluate(
+    ({ bad, afterAction }) => {
+      const found = [];
+      const overflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+      if (overflow > 0) found.push(`page scrolls sideways by ${overflow}px`);
+      const text = document.body.innerText;
+      const match = new RegExp(bad).exec(text);
+      if (match) found.push(`page text shows "${match[0]}" near "${text.slice(Math.max(0, match.index - 40), match.index + 40)}"`);
+      // Text wider than its own box: a long job title or customer name that does not wrap.
+      for (const element of document.querySelectorAll('main *, header *')) {
+        const style = getComputedStyle(element);
+        if (style.display === 'inline' || style.display === 'contents' || element.clientWidth === 0) continue;
+        if (style.overflowX !== 'visible' || element.closest('.money__scroll, .tabs')) continue;
+        if (element.scrollWidth > element.clientWidth + 1) {
+          found.push(`text overflows its box: <${element.tagName.toLowerCase()} class="${element.className}"> by ${element.scrollWidth - element.clientWidth}px`);
+          break;
+        }
+      }
+      if (afterAction && (document.activeElement === null || document.activeElement === document.body)) {
+        found.push('focus fell back to the page body');
+      }
+      return found;
+    },
+    { bad: BAD_TEXT.source, afterAction },
+  );
+}

@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "meta": {
+    "source": "none",
+    "language": "hu",
+    "promptVersion": "067b8c33c4c183",
+    "models": {
+      "reading": "",
+      "wording": ""
+    },
+    "answeredBy": [],
+    "recordedOn": "",
+    "transport": "none",
+    "tokens": {
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cacheCreationInputTokens": 0,
+      "cacheReadInputTokens": 0
+    },
+    "costUsd": null,
+    "prices": {},
+    "pricesSource": "",
+    "durationMs": 0,
+    "counts": {
+      "readings": 0,
+      "wordings": 0,
+      "wordingsLeftOut": 0
+    }
+  },
+  "readings": [],
+  "wordings": []
+}

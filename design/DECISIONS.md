@@ -1,0 +1,197 @@
+# Design decisions (slice 7a)
+
+Visual and wording decisions the design system and the page plan did not settle, each with the reason and what was rejected. Read with [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) and [PAGE_PLAN.md](PAGE_PLAN.md). Items marked **confirm** need the brain or the Owner.
+
+## Departures from the page plan (confirm)
+
+1. **"Vegye vissza" became "Visszaveszem".** The plan's "Vegye vissza" is formal (magázó); every other string on the page speaks to the visitor informally ("Rád vár", "Ma nincs mit jóváhagynod", "Nyomd meg") and the other Proposal buttons are first person ("Jóváhagyom és elküldöm", "Szerkesztem", "Nem küldöm"). The accessible name is "Visszaveszem jóváhagyásra: <Category>". Rejected: keeping a single formal string in an informal page.
+2. **Category names in words, not digits.** "Első ajánlat-emlékeztető", not "1. ajánlat-emlékeztető". In a sentence a digit forces the article choice ("az 1.", "a 2."), which the strings cannot know; words avoid the article entirely and read better in headings. English: "First quote follow-up".
+3. **No middle-dot meta strings.** The plan's sketch joins things with "·" ("Hűsfalvi Klíma Kft. · demó, kitalált adatokkal", "7 · 3 412 600 Ft"). The page sets them as separate elements instead: the company name as the `h1` with the note beside it in muted text; each station shows its Amount on one line and its count ("7 árajánlat") on the next.
+4. **Money path station labels have a one-line note** under the count ("még nem dőlt el", "határidőn belül", "a ki nem fizetett rész", "a főkönyv nyitása óta"). The plan gives only the five names; without the notes "Kiállított számla" and "Befizetve" are ambiguous (not yet due? paid since when?).
+5. **The repeated "Következő nap" in the empty state is a quiet button**, not a second primary, to keep "one primary button per view". On a phone the primary is always visible in the bottom bar anyway.
+6. **The agreed net Amount field sits behind a disclosure** ("Más összegben állapodtatok meg?") on every reply card. Shown open, it added a form field to every reply, including the two hostile ones, and made the middle column heavy. It opens by itself when it already has text, or when "Megnyertük" is pressed with an invalid value.
+7. **English heading of the band is "The money path"**, the glossary's own phrase.
+8. **The Approval line shows the run as "4/5 szerkesztés nélkül jóváhagyva"** at 13px beside the mode, and one legend line under the five rows explains the number and the threshold once.
+
+## Layout
+
+- **Desktop (1024 and wider):** three columns at `1fr / 1.7fr / 1.05fr`, separated by hairlines, the middle one widest because that is where the visitor acts and where the message box needs about 70 characters per line. From 1024 to 1279 the column padding drops from 32 to 24px.
+- **768 to 1023 (not in the plan):** two columns, Briefing beside Proposals, the Ledger full width underneath (capped at 72ch). Rejected: the phone tabs at 768 (wastes the width) and three squeezed columns (the message box falls under 300px).
+- **Under 768:** the plan's tabs (Rád vár, Összefoglaló, Főkönyv), built as an ARIA tablist with arrow, Home and End keys; region headings are visually hidden there because the tab names the region. The primary button moves to a fixed bottom bar (it stays in the header's DOM, so tab order does not change). Rejected: a separate mobile-only button (two primaries in the DOM).
+- **Money path:** five columns on one hairline track with a dot per station; the line stops at the last station, so the path visibly ends at "Befizetve". Amounts are 26px from 1280, 20px from 1024, 17px from 768 to 1023 (all five stations fit), and on phones the strip scrolls inside itself with snap points. The strip becomes a focusable, labelled region only while it actually scrolls.
+- **Ledger days before Demo day 0** show the date and "a demó előtt" instead of a negative day number.
+- **No cards.** Proposals are separated by hairlines; the only boxed things are the message box (design system), the Reading (a `--sunken` panel with a hairline, no radius, to set the model's claim apart from the customer's words), and the two warnings.
+
+## Type and colour
+
+- **Plex Mono at 0.93em** inside running text. At the same pixel size Plex Mono sets visibly larger and heavier than Plex Sans; 0.93 evens them in a line. Big figures keep their set size relative to their parent.
+- **Counts are mono too**, not only Amounts and dates: they are numbers the code computed from the Ledger, which is the rule the design system states ("mono means a number the code owns").
+- **Mono is weight 500 only** (`font-synthesis: none`), the one file the site ships. The Mono file is Latin only; Hungarian month names need nothing beyond Latin-1, so no Latin-Extended Mono file was needed.
+- **Status dots:** hollow ring in `--muted` for "asks first" and "open quote"; filled `--soft` for "goes alone" and neutral stations; `--amber` for overdue; `--central-ink` for paid; `--signal` only for "the text tried to instruct the system" and the Number guard refusal. Every dot sits beside words that say the same thing. Rejected: accent for "goes alone" (accent means "you can press this").
+- **Overdue and paid Amounts are coloured** on the money path (amber, paid green). Everything else is text on background.
+- **Warnings** (instruction attempt, refused edit) are a `--sunken` panel with a signal dot. Rejected: a coloured left stripe, which doubled the signal and read as a generic callout.
+
+## Tokens added (all in `src/ui/styles/tokens.css`, marked "added")
+
+| Token | Dark | Light | Why |
+|---|---|---|---|
+| `--accent-pressed` | `#c4dfeb` | `#133444` | A pressed state for the primary button, one step past hover in the same hue. |
+| `--control-line` | `#62747c` | `#7c8486` | The site's `--line` (1.4:1 on the page) is a separator, too faint to mark the edge of a quiet button, input, select or switch. WCAG 1.4.11 needs 3:1 for a control's boundary. First set to `#5b6d75` / `#858d88`, which measured 2.96 and 2.93 on `--panel`, so both were stepped once more in the same hue. Hairlines between regions still use `--line`. |
+
+No site token was changed.
+
+## Interaction
+
+- **Focus:** the site's rule (`outline: 3px solid var(--accent); outline-offset: 3px`) on `:focus-visible`, so mouse clicks do not leave rings. Controls inside a clipping edge (language switch, tabs, the scroll strip) use a negative offset so the ring is not cut off.
+- **Edit state:** the body is a `contenteditable="plaintext-only"` box built once from the Wording; every slot is a `contenteditable=false` token carrying `data-slot`. A native `beforeinput` guard plus a Backspace/Delete guard refuse any edit whose range touches a token, so tokens can be neither typed over nor deleted (checked in Chromium: Backspace beside a token, select-all and type). Tab leaves the box. On submit the box is read back into a Wording with `{slot}` names, never values (checked: the Decision carries `{quoteDate}` and `{grossAmount}`). Selecting across a token and typing is refused as a whole; to change words on both sides, edit each side. The subject is a plain input. The signature is shown under the box, not editable, because the core adds it.
+- **Agreed net Amount:** the field parses what people type ("527 760", "527.760", "527760 Ft"; commas in English), refuses fractions and zero, and shows the error on leaving the field. VAT and gross come in as props from whoever can compute them (the core); the field shows "–" until they arrive for the exact Amount typed.
+- **Motion:** only `.is-new` (fade and 4px rise, 360ms, 70ms stagger) on Ledger rows and Proposals that the day brought. Under `prefers-reduced-motion` all animation and transition is off. The theme switch knob jumps rather than slides, because nothing else may animate.
+- **Announcements:** one polite `role=status` region; the page passes it a sentence such as "3. nap: 2 új javaslat vár rád." The Number guard refusal uses `role=alert`, because it answers the visitor's own action.
+- **Language:** the switch is a pair of links to `index.html` and `en.html` (the site's pattern), each with `hreflang`, `lang` and a visible "HU"/"EN" plus the language's own name for screen readers. Only the theme is stored (`localStorage` key `theme`, read before first paint by `public/theme-init.js`, a plain script because the CSP allows no inline script). Rejected: storing the language, which would redirect visitors away from the URL they chose.
+- **`<link rel="alternate" hreflang>`** was removed from the HTML heads: Vite treats its `href` as an asset and emitted a hashed copy of the other page.
+
+## Data and wording
+
+- The UI never formats through `Intl`. `src/ui/format.ts` prints Amounts exactly as the core prints them in messages (non-breaking spaces, "Ft" / "HUF"), and dates from the start date with UTC arithmetic.
+- A value that ends in a period ("Kft.", "június 4.") followed by the sentence's own period keeps one period, the same rule the core's `fillSlots` applies in messages.
+- Hungarian sentence templates never put a customer name or a job title where it would need a suffix: they sit after a colon, in brackets, or before "részére" / "részéről".
+- Fixture numbers for day 3 were worked out once from the Cast (27% VAT, half up) and written into `src/ui/fixtures.ts` with the derivation in comments; the page adds nothing up. Invoice numbers (`HK-2026-0114` ...) are invented in a plausible style until the Invoicing port provides real ones. The showcase's "recorded run" footer uses sample values, labelled as such in the showcase; the real pages show the "no recording yet" variant, which is true today.
+
+## Contrast (measured)
+
+Measured with `node design/contrast.mjs`, which reads `src/ui/styles/tokens.css` directly. Floor 4.5 for text, 3 for non-text (focus ring, control edges, status dots). Disabled buttons (opacity 0.5) are exempt under WCAG 1.4.3 and not listed.
+
+**Lowest text ratio: dark 6.50 (`--signal` on `--sunken`), light 5.09 (`--amber` on `--panel`). Pair fixed: `--control-line` on `--panel`, both themes (see Tokens added).**
+
+| Foreground | Background | Dark | Light | Floor | Use |
+|---|---|---|---|---|---|
+| --text | --bg | 14.75 | 13.75 | 4.5 | body text, headings, message text |
+| --text | --panel | 13.16 | 12.68 | 4.5 | body text, headings, message text |
+| --text | --sunken | 13.94 | 13.03 | 4.5 | body text, headings, message text |
+| --text | --code-bg | 15.38 | 13.72 | 4.5 | body text, headings, message text |
+| --soft | --bg | 11.27 | 9.57 | 4.5 | secondary text |
+| --soft | --panel | 10.05 | 8.83 | 4.5 | secondary text |
+| --soft | --sunken | 10.64 | 9.07 | 4.5 | secondary text |
+| --soft | --code-bg | 11.75 | 9.55 | 4.5 | secondary text |
+| --muted | --bg | 7.48 | 5.63 | 4.5 | captions, notes, dates beside headings |
+| --muted | --panel | 6.67 | 5.19 | 4.5 | captions, notes, dates beside headings |
+| --muted | --sunken | 7.07 | 5.34 | 4.5 | captions, notes, dates beside headings |
+| --muted | --code-bg | 7.80 | 5.62 | 4.5 | captions, notes, dates beside headings |
+| --accent | --bg | 8.42 | 7.34 | 4.5 | links, disclosure summaries |
+| --accent | --panel | 7.51 | 6.77 | 4.5 | links, disclosure summaries |
+| --accent | --sunken | 7.96 | 6.96 | 4.5 | links, disclosure summaries |
+| --accent | --code-bg | 8.78 | 7.32 | 4.5 | links, disclosure summaries |
+| --mint-solid-hover | --bg | 10.62 | 9.59 | 4.5 | link hover |
+| --mint-solid-hover | --panel | 9.48 | 8.84 | 4.5 | link hover |
+| --btn-ink | --accent | 8.53 | 7.88 | 4.5 | primary button text, rest |
+| --btn-ink | --mint-solid-hover | 10.75 | 10.30 | 4.5 | primary button text, hover |
+| --btn-ink | --accent-pressed | 13.05 | 13.11 | 4.5 | primary button text, pressed |
+| --signal | --bg | 6.88 | 5.90 | 4.5 | field error text |
+| --signal | --sunken | 6.50 | 5.59 | 4.5 | field error text |
+| --signal | --code-bg | 7.17 | 5.88 | 4.5 | field error text |
+| --amber | --bg | 8.99 | 5.52 | 4.5 | overdue Amount on the money path |
+| --amber | --panel | 8.02 | 5.09 | 4.5 | overdue Amount on the money path |
+| --central-ink | --bg | 13.24 | 7.43 | 4.5 | paid Amount |
+| --central-ink | --panel | 11.81 | 6.85 | 4.5 | paid Amount |
+| --central-ink | --central-bg | 8.96 | 7.11 | 4.5 | paid Amount |
+| --accent | --bg | 8.42 | 7.34 | 3 | focus ring |
+| --accent | --panel | 7.51 | 6.77 | 3 | focus ring |
+| --accent | --code-bg | 8.78 | 7.32 | 3 | focus ring |
+| --control-line | --bg | 3.68 | 3.55 | 3 | edge of buttons, inputs, switches |
+| --control-line | --panel | 3.28 | 3.28 | 3 | edge of buttons, inputs, switches |
+| --control-line | --code-bg | 3.84 | 3.55 | 3 | edge of buttons, inputs, switches |
+| --muted | --bg | 7.48 | 5.63 | 3 | status dot, ask |
+| --muted | --panel | 6.67 | 5.19 | 3 | status dot, ask |
+| --amber | --bg | 8.99 | 5.52 | 3 | status dot, overdue |
+| --amber | --panel | 8.02 | 5.09 | 3 | status dot, overdue |
+| --signal | --bg | 6.88 | 5.90 | 3 | status dot, needs a human |
+| --signal | --sunken | 6.50 | 5.59 | 3 | status dot, needs a human |
+| --central-ink | --panel | 11.81 | 6.85 | 3 | status dot, paid |
+
+## Screenshot critique rounds
+
+Captured with `npm run screenshots` (`design/screenshot.mjs`), which also fails on console errors, outside requests, missing fonts, more than one `h1`, or sideways page scroll at 360, 390, 768, 1024, 1440 and 1920.
+
+**Round 1** (first capture): mono numbers looked larger and heavier than the Sans around them, so mono went to 0.93em; the Reading box had a radius the design system does not allow, removed; the instruction-attempt warning was a second box with a coloured stripe under the Reading, moved inside the Reading as its last line; the agreed-Amount field on every reply card made the middle column heavy, moved behind a disclosure; on phones the money strip snapped its first station flush to the screen edge (no gutter), fixed with `scroll-padding-inline`; the region heading repeated the tab name on phones, visually hidden there; the message header's label column was too wide on phones, narrowed; full-page captures drew the fixed bottom bar mid-page, so the script now grows the viewport to the page height before capturing.
+
+**Round 2:** the Number guard refusal still used the stripe style, aligned with the warning; a pre-filled invalid Amount showed no error until blur, now judged at once; at 768 the money path cut off "Befizetve" although five stations fit at 17px, now all five show from 768 to 1023; at 1024 the Briefing table wrapped its labels and at 768 the Approval line rows broke the dot from its words, rows rebuilt as one wrapping line and the 768 columns rebalanced; `--control-line` measured 2.96 / 2.93 on `--panel`, stepped once (see Tokens added). In-browser checks then found that select-all and typing removed slot tokens in the edit state, because React's `onBeforeInput` is not the native `beforeinput`; replaced with a native listener plus a selection fallback.
+
+**Round 3:** the Briefing table still overflowed its column at 1024 and 768 (the "Darab" column header set its width), so the count moved into the row label as a second muted line ("3 számla") and the table has two columns. Final capture clean.
+
+# Design decisions (slice 7b: the running demo)
+
+Decisions made while wiring the engine and the driver into the page. Items marked **confirm** need the brain or the Owner.
+
+## What the timeline shows
+
+- **Hidden Entry types:** `ledger-opened` and `day-started` (bookkeeping; the day heading already marks a day), `category-promoted`, `invoice-handed-over` and `overpayment-resolved` (each only restates the Decision written just above it on the same day). `model-failed` is shown only when a recorded model is in use; with the Cast-labels stand-in every message would carry one, and the footer says why. The list is `TIMELINE` in `src/ui/adapter.ts`, a Record over every Entry type, and `adapter.test.ts` also reads `src/core/ledger.ts` so a new type fails until it is placed. **confirm**
+- **The latest three days first.** The whole Ledger from day −30 made the page over 11 000 px tall at day 1. The panel shows the three newest days and a quiet "Korábbi napok is (N nap)" toggle (it stays in place as "Csak az utolsó három nap", so focus is never lost). The one-Quote filter always shows that Quote's whole story. **confirm**
+- **Before the demo, the owner decided, not the visitor.** Decisions and raised Proposals dated before day 0 read in the third person ("A cég vezetője jóváhagyta: …", "Javaslat került a cég vezetője elé: …"), matching the day-0 Promotion card. From day 0 on the page speaks to the visitor ("Jóváhagytad", "Javaslat vár rád").
+- **"Elkészült a munka, számla készült"** replaces the separate "job done" sentence the 7a strings anticipated: the core records both in one `invoice-issued` Entry.
+- **A Payment says what was still owed after it.** That Amount comes from replaying the Ledger up to the Payment through a fresh engine, so the page adds nothing up.
+
+## The source of Readings and Wordings
+
+- With the Cast-labels stand-in the Reading is captioned "A demó adataiban kézzel írt címke: kérdés." with the short note "Itt a modell olvasata helyett áll. Állítás, nem döntés."; the Ledger says "A demó címkéje szerint: kérdés."; messages are captioned as the built-in standard text "ebben a demóban nincs modell, amely szöveget írna"; the footer explains all of it once. The first version repeated a two-sentence explanation on every reply card (three times on day 1); it was cut to one line in round 1.
+- A Reading's `asks` line is left out when it is empty (the stand-in never fills it).
+- The rejected-Wording caption and the edit refusal name the problem in words per code (digit, percent, currency, discount, number word, day or month name, unknown slot, slot not allowed, unmatched brace, empty) with the text that was found, and give advice per group (numbers, slots, empty).
+
+## Interaction
+
+- **Buttons wait with `aria-disabled`, not `disabled`.** A disabled button drops keyboard focus to the page body; every button that can be pressed while a command runs (`src/ui/components/Action.tsx`, and the primary button) keeps focus and ignores the press instead.
+- **"Következő nap" while working** reads "Telik a nap…" with `aria-busy`, keeps its colour (it is working, not unavailable) and its width: both labels share one grid cell and the hidden one keeps its space. "Lejátszás magától" / "Lejátszás leállítása" use the same trick.
+- **Focus after an action:** after a Decision, the next Proposal at the same place in the list (or the heading of "Rád vár" when the list is empty); after a restart or the last day, the primary button; after "Visszaveszem", the Approval line heading. Cards and those headings take focus from code only (`tabIndex=-1`).
+- **A decided Proposal closes up** over 280 ms (opacity and height, `leave` in `components.css`) instead of vanishing, so the list below it does not jump; under reduced motion it goes at once. This is motion answering the visitor's own action, alongside the one designed arrival motion.
+- **Autoplay** decides as the Cast, waits 450 ms so the list visibly empties, plays the next day, then waits 1 050 ms, so about one day per 1.5 s. It stops on day 21, can be paused (after the step it is on), and a restart stops it. While it plays every other action waits.
+- **The edit state** now treats the subject like the body: a one-line box with fixed slot tokens. Reminder subjects carry `{invoiceNumber}`, and editing the filled subject as plain text would have been refused by the Number guard for the invoice number's digits. Enter in the subject sends. The edit is checked 300 ms after typing stops (said politely) and again on sending (said at once).
+- **A command that fails** shows a calm sentence next to what the visitor did ("Ezt most nem sikerült rögzíteni, ezért semmi nem változott. Próbáld újra."); a failed day shows under the day controls; a demo that cannot start offers "Újrapróbálom". The engine's own English message is never shown.
+
+## Wording
+
+- **The day-0 Promotion explains itself:** what the message is ("Ezt a levelet a rendszer akkor küldi, ha az ügyfél az árajánlatra 5 nap után sem válaszolt.", the days from the engine's Rules), who earned the run ("a demó előtti hetekben a cég vezetője 5 alkalommal hagyta jóvá … Most te döntesz."), and a Proposal raised before day 0 shows its date with "a demó előtt" instead of a negative day number.
+- **The English page** says once, under the header: "The customers’ names and messages, the job titles and the signature are Hungarian demo data; the interface and the system’s own texts are in English."
+
+## Closing summary (confirm)
+
+- The three weeks' counts and totals (Quotes sent and won, Invoices issued, Payments) are the engine's own `totals(0, 21)` (added in the hardening slice); the page adds no Amounts anywhere, and `src/ui/no-arithmetic.test.ts` scans the page's sources so it stays that way.
+- "Még kintlévő számla" became two rows taken straight from the engine's money path, "Kintlévő számla, még határidőn belül" and "Lejárt számla, ki nem fizetett rész", so no Amounts are added for it.
+
+## Layout fixes
+
+- In the Ledger column a sent message's header stacks the label above the value, so an e-mail address is not broken mid-word.
+- Row labels in the figures tables may wrap: on the English page at 1024 px "Unpaid invoices" beside "HUF 5,896,573" pushed the Amount 14 px out of the column.
+
+## Screenshot critique rounds (slice 7b)
+
+Captured with `npm run screenshots`, which now drives the real page: day 0, day 1, a refused edit, the hostile Reply, an agreed-Amount preview, the Ledger filtered to one Quote with a message open, and the closing summary after autoplay. It fails on console errors, outside requests, lost values in the text, text overflowing its box, or sideways scroll at 360 to 1920.
+
+**Round 1:** the Ledger made the page 11 328 px tall at day 1 (three-day view added); the day-0 Promotion was faded by the arrival motion although nothing had arrived yet (fixed in the adapter, with a test); "Korábbi napok is (26nap)" lost its space inside the flex button (wrapped in one span); before-demo Decisions said "Jóváhagytad" (third-person forms added, with tests); the Cast-labels note repeated on every reply card (shortened); the Ledger capture included the column's stretched empty height (captures the panel now).
+
+**Round 2:** an e-mail address in a sent message broke mid-word in the narrow Ledger column (header stacks there). A text-overflow check was added to the browser checks and proved by forcing an overflow.
+
+**Round 3:** the new check found the English Briefing overflowing by 14 px at 1024 (labels may wrap). Final capture clean.
+
+# Design decisions (hardening slice)
+
+Changes made while running the page through the measured quality gate (`design/quality/`). Items marked **confirm** need the brain or the Owner.
+
+## Loading and type
+
+- **Two fonts preloaded:** Plex Sans 400 and 600, Latin. They set the first screen's body text (the largest paint is the day-0 sentence under the header) and its headings. The other five files load when used, as before.
+- **Metric-matched fallbacks** (`'Plex Sans Fallback'`, `'Plex Mono Fallback'` in `fonts.css`, second in each stack): while a Plex file is on its way, text is set in local Arial (bold for 600) or Courier New scaled to Plex's measured width and line metrics, so the swap moves nothing. Measured with `design/measure.mjs` on a slowed phone: layout shift on `en.html` went from 0.020 to 0.000. The fallbacks the design system names still follow for a system without those fonts. **confirm** (a stack the design system did not list)
+- **Breakpoints in `em`, not `px`** (same widths at the default 16px). A visitor whose browser text size is 200 percent now gets the layout for that text, not a desktop layout with doubled text that cut the money path's Amounts off.
+
+## Interaction
+
+- **A double click presses once.** Every button that changes something ignores the second click of a multi-click (`isRepeatClick` in `Action.tsx`; the editor's send button cancels that submit). Measured before the fix with the new e2e pass: a double click on "Következő nap" moved two days, and a double click on a verdict decided the Proposal that moved up under the pointer too. A keyboard press always counts.
+- **The edit state takes focus.** Pressing "Szerkesztem" puts the caret at the end of the message (the button that had focus is gone); Escape leaves the edit state like "Mégsem" and returns focus to "Szerkesztem".
+- **English "Take it back" button:** its accessible name now starts with its visible text ("Take it back to asking first: …", WCAG 2.5.3); Lighthouse flagged the old "Take back to asking first: …".
+
+## Head and edge states
+
+- `<title>` and description were already there. Added: Open Graph title, description, type, locale and a 1200 by 630 image per language (`public/og-image.png`, `public/og-image-en.png`), captured by `design/og-image.mjs` from the running demo on day 10 (played the Cast's way to day 9, then day 10 by hand, so a counter-offer is waiting); `twitter:card`; an SVG favicon of the money path's dots (the missing favicon was the one console error Lighthouse found). No canonical link: the folder works under any path. **confirm**: Open Graph readers want an absolute image URL; Vite writes `./og-image.png`, which works only for readers that resolve it against the page. Once the demo's address on the site is fixed, the two `og:image` lines can carry it.
+- **Without JavaScript** the page says so in one sentence in its language (`noscript`, styled by `.noscript` in `base.css`: the page's font, colours and reading width).
+
+## Last pass
+
+- **Removed: the amber dot before "Ebből lejárt" in the Briefing.** The label already says overdue, the money path above marks overdue in amber, and the dot indented the label off the column of "Kintlévő számla" above it.

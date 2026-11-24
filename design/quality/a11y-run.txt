@@ -1,0 +1,59 @@
+PASS  hu 1440 day 0: one h1, headings start at h1 and never skip a level  [{"h1":1,"jumps":0}]
+PASS  hu 1440 day 0: landmarks (header, main, footer, nav)  [{"main":1,"footer":1,"nav":1}]
+PASS  hu 1440 day 0: page language is hu  [hu]
+PASS  hu 1440 day 0: every status dot is hidden from screen readers and sits beside words  [10 dots, 0 bare]
+PASS  hu 1440 day 0: no positive tabindex (tab order is document order)  [0]
+PASS  hu 1440 day 0: every control, form field and named region has an accessible name  [573 nodes]
+PASS  hu 1440 day 1: one h1, headings start at h1 and never skip a level  [{"h1":1,"jumps":0}]
+PASS  hu 1440 day 1: landmarks (header, main, footer, nav)  [{"main":1,"footer":1,"nav":1}]
+PASS  hu 1440 day 1: page language is hu  [hu]
+PASS  hu 1440 day 1: every status dot is hidden from screen readers and sits beside words  [10 dots, 0 bare]
+PASS  hu 1440 day 1: no positive tabindex (tab order is document order)  [0]
+PASS  hu 1440 day 1: every control, form field and named region has an accessible name  [1045 nodes]
+PASS  hu 1440 day 1: the first Tab stop is the skip link, shown with the focus ring  [Ugrás a jóváhagyásra váró javaslatokhoz]
+PASS  hu 1440 day 1: Tab reaches every visible control (31 of 31)  [Ugrás a jóváhagyásra váró javaslatokhoz > HU Magyar > EN English > Világos téma > Következő napTelik a nap… > Lejátszás magátólLejátszás leállítása]
+PASS  hu 1440 day 1: every focused control shows the focus ring
+PASS  en 1440 day 0: one h1, headings start at h1 and never skip a level  [{"h1":1,"jumps":0}]
+PASS  en 1440 day 0: landmarks (header, main, footer, nav)  [{"main":1,"footer":1,"nav":1}]
+PASS  en 1440 day 0: page language is en  [en]
+PASS  en 1440 day 0: every status dot is hidden from screen readers and sits beside words  [10 dots, 0 bare]
+PASS  en 1440 day 0: no positive tabindex (tab order is document order)  [0]
+PASS  en 1440 day 0: every control, form field and named region has an accessible name  [577 nodes]
+PASS  en 1440 day 1: one h1, headings start at h1 and never skip a level  [{"h1":1,"jumps":0}]
+PASS  en 1440 day 1: landmarks (header, main, footer, nav)  [{"main":1,"footer":1,"nav":1}]
+PASS  en 1440 day 1: page language is en  [en]
+PASS  en 1440 day 1: every status dot is hidden from screen readers and sits beside words  [10 dots, 0 bare]
+PASS  en 1440 day 1: no positive tabindex (tab order is document order)  [0]
+PASS  en 1440 day 1: every control, form field and named region has an accessible name  [1047 nodes]
+PASS  en 1440 day 1: the first Tab stop is the skip link, shown with the focus ring  [Skip to the proposals waiting for you]
+PASS  en 1440 day 1: Tab reaches every visible control (31 of 31)  [Skip to the proposals waiting for you > HU Magyar > EN English > Light theme > Next dayPlaying the day… > Play it by itselfStop playing]
+PASS  en 1440 day 1: every focused control shows the focus ring
+PASS  hu 1440: a Promotion is decided with Enter
+PASS  hu 1440: "Következő nap" works with Space  [day 1]
+PASS  hu 1440: focus stays on the day button after the day  [Következő napTelik a nap…]
+PASS  hu 1440: opening the edit puts the caret into the message
+PASS  hu 1440: Escape leaves the edit and returns focus to "Szerkesztem"  [Szerkesztem]
+PASS  hu 1440: Shift+Tab moves from the message to the subject
+PASS  hu 1440: Enter in the subject sends the edited message
+PASS  hu 1440: focus lands on the next Proposal or the list heading after a Decision  [Első fizetési emlékeztetőÉrkezett: 1. napSárközi L]
+PASS  hu 1440: the agreed net Amount field is labelled and previews gross by typing
+PASS  hu 1440: "Megnyertük" works by keyboard
+PASS  hu 1440: the live region says each new day and its new Proposals once  [10. nap: nincs új javaslat. | 11. nap: 1 új javaslat vár rád. | 12. nap: 1 új javaslat vár rád.]
+PASS  hu: text at 200% (default size 32px) at 1280px, nothing cut off, no sideways scroll  [body text 26px; ]
+PASS  hu: text at 200% (default size 32px) at 390px, nothing cut off, no sideways scroll  [body text 26px; ]
+PASS  hu: 1280px zoomed to 200% (640 CSS px)
+PASS  hu 390 day 1: one h1, headings start at h1 and never skip a level  [{"h1":1,"jumps":0}]
+PASS  hu 390 day 1: landmarks (header, main, footer, nav)  [{"main":1,"footer":1,"nav":1}]
+PASS  hu 390 day 1: page language is hu  [hu]
+PASS  hu 390 day 1: every status dot is hidden from screen readers and sits beside words  [10 dots, 0 bare]
+PASS  hu 390 day 1: no positive tabindex (tab order is document order)  [0]
+PASS  hu 390 day 1: every control, form field and named region has an accessible name  [821 nodes]
+PASS  hu 390 day 1: the first Tab stop is the skip link, shown with the focus ring  [Ugrás a jóváhagyásra váró javaslatokhoz]
+PASS  hu 390 day 1: Tab reaches every visible control (31 of 31)  [Ugrás a jóváhagyásra váró javaslatokhoz > HU Magyar > EN English > Világos téma > Következő napTelik a nap… > Lejátszás magátólLejátszás leállítása]
+PASS  hu 390 day 1: every focused control shows the focus ring
+PASS  hu 390: the phone tabs move with arrow keys, Home and End  [briefing-tab, ledger-tab, proposals-tab]
+PASS  hu 390: the selected tab shows its panel
+PASS  en: text at 200% (default size 32px) at 1280px, nothing cut off, no sideways scroll  [body text 26px; ]
+PASS  en: text at 200% (default size 32px) at 390px, nothing cut off, no sideways scroll  [body text 26px; ]
+PASS  en: 1280px zoomed to 200% (640 CSS px)
+A11Y PASSED: 58 checks.

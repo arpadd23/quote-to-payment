@@ -1,0 +1,132 @@
+/* The showcase page only. Plain frames around the real components. */
+
+.showcase {
+  padding-bottom: var(--s-48);
+}
+
+.showcase__bar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-12) var(--s-32);
+  padding: var(--s-12) var(--gutter);
+  background: var(--bg);
+  border-bottom: var(--hairline);
+}
+
+.showcase__title {
+  font-weight: 600;
+}
+
+.showcase__last {
+  flex: 1 1 20rem;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--t-13);
+  overflow-wrap: anywhere;
+}
+
+.showcase__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-24);
+}
+
+.showcase__controls fieldset {
+  display: flex;
+  gap: var(--s-12);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: var(--t-14);
+}
+
+.showcase__controls legend {
+  float: left;
+  margin-right: var(--s-8);
+  color: var(--muted);
+}
+
+.showcase__controls label {
+  display: inline-flex;
+  gap: var(--s-4);
+  align-items: center;
+}
+
+.showcase__block {
+  padding: var(--s-32) 0 0;
+}
+
+.showcase__block-head {
+  padding-inline: var(--gutter);
+  margin-bottom: var(--s-16);
+}
+
+.showcase__block-title {
+  font-size: var(--t-20);
+}
+
+.showcase__note {
+  color: var(--muted);
+  font-size: var(--t-14);
+}
+
+.showcase__block-body > * + * {
+  margin-top: var(--s-24);
+}
+
+.showcase__block-body > .btn {
+  margin-left: var(--gutter);
+}
+
+.showcase__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-16);
+  padding-inline: var(--gutter);
+}
+
+.showcase__row .input {
+  width: 12rem;
+}
+
+.showcase__grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-24);
+  padding-inline: var(--gutter);
+}
+
+.showcase__frame {
+  flex: 1 1 320px;
+  padding: var(--s-16) var(--s-24) var(--s-24);
+  border: 1px dashed var(--line);
+}
+
+.showcase__block-body > .showcase__frame {
+  margin-inline: var(--gutter);
+}
+
+.showcase__case {
+  margin-inline: var(--gutter);
+  padding: var(--s-8) var(--s-24) 0;
+  max-width: 720px;
+  border: 1px dashed var(--line);
+}
+
+.showcase__case-label {
+  color: var(--muted);
+  font-size: var(--t-13);
+}
+
+.showcase__block-body > .header,
+.showcase__block-body > .money,
+.showcase__block-body > .closing,
+.showcase__block-body > .footer {
+  border-top: var(--hairline);
+}

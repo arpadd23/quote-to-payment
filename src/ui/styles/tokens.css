@@ -1,0 +1,87 @@
+/* Tokens copied from the Owner's site (design/DESIGN_SYSTEM.md) under the site's own names.
+   Dark is the default; light is switched with data-theme="light" on <html>.
+   Tokens marked "added" are not in the site; design/DECISIONS.md says why. */
+
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #11181c;
+  --panel: #18232a;
+  --sunken: #141e23;
+  --text: #e4eaec;
+  --soft: #c3cfd4;
+  --muted: #9aaab1;
+  --line: #2b3840;
+  --accent: #86b9d0;
+  --mint-solid-hover: #a7cddf;
+  --btn-ink: #0e171b;
+  --signal: #e08a73;
+  --amber: #d9b26a;
+  --central-ink: #a2edca;
+  --central-bg: #203b30;
+  --central-line: #447962;
+  --code-bg: #0d1318;
+
+  /* added: the pressed step of the primary button, one step past hover */
+  --accent-pressed: #c4dfeb;
+  /* added: a hairline strong enough to mark a control's edge (WCAG 1.4.11, 3:1) */
+  --control-line: #62747c;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f7f7f3;
+  --panel: #eeeee8;
+  --sunken: #f1f1ec;
+  --text: #1b2a31;
+  --soft: #33434a;
+  --muted: #56656c;
+  --line: #d3d6cf;
+  --accent: #24576e;
+  --mint-solid-hover: #1b4558;
+  --btn-ink: #ffffff;
+  --signal: #9c4535;
+  --amber: #8a5a00;
+  --central-ink: #0f5c43;
+  --central-bg: #e4f6ed;
+  --central-line: #7ec8a6;
+  --code-bg: #f4f7f8;
+
+  --accent-pressed: #133444;
+  --control-line: #7c8486;
+}
+
+:root {
+  /* The second family in each is the metric-matched fallback in fonts.css (added). */
+  --font-sans: 'Plex Sans', 'Plex Sans Fallback', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  --font-mono: 'Plex Mono', 'Plex Mono Fallback', ui-monospace, Consolas, monospace;
+
+  /* Type scale (added in the design system): 13, 14, 15, 17, 20, 26 */
+  --t-13: 0.8125rem;
+  --t-14: 0.875rem;
+  --t-15: 0.9375rem;
+  --t-17: 1.0625rem;
+  --t-20: 1.25rem;
+  --t-26: 1.625rem;
+
+  /* Spacing scale (added in the design system) */
+  --s-4: 4px;
+  --s-8: 8px;
+  --s-12: 12px;
+  --s-16: 16px;
+  --s-24: 24px;
+  --s-32: 32px;
+  --s-48: 48px;
+
+  --max: 1424px;
+  --gutter: 32px;
+  --radius: 3px;
+  --radius-switch: 6px;
+  --hairline: 1px solid var(--line);
+}
+
+@media (max-width: 34.999em) {
+  :root {
+    --gutter: 16px;
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "name": "quote-to-cash",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Quote follow-up, invoice reminders and a morning briefing for a small service company. The model writes words; code owns every amount, date and send.",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "screenshots": "npm run build && node design/screenshot.mjs",
+    "e2e": "npm run build && node design/e2e.mjs",
+    "quality": "npm run build && node design/a11y.mjs && node design/quality.mjs",
+    "record": "tsx scripts/record.ts"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "playwright": "^1.65.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^4.1.12"
+  }
+}

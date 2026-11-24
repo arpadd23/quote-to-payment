@@ -1,0 +1,229 @@
+// Hand-written stand-ins for the ports, shared by the core's tests.
+// They live outside the public entry: nothing in production imports them.
+
+import { createEngine } from './index';
+import type {
+  Category,
+  Customer,
+  Engine,
+  EngineOptions,
+  Invoicing,
+  Language,
+  Mail,
+  Model,
+  OutgoingMessage,
+  Reading,
+  ReplyKind,
+  Wording,
+  WordingRequest,
+} from './index';
+
+export interface RecordingMail extends Mail {
+  readonly sent: OutgoingMessage[];
+}
+
+export function recordingMail(): RecordingMail {
+  const sent: OutgoingMessage[] = [];
+  return {
+    sent,
+    async send(message) {
+      sent.push(message);
+    },
+  };
+}
+
+export interface FlakyMail extends RecordingMail {
+  /** Every message the core tried to send, including the refused ones. */
+  readonly tried: OutgoingMessage[];
+  /** Change which messages are refused from here on. */
+  refuse(which: (message: OutgoingMessage) => boolean): void;
+}
+
+/** A Mail port that refuses the messages `which` picks and records the rest as sent. */
+export function flakyMail(which: (message: OutgoingMessage) => boolean): FlakyMail {
+  const sent: OutgoingMessage[] = [];
+  const tried: OutgoingMessage[] = [];
+  let refused = which;
+  return {
+    sent,
+    tried,
+    refuse(next) {
+      refused = next;
+    },
+    async send(message) {
+      tried.push(message);
+      if (refused(message)) throw new Error(`mail server refused ${message.to}`);
+      sent.push(message);
+    },
+  };
+}
+
+const stepWords = ['first', 'second', 'third'];
+
+/**
+ * A Model whose Wording names the step and purpose in words, so tests can tell steps apart
+ * without digits. A Reminder names what is outstanding.
+ */
+export function wordingModel(
+  word: (request: WordingRequest) => Wording = (request) => ({
+    subject: `About ${request.jobTitle}`,
+    body:
+      request.purpose === 'nudge'
+        ? `This is the ${stepWords[request.step - 1] ?? 'later'} nudge. Total {grossAmount}.`
+        : `This is the ${stepWords[request.step - 1] ?? 'later'} reminder. Outstanding {outstandingAmount}.`,
+  }),
+): Model {
+  return {
+    async read() {
+      throw new Error('read is not used in these tests');
+    },
+    async word(request) {
+      return word(request);
+    },
+  };
+}
+
+/**
+ * A Model whose Reading is scripted. `read` may return anything, because what a Model returns
+ * is outside input and the tests need to hand the core garbage too.
+ */
+export function readingModel(read: (input: { replyText: string; quoteTitle: string; language: Language }) => unknown): Model {
+  return {
+    async read(input) {
+      return read(input) as Reading;
+    },
+    word: wordingModel().word,
+  };
+}
+
+/** A Model that always reads a Reply as `kind`, with `asks` as given. */
+export function readsAs(kind: ReplyKind, asks = ''): Model {
+  return readingModel(() => ({ kind, asks }));
+}
+
+export function failingModel(): Model {
+  return {
+    async read() {
+      throw new Error('model down');
+    },
+    async word() {
+      throw new Error('model down');
+    },
+  };
+}
+
+export const unusedInvoicing: Invoicing = {
+  async issue() {
+    throw new Error('Invoicing is not used in slice 1');
+  },
+};
+
+export type IssueRequest = Parameters<Invoicing['issue']>[0];
+
+export interface RecordingInvoicing extends Invoicing {
+  readonly requests: IssueRequest[];
+}
+
+/**
+ * An Invoicing port that numbers Invoices PK-2026-001, PK-2026-002 and so on, or hands out
+ * `numbers` in order when given, so a test can feed it an empty or repeated number.
+ */
+export function recordingInvoicing(numbers?: string[]): RecordingInvoicing {
+  const requests: IssueRequest[] = [];
+  return {
+    requests,
+    async issue(request) {
+      requests.push(request);
+      const given = numbers?.shift();
+      return { invoiceNumber: given ?? `PK-2026-${String(requests.length).padStart(3, '0')}` };
+    },
+  };
+}
+
+/** A Model that reads every Reply as an accept and words messages with `word`. */
+export function acceptingModel(word?: (request: WordingRequest) => Wording): Model {
+  return { read: async () => ({ kind: 'accept', asks: '' }), word: wordingModel(word).word };
+}
+
+/**
+ * Sends Quote `id` today, wins it with an accepting Reply and completes its Job, so that one
+ * Invoice is issued today. The engine's Model must read Replies as accept.
+ */
+export async function invoiceFor(engine: Engine, id: string, netAmount = 100000, who: Customer = customer()): Promise<string> {
+  await engine.sendQuote(quote(id, { netAmount, customer: who }));
+  await engine.receiveReply(id, 'Elfogadjuk.');
+  await engine.completeJob(`J-${id}`);
+  const invoice = engine.view().invoices.find((i) => i.quoteId === id);
+  if (!invoice) throw new Error(`no Invoice for ${id}`);
+  return invoice.id;
+}
+
+export function customer(overrides: Partial<Customer> = {}): Customer {
+  return {
+    id: 'C-1',
+    name: 'Kovács Péter',
+    kind: 'person',
+    email: 'kovacs.peter@example.hu',
+    ...overrides,
+  };
+}
+
+export const SIGNATURE = 'Hideg Béla, Példa Klíma Kft.';
+
+/** A sent body as the core builds it: the filled Wording, one blank line, the signature. */
+export function signed(body: string, signature: string = SIGNATURE): string {
+  const LF = String.fromCharCode(10);
+  return body + LF + LF + signature;
+}
+
+export interface Setup {
+  engine: Engine;
+  mail: RecordingMail;
+  options: EngineOptions;
+}
+
+export function setup(overrides: Partial<EngineOptions> = {}): Setup {
+  const mail = recordingMail();
+  const options: EngineOptions = {
+    model: wordingModel(),
+    mail,
+    invoicing: unusedInvoicing,
+    language: 'hu',
+    startDate: '2026-06-01',
+    signature: SIGNATURE,
+    ...overrides,
+  };
+  return { engine: createEngine(options), mail, options };
+}
+
+/**
+ * An engine rebuilt from the Ledger alone. The opening options are left out on purpose:
+ * if the rebuilt view still matches, the state came from the Entries and nowhere else.
+ */
+export function rebuilt({ engine, options }: Setup): Engine {
+  const { alone: _alone, firstDay: _firstDay, entries: _entries, ...rest } = options;
+  return createEngine({ ...rest, entries: engine.ledger() });
+}
+
+export const allNudgesAlone: readonly Category[] = ['nudge-1', 'nudge-2', 'nudge-3'];
+
+/** Expected text with each underscore standing for a non-breaking space, which is invisible in source. */
+export function nb(text: string): string {
+  return text.replaceAll('_', String.fromCharCode(160));
+}
+
+export async function advanceTo(engine: Engine, day: number): Promise<void> {
+  while (engine.view().day < day) {
+    await engine.advanceDay();
+  }
+}
+
+export function quote(id: string, overrides: { netAmount?: number; sentOn?: number; customer?: Customer; title?: string } = {}) {
+  return {
+    id,
+    customer: overrides.customer ?? customer(),
+    title: overrides.title ?? 'Split klíma telepítése',
+    netAmount: overrides.netAmount ?? 100000,
+    ...(overrides.sentOn === undefined ? {} : { sentOn: overrides.sentOn }),
+  };
+}

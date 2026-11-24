@@ -1,0 +1,30 @@
+# B: Quote-to-cash
+
+A portfolio piece: follow-up on quotes, invoice reminders and a morning briefing for a small Hungarian service company. Start with [docs/BRIEF.md](docs/BRIEF.md), then [GLOSSARY.md](GLOSSARY.md) and [docs/adr/](docs/adr/).
+
+## How work is run here
+
+The Owner set this method on 2026-11-24.
+
+- **The main session is the brain.** It designs, writes a brief for each slice, reviews the result and talks to the Owner. It does not write production code itself.
+- **Builders are Opus 5.5 subagents.** Spawn them with the Agent tool and `model: "opus"`, one slice each. A builder knows only what its brief says, so name the files to read, the slice's goal, what done looks like, and what is out of scope.
+- **Test first.** Builders load `mattpocock-skills:tdd` and work red, green, refactor. A slice is done when its tests pass and the brain has run them itself and read the diff. A builder's report is a claim, not proof.
+- **Grill before guessing.** If a business rule is unclear or looks wrong, ask the Owner with `mattpocock-skills:grilling` instead of picking silently. Update GLOSSARY.md the moment a term is settled.
+
+## Boundaries
+
+- Work only inside `C:/Mr_Rick/B`. `C:/Mr_Rick/A` belongs to another tab that is running at the same time; reading or writing there causes collisions.
+- Git is local. Commit only when the Owner asks. Never push; the Owner's global rules route every push through a gate.
+- No real customer data and no secrets in the repo. An API key comes from the environment and only the Owner can provide it.
+- Talk to the Owner in Hungarian. Code, comments and docs are English. Interface text and demo data are Hungarian.
+- Write paths with forward slashes in scripts and docs.
+
+## Commands
+
+- `npm test` runs every test once (Vitest). `npm run test:watch` watches.
+- `npm run typecheck` runs the TypeScript compiler with no output.
+- `npm run dev` and `npm run build` are for the demo page (slice 7).
+
+Run the tests from PowerShell. Measured 2026-11-24: under Git Bash after `cd /c/Mr_Rick/B`, Vitest 4 fails to collect any test with "Cannot read properties of undefined (reading 'config')", while the same command from PowerShell passes. That failure is the shell, not the code.
+
+Tests sit next to the code as `*.test.ts`. The core's contract is [docs/core-interface.md](docs/core-interface.md).
