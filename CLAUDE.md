@@ -14,7 +14,7 @@ The Owner set this method on 2026-11-24.
 ## Boundaries
 
 - Work only inside `C:/Mr_Rick/B`. `C:/Mr_Rick/A` belongs to another tab that is running at the same time; reading or writing there causes collisions.
-- Git is local. Commit only when the Owner asks. Never push; the Owner's global rules route every push through a gate.
+- Commit each slice locally as soon as the brain has verified it (tests run, diff read) and before the next builder starts. Never run `git push` directly. A push goes only through the Owner's push gate (`safe-push.ps1`: read-only preflight first, then the Owner's exact approval line), from `feat/portfolio-b` or another `feat/*`-style branch, never `main`, and only after the Owner's separate approval for that push. The remote is `origin` (arpadd23/quote-to-payment).
 - No real customer data and no secrets in the repo. An API key comes from the environment and only the Owner can provide it.
 - Talk to the Owner in Hungarian. Code, comments and docs are English. Interface text and demo data are Hungarian.
 - Write paths with forward slashes in scripts and docs.
