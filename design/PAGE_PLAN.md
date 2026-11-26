@@ -79,4 +79,4 @@ One column. Header keeps the day and the primary button; the money path becomes 
 
 ## What was cut on purpose
 
-No charts, no avatars, no icons beyond status dots, no onboarding tour. A visitor who needs explanation gets one sentence under the header on day 0: "Te vagy a cég vezetője. Minden nap elején a rendszer megmutatja, mit küldene ki, és mi vár a döntésedre."
+No charts, no avatars, no icons beyond status dots, no onboarding tour inside the demo. (Changed by the Owner on 2026-11-26: the page now has introduction, comparison and "why us" sections around the demo, with a sticky navigation bar; see [../docs/landing-copy.md](../docs/landing-copy.md). The demo itself keeps this plan.) A visitor who needs explanation gets one sentence under the header on day 0: "Te vagy a cég vezetője. Minden nap elején a rendszer megmutatja, mit küldene ki, és mi vár a döntésedre."
