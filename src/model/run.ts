@@ -238,12 +238,33 @@ export async function wordWithGuard(
   return { status: 'left-out', attempts };
 }
 
+/** Thrown instead of sending once the run has stopped sending (a save failed, or a job threw). The call was not sent. */
+export class SendingStopped extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'SendingStopped';
+  }
+}
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
 export interface RunInput {
   jobs: Jobs;
   journal: Journal;
+  /**
+   * The transport (behind the cap). Pass `concurrency` rather than a transport already wrapped
+   * in withConcurrency: the run puts the limit outside its own stop, so that a call waiting
+   * for a slot is not sent once the run has stopped sending.
+   */
   transport: Transport;
+  /** At most this many calls in flight. Default: no limit beyond the transport's own. */
+  concurrency?: number;
   options: LiveOptions;
-  /** Called after every answer with the journal as it stands, so a crash loses at most the calls in flight. */
+  /**
+   * Called after every answer with the journal as it stands, so a crash loses at most the
+   * calls in flight. If it throws, the run stops sending, lets the calls in flight finish
+   * without saving again, and calls it once more at the end.
+   */
   save: (journal: Journal) => void;
   /** Milliseconds since this session started. */
   elapsedMs: () => number;
@@ -254,19 +275,84 @@ export interface RunInput {
   cap?: SpendingCap;
 }
 
+export interface SaveFailure {
+  /** The message of the last save that failed. */
+  error: string;
+  /** That error itself. */
+  cause: unknown;
+  /** Whether the save at the end succeeded, so the journal on disk has every answer after all. */
+  savedAtEnd: boolean;
+  /** Answers the journal on disk lacks: those since the last save that succeeded. */
+  unsavedAnswers: number;
+}
+
+export interface RunResult {
+  journal: Journal;
+  /** A save failed during the run, and sending stopped there. */
+  saveFailure?: SaveFailure;
+  /** A job threw something unexpected, and sending stopped there. The first such error. */
+  error?: unknown;
+}
+
 /**
- * Asks every pending job once, concurrently (the transport sets the limit), and returns the
- * updated journal. A call the spending cap refuses was not sent: its job stays pending.
+ * Asks every pending job once, concurrently, and returns the updated journal. A call the
+ * spending cap refuses was not sent: its job stays pending. Rejects only when a save failed
+ * (with the save's error) or a job threw, and only after every call in flight has settled.
  */
 export async function runJobs(input: RunInput): Promise<Journal> {
+  const result = await runJobsSettled(input);
+  if (result.error !== undefined) throw result.error;
+  if (result.saveFailure !== undefined) throw result.saveFailure.cause;
+  return result.journal;
+}
+
+/**
+ * runJobs that never loses the journal: when a save fails or a job throws, it stops sending
+ * (a call not yet sent stays pending, like one the cap refuses), lets the calls in flight
+ * settle so their answers land in the journal, and returns the journal with what went wrong.
+ * After a failed save it saves no more until the end, where it tries once more.
+ */
+export async function runJobsSettled(input: RunInput): Promise<RunResult> {
   const journal: Journal = structuredClone(input.journal);
   const session = { startedAt: input.startedAt ?? journal.createdAt, durationMs: 0 };
   journal.sessions.push(session);
   const unitemisedBefore = journal.unitemisedUsd ?? 0;
-  const saved = () => {
+
+  let stoppedBecause: string | undefined;
+  const gated: Transport = {
+    name: input.transport.name,
+    async send(call) {
+      if (stoppedBecause !== undefined) throw new SendingStopped(`Not sent: ${stoppedBecause}`);
+      return input.transport.send(call);
+    },
+  };
+  // The limit is outside the stop: a call that waited for a slot checks it when its turn comes.
+  const transport = input.concurrency === undefined ? gated : withConcurrency(gated, input.concurrency);
+
+  let saveError: unknown;
+  let saveErrorSeen = false;
+  let unsavedAnswers = 0;
+  let unexpected: { error: unknown } | undefined;
+  const update = () => {
     session.durationMs = input.elapsedMs();
     if (input.cap !== undefined) journal.unitemisedUsd = unitemisedBefore + input.cap.state().unitemisedUsd;
-    input.save(journal);
+  };
+  const trySave = () => {
+    try {
+      input.save(journal);
+      unsavedAnswers = 0;
+      return true;
+    } catch (error) {
+      saveError = error;
+      saveErrorSeen = true;
+      return false;
+    }
+  };
+  const saved = () => {
+    update();
+    unsavedAnswers++;
+    if (saveErrorSeen) return;
+    if (!trySave()) stoppedBecause ??= `the journal could not be saved (${messageOf(saveError)})`;
   };
   /** An answer asked again replaces the old one; the calls it was billed for stay in the journal. */
   const supersede = (calls: readonly { model?: string; usage: Usage }[]) => {
@@ -275,13 +361,15 @@ export async function runJobs(input: RunInput): Promise<Journal> {
   };
   const pending = pendingJobs(input.jobs, journal);
 
+  const notSent = (error: unknown) => error instanceof SpendingCapReached || error instanceof SendingStopped;
+
   const readings = pending.readings.map(async (job) => {
     let entry: ReadingEntry;
     try {
-      const answer = await askReading(input.transport, input.options, job.input);
+      const answer = await askReading(transport, input.options, job.input);
       entry = { status: 'ok', reading: answer.value, model: answer.model, usage: answer.usage };
     } catch (error) {
-      if (error instanceof SpendingCapReached) return;
+      if (notSent(error)) return;
       entry = { status: 'failed', ...failure(error) };
       input.log?.(`${job.ref}: ${failure(error).error}`);
     }
@@ -291,27 +379,41 @@ export async function runJobs(input: RunInput): Promise<Journal> {
     saved();
   });
   const wordings = pending.wordings.map(async (job) => {
-    let capped = false;
+    let refused = false;
     const entry = await wordWithGuard(job.request, async (rejected) => {
       try {
-        return await askWording(input.transport, input.options, job.request, rejected);
+        return await askWording(transport, input.options, job.request, rejected);
       } catch (error) {
-        if (error instanceof SpendingCapReached) capped = true;
+        if (notSent(error)) refused = true;
         throw error;
       }
     });
     // Refused before its first attempt: nothing was sent. Refused before its second: the first was billed and is kept.
-    if (capped && entry.attempts.length === 1) return;
+    if (refused && entry.attempts.length === 1) return;
     const old = journal.wordings[job.key];
     if (old !== undefined) supersede(old.attempts);
     journal.wordings[job.key] = entry;
     if (entry.status !== 'ok') input.log?.(`${job.ref}: ${entry.status}`);
     saved();
   });
-  await Promise.all([...readings, ...wordings]);
-  session.durationMs = input.elapsedMs();
-  if (input.cap !== undefined) journal.unitemisedUsd = unitemisedBefore + input.cap.state().unitemisedUsd;
-  return journal;
+  // A job that throws stops the sending; the others still settle, so no answer in flight is lost.
+  await Promise.all(
+    [...readings, ...wordings].map((job) =>
+      job.catch((error: unknown) => {
+        unexpected ??= { error };
+        stoppedBecause ??= `the run failed (${messageOf(error)})`;
+      }),
+    ),
+  );
+  update();
+
+  const result: RunResult = { journal };
+  if (unexpected !== undefined) result.error = unexpected.error;
+  if (saveErrorSeen) {
+    const savedAtEnd = trySave();
+    result.saveFailure = { error: messageOf(saveError), cause: saveError, savedAtEnd, unsavedAnswers };
+  }
+  return result;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -869,12 +971,29 @@ export interface SessionInput {
   print?: (line: string) => void;
 }
 
+/**
+ * The exit codes of `npm run record`:
+ * - 0: finished.
+ * - 1: an error. From a session: a job threw something unexpected after sending began; the
+ *   run stopped sending, and the RUN FAILED line says what it was. (scripts/record.ts also
+ *   exits 1 on any other error, and when writing the files after the session fails.)
+ * - 2: refused to start, nothing was sent.
+ * - 3: stopped at the spending cap.
+ * - 4: the journal could not be saved during the run; it stopped sending, and the JOURNAL
+ *   SAVE FAILED line says whether the save at the end put every answer on disk after all.
+ * When more than one applies, the first of 1, 4, 3 wins; the lines say everything that happened.
+ */
+export type SessionExitCode = 0 | 1 | 2 | 3 | 4;
+
 export interface SessionOutcome {
   journal: Journal;
-  /** 0: finished. 2: refused to start, nothing was sent. 3: stopped at the spending cap. */
-  exitCode: 0 | 2 | 3;
-  /** For the very end, after the journal and the report are written. */
+  exitCode: SessionExitCode;
+  /** For the very end, after the journal and the report are written. ACTUAL COST first, once sending began. */
   lines: string[];
+  /** False when the last save failed: the journal on disk lacks answers that `journal` has, so it must not be overwritten by a save that is said to have failed. */
+  journalSaved: boolean;
+  /** With exit code 1: the error, so the caller can show its stack. */
+  error?: unknown;
 }
 
 /** The ACTUAL COST line: the journal's usage figures at the prices in pricing.ts. */
@@ -897,7 +1016,7 @@ export function actualCostLine(journal: Journal, capUsd: number, before?: Journa
 /** A live run: refuses to start without a cap or above it, sends behind the cap, and says what it cost. */
 export async function recordSession(input: SessionInput): Promise<SessionOutcome> {
   const { args, journal } = input;
-  const refuse = (reason: string): SessionOutcome => ({ journal, exitCode: 2, lines: [`Refused to start: ${reason} Nothing was sent.`] });
+  const refuse = (reason: string): SessionOutcome => ({ journal, exitCode: 2, lines: [`Refused to start: ${reason} Nothing was sent.`], journalSaved: true });
   if (args.dryRun) throw new Error('recordSession is for a live run; a dry run sends nothing');
   const capUsd = args.maxUsd;
   if (capUsd === undefined) return refuse('--max-usd is required for a run that is not --dry-run.');
@@ -912,14 +1031,15 @@ export async function recordSession(input: SessionInput): Promise<SessionOutcome
   }
 
   const cap = spendingCap({ capUsd, alreadySpentUsd: spent });
-  const transport = withConcurrency(input.connect(cap), args.concurrency);
+  const transport = input.connect(cap);
   input.print?.(
     `Asking ${pending.readings.length} Readings and ${pending.wordings.length} Wordings through the ${args.transport} transport, under a cap of ${capText(capUsd)}${spent > 0 ? ` (${dollars(spent)} already spent)` : ''}.`,
   );
-  const done = await runJobs({
+  const result = await runJobsSettled({
     jobs: input.jobs,
     journal,
     transport,
+    concurrency: args.concurrency,
     options,
     save: input.save,
     elapsedMs: input.elapsedMs,
@@ -927,14 +1047,35 @@ export async function recordSession(input: SessionInput): Promise<SessionOutcome
     ...(input.log === undefined ? {} : { log: input.log }),
     cap,
   });
+  const done = result.journal;
   const lines = [actualCostLine(done, capUsd, journal)];
   const state = cap.state();
-  if (state.stopped === undefined) return { journal: done, exitCode: 0, lines };
   const left = pendingJobs(input.jobs, done);
-  lines.push(
-    `STOPPED AT SPENDING CAP: spent ${dollars(state.spentUsd)} of cap ${capText(capUsd)}: ${state.stopped}. ${left.readings.length + left.wordings.length} requests were not answered; the journal keeps every answer, so a run with a higher --max-usd resumes from here.`,
-  );
-  return { journal: done, exitCode: 3, lines };
+  const notAnswered = `${left.readings.length + left.wordings.length} requests were not answered`;
+  if (state.stopped !== undefined) {
+    lines.push(
+      `STOPPED AT SPENDING CAP: spent ${dollars(state.spentUsd)} of cap ${capText(capUsd)}: ${state.stopped}. ${notAnswered}; the journal keeps every answer, so a run with a higher --max-usd resumes from here.`,
+    );
+  }
+  const failure = result.saveFailure;
+  if (failure !== undefined) {
+    lines.push(
+      failure.savedAtEnd
+        ? `JOURNAL SAVE FAILED: ${failure.error}. The run stopped sending at the first failed save and let the calls in flight finish; the save at the end succeeded, so the journal on disk keeps every answer. ${notAnswered}; run the script again to resume.`
+        : `JOURNAL SAVE FAILED: ${failure.error}. The run stopped sending at the first failed save and let the calls in flight finish; the save at the end failed too, so the journal on disk lacks the ${failure.unsavedAnswers} answers since its last successful save: a resumed run has them asked again, and pays for them again. ${notAnswered}.`,
+    );
+  }
+  if (result.error !== undefined) {
+    lines.push(`RUN FAILED: ${messageOf(result.error)}. The run stopped sending and let the calls in flight finish. ${notAnswered}.`);
+  }
+  const exitCode: SessionExitCode = result.error !== undefined ? 1 : failure !== undefined ? 4 : state.stopped !== undefined ? 3 : 0;
+  return {
+    journal: done,
+    exitCode,
+    lines,
+    journalSaved: failure === undefined || failure.savedAtEnd,
+    ...(result.error === undefined ? {} : { error: result.error }),
+  };
 }
 
 // ---------------------------------------------------------------------------------------------

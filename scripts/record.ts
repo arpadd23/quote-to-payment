@@ -8,7 +8,14 @@
 // resumes from it); then writes the recording the page replays, the measurements, and a
 // readable report. Every call goes out behind the spending cap that --max-usd sets (required
 // unless --dry-run; src/model/budget.ts). The logic is in src/model/run.ts; this file only
-// does the I/O.
+// does the I/O. Every file is written through src/model/atomic-write.ts, which retries the
+// moments Windows refuses to replace a file another process holds open.
+//
+// Once sending has begun the run always ends with the ACTUAL COST line. Exit codes (the
+// SessionExitCode in src/model/run.ts): 0 finished; 1 an error (RUN FAILED, or writing the
+// files after the session failed); 2 refused to start, nothing sent; 3 stopped at the
+// spending cap; 4 the journal could not be saved during the run, so it stopped sending
+// (JOURNAL SAVE FAILED says whether the journal on disk has every answer).
 //
 // The API key is read from ANTHROPIC_API_KEY and handed to the transport. It is never
 // printed and never written to a file.
@@ -17,6 +24,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { cast } from '../src/demo/cast';
+import { sleepSync, writeAtomically as replaceFile } from '../src/model/atomic-write';
 import { cliTransport } from '../src/model/cli-transport';
 import { EVAL_REPLIES_HU } from '../src/model/eval-replies.hu';
 import { withSpendingCap } from '../src/model/budget';
@@ -45,14 +53,15 @@ import { resolveClaude, runProcess } from './process-runner';
 
 const NL = String.fromCharCode(10);
 
+/** Every file this script writes goes through here: a temporary file renamed over the target, retried while Windows holds it (src/model/atomic-write.ts). */
 function writeAtomically(path: string, text: string): void {
   mkdirSync(dirname(path), { recursive: true });
-  const temporary = `${path}.tmp`;
-  writeFileSync(temporary, text, 'utf8');
-  renameSync(temporary, path);
+  replaceFile(path, text, { writeFile: (file, content) => writeFileSync(file, content, 'utf8'), rename: renameSync, sleep: sleepSync });
 }
 
 const writeJson = (path: string, value: unknown) => writeAtomically(path, JSON.stringify(value, null, 2) + NL);
+
+const stackOf = (error: unknown) => (error instanceof Error ? (error.stack ?? error.message) : String(error));
 
 function stop(message: string): never {
   console.error(message);
@@ -148,31 +157,43 @@ async function main(): Promise<void> {
     process.exit(2);
   }
   journal = outcome.journal;
-  writeJson(paths.journal, journal);
 
-  const measured = measure(journal, all);
-  writeJson(paths.measured, measured);
-  writeAtomically(paths.report, renderReport(measured));
-  console.log(`Wrote ${paths.measured} and ${paths.report}.`);
+  // Sending has begun, so nothing below may skip the ACTUAL COST line: a failure here is
+  // reported, with its stack, just before it, and the run exits 1.
+  let writeError: unknown;
+  try {
+    // A journal the session could not save is not written again here; its line says what is on disk.
+    if (outcome.journalSaved) writeJson(paths.journal, journal);
 
-  // The page replays the recording as it is, so it is written only once every Cast request
-  // has a final answer; a partial trial must not replace a complete recording.
-  const castLeft = pendingJobs({ readings: castSide.readings, wordings: castSide.wordings }, journal);
-  const left = castLeft.readings.length + castLeft.wordings.length;
-  if (left > 0) {
-    console.log(`Not writing ${paths.recording}: ${left} Cast requests have no final answer yet. Run the script again to finish.`);
-  } else {
-    const recording = buildRecording(journal, castSide);
-    writeJson(paths.recording, recording);
-    const cost = recording.meta.costUsd === null ? 'unknown' : `$${recording.meta.costUsd.toFixed(4)}`;
-    console.log(
-      `Wrote ${paths.recording}: ${recording.meta.counts.readings} Readings, ${recording.meta.counts.wordings} Wordings, ${recording.meta.counts.wordingsLeftOut} left out. Cost ${cost}.`,
-    );
+    const measured = measure(journal, all);
+    writeJson(paths.measured, measured);
+    writeAtomically(paths.report, renderReport(measured));
+    console.log(`Wrote ${paths.measured} and ${paths.report}.`);
+
+    // The page replays the recording as it is, so it is written only once every Cast request
+    // has a final answer; a partial trial must not replace a complete recording.
+    const castLeft = pendingJobs({ readings: castSide.readings, wordings: castSide.wordings }, journal);
+    const left = castLeft.readings.length + castLeft.wordings.length;
+    if (left > 0) {
+      console.log(`Not writing ${paths.recording}: ${left} Cast requests have no final answer yet. Run the script again to finish.`);
+    } else {
+      const recording = buildRecording(journal, castSide);
+      writeJson(paths.recording, recording);
+      const cost = recording.meta.costUsd === null ? 'unknown' : `$${recording.meta.costUsd.toFixed(4)}`;
+      console.log(
+        `Wrote ${paths.recording}: ${recording.meta.counts.readings} Readings, ${recording.meta.counts.wordings} Wordings, ${recording.meta.counts.wordingsLeftOut} left out. Cost ${cost}.`,
+      );
+    }
+  } catch (error) {
+    writeError = error;
   }
 
-  // Last, after the journal and the report are on disk: ACTUAL COST, and STOPPED AT SPENDING CAP when the cap stopped the run.
+  if (outcome.error !== undefined) console.error(stackOf(outcome.error));
+  if (writeError !== undefined) console.error(`Writing the files after the run failed: ${stackOf(writeError)}`);
+  // Last, after the journal and the report are on disk: ACTUAL COST, then STOPPED AT SPENDING
+  // CAP, JOURNAL SAVE FAILED or RUN FAILED when one of them ended the run.
   for (const line of outcome.lines) console.log(line);
-  process.exitCode = outcome.exitCode;
+  process.exitCode = writeError !== undefined && outcome.exitCode === 0 ? 1 : outcome.exitCode;
 }
 
 main().catch((error: unknown) => {
