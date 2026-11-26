@@ -1,6 +1,7 @@
 // Replies: the Model's Reading of a customer's message, what the core does on its `kind`
-// alone, and the Approver's Decisions on reply Proposals. The Reply's text and the Reading's
-// `asks` are only ever stored and shown; nothing here branches on them (never-event 6).
+// alone (only a decline on an open Quote), and the Approver's Decisions on reply Proposals,
+// the one way a Quote is won (never-event 7). The Reply's text and the Reading's `asks` are
+// only ever stored and shown; nothing here branches on them (never-event 6).
 
 import { closeQuote, isSend, raiseProposal, withdrawAbout } from './context';
 import type { Core } from './context';
@@ -29,16 +30,13 @@ export async function receiveReply(core: Core, quoteId: string, text: string): P
     raiseProposal(core, { kind: 'reply', quoteId, replyText: text, reading });
     return;
   }
-  switch (reading.kind) {
-    case 'accept':
-      winQuote(core, quote);
-      return;
-    case 'decline':
-      closeQuote(core, { type: 'quote-lost', day: state.day, quoteId });
-      return;
-    default:
-      raiseProposal(core, { kind: 'reply', quoteId, replyText: text, reading });
+  // Only a decline acts alone: losing a Quote moves no money. An accept is a claim the Approver
+  // confirms (ADR 0004), because a misread accept would start a Job and an Invoice nobody ordered.
+  if (reading.kind === 'decline') {
+    closeQuote(core, { type: 'quote-lost', day: state.day, quoteId });
+    return;
   }
+  raiseProposal(core, { kind: 'reply', quoteId, replyText: text, reading });
 }
 
 export async function decideReply(

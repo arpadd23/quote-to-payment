@@ -14,4 +14,4 @@ The source material says to approve things "until you trust it". This makes that
 
 - An edit or a rejection resets the count for that Category. So does a rejected promotion.
 - A Category that goes alone still becomes a Proposal when its Wording fails the number guard and the standard text is used instead.
-- Accept and decline Replies are not messages and keep acting alone, as the brief says.
+- Accept and decline Replies are not messages and are not Categories. A decline keeps acting alone; since 2026-11-27 an accept waits for the Approver's Decision ([ADR 0004](0004-an-accept-is-confirmed-by-the-approver.md)).

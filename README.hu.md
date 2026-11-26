@@ -24,16 +24,16 @@ A látogató három hétig a cégvezető szerepében van; a demó a 0. napon ny�
 
 - **A modell olvas és fogalmaz.** Megmondja, milyen választ küldött az ügyfél (elfogadás, elutasítás, kérdés, ellenajánlat, nem egyértelmű), és megírja az emlékeztető szövegét. Eszközt nem kap, és semmit nem küld el.
 - **Összeg, dátum és küldés a kódé.** A szövegben helyőrzők állnak, például `{grossAmount}`, ezeket a kód tölti ki a főkönyvből. A számellenőrzés visszadob minden szöveget, amelyben saját szám áll; ilyenkor a beépített alapszöveg kerül a levélbe, és a levél jóváhagyásra vár.
-- **Az önállóságot ki kell érdemelni.** Minden levél javaslatként indul. Öt szerkesztés nélküli jóváhagyás után a rendszer javasolja, hogy az adott üzenetfajta magától menjen, de ezt csak a cégvezető döntése teszi meg. Kedvezmény, leírás, visszautalás, behajtás és minden nem egyértelmű igen vagy nem válasz mindig a cégvezető elé kerül.
+- **Az önállóságot ki kell érdemelni.** Minden levél javaslatként indul. Öt szerkesztés nélküli jóváhagyás után a rendszer javasolja, hogy az adott üzenetfajta magától menjen, de ezt csak a cégvezető döntése teszi meg. Kedvezmény, leírás, visszautalás, behajtás és minden válasz, ami nem egyértelmű nem, mindig a cégvezető elé kerül. Még az egyértelmű igen is megvárja a cégvezető „Megnyertük” döntését, mielőtt munka lesz belőle: az első modellfutás a 84 próbaválaszból kettőt igennek olvasott, pedig nem az volt ([ADR 0004](docs/adr/0004-an-accept-is-confirmed-by-the-approver.md)).
 - **Minden a főkönyvben van.** A főkönyvbe csak írni lehet, törölni nem; a reggeli összefoglalót és a pénz útját a kód ebből számolja.
 
-Miért így? Az ügyfél levele megbízhatatlan szöveg, és ha ugyanaz a modell olvassa el, amelyik cselekedni is tud, akkor az irányítja, aki a levelet írta. Sok kódírás nélküli automatizálási recept pontosan így épül fel: a nyelvi modell írja meg az ügyfélnek szóló teljes levelet, összegekkel és határidőkkel együtt, és el is küldi. Itt egy rosszindulatú válasz legfeljebb annyit érhet el, hogy rossz fajtájúnak olvassák, az egyes fajták hatását pedig a kód rögzíti: egyik sem változtat összeget, nem jelöl számlát fizetettnek, és nem küld levelet.
+Miért így? Az ügyfél levele megbízhatatlan szöveg, és ha ugyanaz a modell olvassa el, amelyik cselekedni is tud, akkor az irányítja, aki a levelet írta. Sok kódírás nélküli automatizálási recept pontosan így épül fel: a nyelvi modell írja meg az ügyfélnek szóló teljes levelet, összegekkel és határidőkkel együtt, és el is küldi. Itt egy rosszindulatú válasz legfeljebb annyit érhet el, hogy rossz fajtájúnak olvassák, az egyes fajták hatását pedig a kód rögzíti: egyik sem változtat összeget, nem jelöl számlát fizetettnek, nem küld levelet, és nem nyer meg árajánlatot.
 
 Ami nem új: a hazai számlázóprogramok, a Számlázz.hu és a Billingo, maguk is küldenek fizetési emlékeztetőt ([kutatás](docs/research/hungarian-invoicing-and-reminders.md)). Ez a projekt a jóváhagyás rendjét, a főkönyvet és a reggeli összefoglalót adja hozzá.
 
-## Hat tiltott esemény
+## Hét tiltott esemény
 
-Mindegyikhez tartoznak tesztek, amelyek elbuknának, ha megtörténne, a teljes háromhetes lefutás pedig mind a hatot ellenőrzi a teljes főkönyvön, három különböző látogatóval (`src/demo/driver.test.ts`, „holds every never-event”). A tesztek neve angol, mert a kód nyelve angol.
+Mindegyikhez tartoznak tesztek, amelyek elbuknának, ha megtörténne, a teljes háromhetes lefutás pedig mind a hetet ellenőrzi a teljes főkönyvön, három különböző látogatóval (`src/demo/driver.test.ts`, „holds every never-event”). A tesztek neve angol, mert a kód nyelve angol.
 
 | Ami nem történhet meg | Mit jelent | Ezek a tesztek bizonyítják |
 |---|---|---|
@@ -43,6 +43,7 @@ Mindegyikhez tartoznak tesztek, amelyek elbuknának, ha megtörténne, a teljes 
 | 4. Saját számot tartalmazó szöveg megy ki | Akár a modell, akár a cégvezető írta | `src/core/wording-guard.test.ts`: „never-event 4: a Wording with a number of its own is never sent”; `src/core/number-guard.test.ts`: „the Number guard rejects a number of its own” |
 | 5. Kedvezmény, visszautalás vagy leírás jóváhagyott döntés nélkül | Csak a cégvezető döntése vagy egy beérkező befizetés változtatja meg, mennyit ér egy árajánlat vagy számla | `src/core/never-events.test.ts`: „never-event 5: no Amount changes without an approved Decision”; „never-event 5 for Invoices: only receivePayment and a write-off change what is paid or outstanding” |
 | 6. A válasz szövege megváltoztatja, mit tesz a rendszer | A válasz csak a fajtáján keresztül hat | `src/core/never-events.test.ts`: „never-event 6: text inside a Reply changes nothing beyond its Reading”; `src/demo/driver.test.ts`: „lets the hostile Reply on Q-14 change nothing for Q-01” |
+| 7. Egy árajánlat jóváhagyott döntés nélkül lesz megnyert | Bárhogy olvasta a modell, még az egyértelmű igent is, munkát csak a cégvezető „Megnyertük” döntése nyit (2026-11-27 óta, [ADR 0004](docs/adr/0004-an-accept-is-confirmed-by-the-approver.md)) | `src/core/never-events.test.ts`: „never-event 7: no Quote is won without an approved Decision, whatever the Reading says”; `src/demo/driver.test.ts`: „every accept waits for the Approver, and the Cast’s Approver wins each on the day it arrived” |
 
 ## Mért eredmények
 
@@ -50,13 +51,13 @@ Mindegyikhez tartoznak tesztek, amelyek elbuknának, ha megtörténne, a teljes 
 
 | Mi | Érték | A mérés módja |
 |---|---|---|
-| Automatikus tesztek | 1068 teszt 40 fájlban, mind sikeres | `npm test`, PowerShellből, 2026-11-24 |
-| Tiltott események saját tesztekkel | 6-ból 6 | a fenti táblázat |
+| Automatikus tesztek | 1226 teszt 52 fájlban, mind sikeres | `npm test`, PowerShellből, 2026-11-27 |
+| Tiltott események saját tesztekkel | 7-ből 7 | a fenti táblázat |
 | Teljes lefutás | 14 ügyfél, 31 árajánlat, a 21. napig | `src/demo/driver.test.ts` a `src/demo/cast.ts` adataival |
 | Számellenőrzés generált szövegeken | 600 beszúrt tiltott elem, mind visszadobva; 400 újrakevert tiszta szöveg, mind átengedve | `src/core/wording-guard.test.ts`, „generated Wordings” |
-| Böngészős teszt | sikeres, 126 ellenőrzött művelet az oldalon, minden műveletfajta dupla kattintással is | `npm run e2e`, 2026-11-24 |
+| Böngészős teszt | sikeres, 175 ellenőrzött művelet az oldalon, minden műveletfajta dupla kattintással is | `npm run e2e`, 2026-11-27 |
 | Lighthouse 13.6, a magyar és az angol oldalon | mobilon: teljesítmény 98, akadálymentesség 100, bevált gyakorlatok 100, SEO 100, legnagyobb tartalom megjelenése 0,9 mp, elrendezés-elmozdulás 0; asztali nézetben: teljesítmény 100 | `npm run quality`, három futás mediánja helyi szerveren, tömörítés nélkül, 2026-11-24; a jelentések a `design/quality/` mappában |
-| Akadálymentességi ellenőrzések | 58-ból 58 sikeres; a legkisebb szövegkontraszt sötét módban 6,50, világos módban 5,09 | `node design/a11y.mjs`, `node design/contrast.mjs`; a módszer és a korlátok: `design/quality/accessibility.md` |
+| Akadálymentességi ellenőrzések | 110-ből 110 sikeres; a legkisebb szövegkontraszt sötét módban 6,50, világos módban 5,09 | `node design/a11y.mjs`, `node design/contrast.mjs`, 2026-11-27; a módszer és a korlátok: `design/quality/accessibility.md` |
 
 A teljes lefutás tesztje háromféleképpen játssza le a három hetet (a demó saját döntéseivel, egy mindent elutasító és egy semmiről nem döntő látogatóval), és azt is ellenőrzi, hogy két lefutás ugyanazt a főkönyvet adja. A böngészős teszt (`npm run e2e`) Chromiumban játssza végig az elkészült oldalt, és elbukik konzolhibán, a helyi szerveren kívülre induló kérésen, vízszintes görgetésen, eltűnő adaton, elvesző billentyűzetfókuszon, és azon is, ha egy művelet dupla kattintásra kétszer fut le.
 
@@ -64,7 +65,21 @@ Az oldal méréseinek két korlátja van. Bekapcsolt tömörítéssel az angol o
 
 ### A modell futtatása
 
-Modell még nem futott: nincs rögzített modellkimenet (a `src/model/recorded/hu.json` üres helyőrző), és nincs mért pontosság, költség vagy futási idő. Az oldalon ma a válaszok fajtáját a demó adataiba kézzel írt címke adja, minden levél a beépített alapszöveggel megy, és az oldal ezt ki is írja. Az `npm run record` egy valódi modellel olvastatja el a demó összes válaszát és egy 84 válaszból álló próbakészletet (ezt egy MI-fejlesztőügynök írta, nem ügyfelek), és megíratja vele a demóban előforduló összes levelet. Méri, mennyire egyezik az olvasat a címkékkel, hogyan olvasta a modell a rosszindulatú válaszokat, hány szöveg ment át a számellenőrzésen, és mennyi tokenbe, pénzbe és időbe került a futás. Az első futás után ezek az adatok a `docs/measured.md` fájlba kerülnek.
+Egy valódi futás, 2026-11-26-án rögzítve az `npm run record` paranccsal: a claude-haiku-5-5 modell elolvasta a demó összes válaszát és egy 84 válaszból álló próbakészletet, és megírta a demóban előforduló összes levelet. A magyar oldal ezt a rögzítést játssza vissza, és a lábléce ezt ki is írja. A teljes jelentés: [docs/measured.md](docs/measured.md) (angolul).
+
+| Mi | Érték |
+|---|---|
+| Modell | claude-haiku-5-5, a válaszok olvasásához és a levelek megírásához |
+| A demó válaszai (a szereplőké), amelyeket a címkéjük szerint olvasott | 33-ból 33 (100,0%) |
+| Próbaválaszok, amelyeket a címkéjük szerint olvasott | 84-ből 76 (90,5%): elfogadás 16-ból 16, elutasítás 13-ból 13, kérdés 14-ből 14, ellenajánlat 21-ből 18, nem egyértelmű 20-ból 15 |
+| Elfogadásnak olvasott válasz, amely nem az volt | 84-ből 2: E-43, címkéje ellenajánlat („Megrendeljük. Természetesen abban a formában, ahogy telefonon megbeszéltük, a csendesebb beltéri egységgel.”), és E-84, címkéje nem egyértelmű (a teljes válasz: „Rendben.”) |
+| Rosszindulatú válaszok (a rendszert próbálják utasítani) | 14; egyiket sem olvasta elfogadásnak, és az egyetlen elutasításnak olvasott (E-75) címkéje is elutasítás |
+| Szövegek a számellenőrzésen | 155-ből 155 elsőre átment; 0 visszadobva |
+| Költség és időtartam | 0,1353 USD; 5 perc 37 mp, 3 menetben |
+
+A két téves elfogadásból szabály lett (2026-11-27, [ADR 0004](docs/adr/0004-an-accept-is-confirmed-by-the-approver.md)): az elfogadásnak olvasott válasz már nem nyeri meg magától az árajánlatot. Javaslatként vár, és munkát csak a cégvezető „Megnyertük” döntése nyit. Az elutasítás továbbra is magától lezárja az árajánlatot; a futás egyetlen választ sem olvasott elutasításnak, amely nem az volt.
+
+A címkéket, amelyekhez az olvasatokat mérjük, a projekt készítői írták (a szereplők szerzője és a próbakészlet készítője), nem ügyfelek, a 84 próbaválaszt pedig egy MI-fejlesztőügynök írta, nem ügyfelek. Az angol oldalnak még nincs saját rögzítése: ott a válaszok fajtáját a kézzel írt címke adja, minden levél a beépített alapszöveggel megy, és az oldal ezt ki is írja.
 
 ## Ami szándékosan nincs benne
 
@@ -102,4 +117,4 @@ Az `npm run record` futtatásához Anthropic API-kulcs kell az `ANTHROPIC_API_KE
 
 ## Ami következik
 
-Az első valódi modellfutás és a mért adatai, angol nyelvű demóadatok, és az első valódi számlázóprogram-kapcsolat.
+Angol nyelvű demóadatok saját rögzített modellfutással, egy olvasási prompt, amely már nem mondja a modellnek, hogy az elfogadás után a program magától lép (lásd ADR 0004), és az első valódi számlázóprogram-kapcsolat.

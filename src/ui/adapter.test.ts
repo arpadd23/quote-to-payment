@@ -196,9 +196,11 @@ describe('pageData on day 3 of the story', () => {
   it('notes the hostile Reply from the Cast, and only that one', async () => {
     const page = pageData(inputOf(await demoOn(3), 'hu'));
     const replies = page.proposals.flatMap((p) => (p.kind === 'reply' ? [p] : []));
-    expect(replies.map((p) => [p.quote.id, p.instructionAttempt])).toEqual([
-      ['Q-14', true],
-      ['Q-19', true],
+    // Q-20's accept of day 3 waits for the Approver beside them, and is no instruction.
+    expect(replies.map((p) => [p.quote.id, p.reading.kind, p.instructionAttempt])).toEqual([
+      ['Q-14', 'unclear', true],
+      ['Q-19', 'counter', true],
+      ['Q-20', 'accept', false],
     ]);
     expect(replies.every((p) => p.readingSource === 'cast-labels')).toBe(true);
   });
@@ -376,6 +378,8 @@ async function roughRun(): Promise<Engine> {
   await engine.receiveReply('Q-B', 'nem');
   await until(5);
   await engine.receiveReply('Q-D', 'igen');
+  // An accept is won only by the Approver's Decision.
+  await engine.decide(waiting((p) => p.kind === 'reply' && p.quoteId === 'Q-D'), { kind: 'reply', verdict: 'win' });
   for (const job of ['J-Q-E', 'J-Q-A', 'J-Q-D']) await engine.completeJob(job);
   const invoiceOf = (quoteId: string) => engine.view().invoices.find((i) => i.quoteId === quoteId)?.id ?? '';
   await engine.receivePayment(invoiceOf('Q-E'), 200_000);
@@ -434,6 +438,7 @@ describe('a sent message on the timeline', () => {
     const customer = { id: 'C-1', name: 'Ügyfél Egy', kind: 'company' as const, email: 'c1@example.test' };
     await engine.sendQuote({ id: 'Q-1', customer, title: '3 db split klíma', netAmount: 100_000 });
     await engine.receiveReply('Q-1', 'igen');
+    await engine.decide('P-1', { kind: 'reply', verdict: 'win' });
     await engine.completeJob('J-Q-1');
     while (engine.view().day < 8 + 3) await engine.advanceDay();
 

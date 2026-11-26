@@ -226,6 +226,12 @@ export interface Strings {
     problems: Record<WordingProblemCode, string>;
     reply: {
       heading: string;
+      /** For a Reply read as accept on an open Quote: no Reading wins a Quote by itself (ADR 0004). */
+      headingAccept: string;
+      /** Under an accept from the model: it read the Reply as one, and a person must confirm. */
+      acceptNote: string;
+      /** Under an accept from the hand-written label that stands in for the model. */
+      acceptNoteLabel: string;
       quoteAmounts: string;
       quoteClosed: Record<'won' | 'lost' | 'expired', string>;
       customerWrote: string;
@@ -456,7 +462,7 @@ const hu: Strings = {
         { station: 'Nyitott árajánlat', does: 'Ajánlat-emlékeztető 2, 5 és 10 nap után, amíg nincs válasz.' },
         {
           station: 'Megnyert munka',
-          does: 'Elolvassa a választ: elfogadás, elutasítás, kérdés, ellenajánlat. A feltételes igen hozzád kerül.',
+          does: 'Elolvassa a választ: elfogadás, elutasítás, kérdés, ellenajánlat. Az igent is te erősíted meg, mielőtt munka lesz belőle.',
         },
         { station: 'Kiállított számla', does: 'Számla a munka végén, az ajánlat összegével, 27% áfával, 8 napos határidővel.' },
         {
@@ -580,7 +586,7 @@ const hu: Strings = {
         kind: 'ez a demó',
         cells: [
           'Igen: 2, 5 és 10 nap után, amíg nincs válasz.',
-          'Igen: az MI besorolja, a feltételes igen hozzád kerül.',
+          'Igen: az MI besorolja, az igent is te erősíted meg.',
           'Igen: 3 és 7 nap késés után, 14 napnál behajtási javaslat.',
           'Igen, üzenettípusonként; az önállóságot ki kell érdemelnie.',
           'A demóban szimulált; éles bevezetésnél a meglévő számlázódhoz kötjük.',
@@ -759,6 +765,11 @@ const hu: Strings = {
     },
     reply: {
       heading: 'Válasz, amely döntést kér',
+      headingAccept: 'Elfogadás, amely megerősítésre vár',
+      acceptNote:
+        'A mesterséges intelligencia elfogadásnak olvasta ezt a választ. Megnyertnek csak akkor számít, ha a cégnél egy ember megerősíti: a „Megnyertük” indítja a munkát, később pedig a számlát.',
+      acceptNoteLabel:
+        'Még egy tiszta elfogadás sem nyeri meg magától az árajánlatot: a cégnél egy embernek kell megerősítenie. A „Megnyertük” indítja a munkát, később pedig a számlát.',
       quoteAmounts: 'Az árajánlat: nettó {net}, bruttó {gross}.',
       quoteClosed: {
         won: 'Ezt az árajánlatot már megnyertük.',
@@ -938,7 +949,7 @@ const hu: Strings = {
     sourceRecorded:
       'Ezen az oldalon a modell szövegei és olvasatai egy korábbi, valódi futásból származnak; az oldal maga nem hív modellt. A rögzítés napja: {date}. Modell: {model}. A futás költsége: {cost}.',
     sourceCastLabels:
-      'Ezen az oldalon nem fut modell, és rögzített modellfutás sincs még. A válaszok fajtáját a demó adataiba kézzel írt címke adja, az emlékeztetők szövege pedig a rendszer beépített alapszövege. Minden más ugyanúgy működik, mint modellel.',
+      'Ezen az oldalon nem fut modell, és az oldal nyelvén rögzített modellfutás sincs még. A válaszok fajtáját a demó adataiba kézzel írt címke adja, az emlékeztetők szövege pedig a rendszer beépített alapszövege. Minden más ugyanúgy működik, mint modellel.',
     costUnknown: 'nem ismert, mert egy válaszoló modellnek nincs ismert ára',
     privacy:
       'Az oldal nem tölt be semmit más szerverről, nem használ sütit, és ebben a böngészőben csak a téma választását jegyzi meg.',
@@ -1026,7 +1037,7 @@ const english: Strings = {
         { station: 'Open quote', does: 'A follow-up after 2, 5 and 10 days while there is no reply.' },
         {
           station: 'Job won',
-          does: 'Reads the reply: accept, decline, question, counter-offer. A yes with a condition comes to you.',
+          does: 'Reads the reply: accept, decline, question, counter-offer. Even a yes comes to you to confirm before it becomes a job.',
         },
         { station: 'Invoice issued', does: 'An invoice when the job is done, with the quoted amount, 27% VAT and 8 days to pay.' },
         {
@@ -1150,7 +1161,7 @@ const english: Strings = {
         kind: 'this demo',
         cells: [
           'Yes: after 2, 5 and 10 days while there is no reply.',
-          'Yes: the AI classifies it; a conditional yes comes to you.',
+          'Yes: the AI classifies it; even a yes waits for you to confirm.',
           'Yes: 3 and 7 days late, a collection proposal at 14.',
           'Yes, per message type; autonomy has to be earned.',
           'Simulated in the demo; in a real rollout it connects to your existing invoicing program.',
@@ -1332,6 +1343,11 @@ const english: Strings = {
     },
     reply: {
       heading: 'A reply that needs you',
+      headingAccept: 'An acceptance waiting for you to confirm',
+      acceptNote:
+        'The AI read this reply as an acceptance. It counts as won only once a person at the company confirms it: “We won it” starts the job, and later the invoice.',
+      acceptNoteLabel:
+        'Even a clean acceptance does not win the quote by itself: a person at the company has to confirm it. “We won it” starts the job, and later the invoice.',
       quoteAmounts: 'The quote: {net} net, {gross} gross.',
       quoteClosed: {
         won: 'This quote has already been won.',
@@ -1531,7 +1547,7 @@ const english: Strings = {
     sourceRecorded:
       'The model’s texts and readings on this page come from an earlier, real run; the page itself calls no model. Recorded on {date}. Model: {model}. Cost of the run: {cost}.',
     sourceCastLabels:
-      'No model runs on this page, and there is no recorded model run yet. The kind of each reply comes from a label written by hand into the demo data, and the follow-ups and reminders use the system’s built-in standard text. Everything else works exactly as it would with a model.',
+      'No model runs on this page, and no model run has been recorded for the English page yet (the recorded run is the Hungarian page’s). The kind of each reply comes from a label written by hand into the demo data, and the follow-ups and reminders use the system’s built-in standard text. Everything else works exactly as it would with a model.',
     costUnknown: 'not known, because a model that answered has no known price',
     privacy:
       'The page loads nothing from other servers, sets no cookies, and remembers only your theme choice, in this browser.',

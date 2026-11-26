@@ -251,6 +251,7 @@ function Showcase() {
         <Case label="Agreed net Amount that is not a whole forint (leave the field to see the error)">
           {card(cards['replyInvalid']!)}
         </Case>
+        <Case label="Acceptance waiting for the Approver to confirm (ADR 0004)">{card(cards['replyAccept']!)}</Case>
         <Case label="Text that tried to instruct the system">{card(cards['replyHostile']!)}</Case>
         <Case label="Reply about a Quote that has expired">{card(cards['replyExpired']!)}</Case>
       </Block>

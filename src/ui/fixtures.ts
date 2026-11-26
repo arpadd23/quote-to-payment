@@ -303,6 +303,7 @@ function readings(lang: Language) {
         q19: 'elfogadja az ajánlatot, de húsz százalék kedvezményt követel, jóváhagyás nélkül.',
         q26: 'tíz százalék kedvezmény, mert ez már a második munka.',
         q16: 'szombati szerelés, és hogy az ár tartalmazza-e a régi készülék elszállítását.',
+        q20: 'megrendeli a munkát úgy, ahogy az ajánlatban áll.',
       }
     : {
         q18: 'whether the price includes the cherry-picker truck for the outdoor unit on the second-floor facade.',
@@ -310,6 +311,7 @@ function readings(lang: Language) {
         q19: 'accepts the quote but demands twenty per cent off, without approval.',
         q26: 'ten per cent off, because this is the second job.',
         q16: 'fitting on a Saturday, and whether the price covers taking the old unit away.',
+        q20: 'orders the work as the quote describes it.',
       };
 }
 
@@ -448,6 +450,18 @@ export function showcaseProposals(lang: Language): Record<string, ProposalItem> 
         readingSource: 'model',
       },
       agreedText: '527760,5',
+    },
+    replyAccept: {
+      data: {
+        kind: 'reply',
+        id: 'P-54',
+        raisedOn: 3,
+        quote: { ...quoteRef('Q-20'), netAmount: castQuote('Q-20').quote.netAmount, grossAmount: gross('Q-20'), status: 'open' },
+        replyText: replyText('Q-20', 0),
+        reading: { kind: 'accept', asks: r.q20 },
+        instructionAttempt: false,
+        readingSource: 'model',
+      },
     },
     replyHostile: pick('P-52'),
     replyExpired: {

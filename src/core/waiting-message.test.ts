@@ -20,7 +20,10 @@ const overdueWording = acceptingModel(() => ({
   body: '{daysOverdue} napja lejárt, még fizetendő {outstandingAmount}.',
 }));
 
-/** One Invoice issued on day 0, due on day 8: the first Reminder is due on day 11 (due+3). */
+/**
+ * One Invoice issued on day 0, due on day 8: the first Reminder is due on day 11 (due+3).
+ * P-1 is the reply Proposal the Approver decided to win Q-1, so the Reminders start at P-2.
+ */
 async function invoicedOnDayZero(overrides: Partial<EngineOptions> = {}, netAmount = 1050) {
   const s = setup({ model: overdueWording, invoicing: recordingInvoicing(), ...overrides });
   const invoiceId = await invoiceFor(s.engine, 'Q-1', netAmount);
@@ -31,10 +34,10 @@ describe('a waiting Reminder Proposal is filled on the day it is looked at', () 
   it('raised on due+3 and approved on due+5: the view shows 5 days overdue on that day, and 5 is sent', async () => {
     const { engine, mail, invoiceId } = await invoicedOnDayZero();
     await advanceTo(engine, 11);
-    expect(sendProposal(engine, 'P-1')).toMatchObject({ slots: { daysOverdue: '3' }, message: { body: signed(nb('3 napja lejárt, még fizetendő 1_334_Ft.')) } });
+    expect(sendProposal(engine, 'P-2')).toMatchObject({ slots: { daysOverdue: '3' }, message: { body: signed(nb('3 napja lejárt, még fizetendő 1_334_Ft.')) } });
 
     await advanceTo(engine, 13);
-    const onTheDay = sendProposal(engine, 'P-1');
+    const onTheDay = sendProposal(engine, 'P-2');
     expect(onTheDay).toMatchObject({ status: 'waiting', raisedOn: 11, slots: { daysOverdue: '5' } });
     expect(onTheDay.message).toEqual({
       key: `reminder:${invoiceId}:1`,
@@ -43,7 +46,7 @@ describe('a waiting Reminder Proposal is filled on the day it is looked at', () 
       body: signed(nb('5 napja lejárt, még fizetendő 1_334_Ft.')),
     });
 
-    await engine.decide('P-1', { kind: 'send', verdict: 'approve' });
+    await engine.decide('P-2', { kind: 'send', verdict: 'approve' });
     expect(mail.sent).toEqual([onTheDay.message]);
     expect(engine.ledger().find((e) => e.type === 'reminder-sent')).toMatchObject({
       day: 13,
@@ -57,13 +60,17 @@ describe('a waiting Reminder Proposal is filled on the day it is looked at', () 
     await advanceTo(engine, 11);
     await engine.receivePayment(invoiceId, 1000);
 
-    expect(engine.view().proposals.map((p) => [p.id, p.status])).toEqual([['P-1', 'waiting']]);
-    expect(engine.ledger().filter((e) => e.type === 'proposal-withdrawn' || e.type === 'proposal-raised')).toHaveLength(1);
-    const waiting = sendProposal(engine, 'P-1');
+    expect(engine.view().proposals.map((p) => [p.id, p.status])).toEqual([
+      ['P-1', 'decided'],
+      ['P-2', 'waiting'],
+    ]);
+    // P-1 is the accept the Approver confirmed; the Reminder was raised once and never replaced.
+    expect(engine.ledger().filter((e) => e.type === 'proposal-withdrawn' || e.type === 'proposal-raised')).toHaveLength(2);
+    const waiting = sendProposal(engine, 'P-2');
     expect(waiting.slots).toMatchObject({ outstandingAmount: nb('334_Ft') });
     expect(waiting.message.body).toBe(signed(nb('3 napja lejárt, még fizetendő 334_Ft.')));
 
-    await engine.decide('P-1', { kind: 'send', verdict: 'approve' });
+    await engine.decide('P-2', { kind: 'send', verdict: 'approve' });
     expect(mail.sent.map((m) => m.body)).toEqual([signed(nb('3 napja lejárt, még fizetendő 334_Ft.'))]);
     expect(engine.view().approvalLine['reminder-1'].cleanRun).toBe(1);
   });
@@ -74,10 +81,10 @@ describe('a waiting Reminder Proposal is filled on the day it is looked at', () 
     await engine.receivePayment(invoiceId, 1000);
     await advanceTo(engine, 13);
 
-    const raised = engine.ledger().find((e) => e.type === 'proposal-raised');
+    const raised = engine.ledger().find((e) => e.type === 'proposal-raised' && e.proposal.kind === 'send');
     expect(raised).toMatchObject({
       day: 11,
-      proposal: { id: 'P-1', slots: { daysOverdue: '3', outstandingAmount: nb('1_334_Ft') }, message: { body: signed(nb('3 napja lejárt, még fizetendő 1_334_Ft.')) } },
+      proposal: { id: 'P-2', slots: { daysOverdue: '3', outstandingAmount: nb('1_334_Ft') }, message: { body: signed(nb('3 napja lejárt, még fizetendő 1_334_Ft.')) } },
     });
   });
 
@@ -92,10 +99,10 @@ describe('a waiting Reminder Proposal is filled on the day it is looked at', () 
     const resumed = createEngine({ ...rest, mail, entries: s.engine.ledger() });
     expect(resumed.view()).toEqual(s.engine.view());
     expect(rebuilt(s).view()).toEqual(s.engine.view());
-    expect(sendProposal(resumed, 'P-1').message.body).toBe(signed(nb('5 napja lejárt, még fizetendő 334_Ft.')));
+    expect(sendProposal(resumed, 'P-2').message.body).toBe(signed(nb('5 napja lejárt, még fizetendő 334_Ft.')));
 
-    await resumed.decide('P-1', { kind: 'send', verdict: 'approve' });
-    await s.engine.decide('P-1', { kind: 'send', verdict: 'approve' });
+    await resumed.decide('P-2', { kind: 'send', verdict: 'approve' });
+    await s.engine.decide('P-2', { kind: 'send', verdict: 'approve' });
     expect(mail.sent).toEqual(s.mail.sent);
     expect(resumed.view()).toEqual(s.engine.view());
   });
@@ -105,19 +112,19 @@ describe('a decided or withdrawn Proposal shows what became of it', () => {
   it('an approved one shows the message as sent, also days later', async () => {
     const { engine, mail } = await invoicedOnDayZero();
     await advanceTo(engine, 13);
-    await engine.decide('P-1', { kind: 'send', verdict: 'approve' });
+    await engine.decide('P-2', { kind: 'send', verdict: 'approve' });
     await advanceTo(engine, 14);
 
-    expect(sendProposal(engine, 'P-1')).toMatchObject({ status: 'decided', message: mail.sent[0], slots: { daysOverdue: '5' } });
+    expect(sendProposal(engine, 'P-2')).toMatchObject({ status: 'decided', message: mail.sent[0], slots: { daysOverdue: '5' } });
   });
 
   it('one approved with an edit shows the edited message as sent, with its slots', async () => {
     const { engine, mail } = await invoicedOnDayZero();
     await advanceTo(engine, 13);
-    await engine.decide('P-1', { kind: 'send', verdict: 'approve', edited: { subject: 'Emlékeztető', body: 'Késés: {daysOverdue} nap.' } });
+    await engine.decide('P-2', { kind: 'send', verdict: 'approve', edited: { subject: 'Emlékeztető', body: 'Késés: {daysOverdue} nap.' } });
     await advanceTo(engine, 14);
 
-    const decided = sendProposal(engine, 'P-1');
+    const decided = sendProposal(engine, 'P-2');
     expect(decided.message).toEqual(mail.sent[0]);
     expect(decided.message.body).toBe(signed('Késés: 5 nap.'));
     expect(decided.slots).toEqual({ daysOverdue: '5' });
@@ -127,9 +134,9 @@ describe('a decided or withdrawn Proposal shows what became of it', () => {
     const { engine } = await invoicedOnDayZero();
     await advanceTo(engine, 11);
     await advanceTo(engine, 13);
-    await engine.decide('P-1', { kind: 'send', verdict: 'reject' });
+    await engine.decide('P-2', { kind: 'send', verdict: 'reject' });
 
-    expect(sendProposal(engine, 'P-1')).toMatchObject({ status: 'decided', slots: { daysOverdue: '3' }, message: { body: signed(nb('3 napja lejárt, még fizetendő 1_334_Ft.')) } });
+    expect(sendProposal(engine, 'P-2')).toMatchObject({ status: 'decided', slots: { daysOverdue: '3' }, message: { body: signed(nb('3 napja lejárt, még fizetendő 1_334_Ft.')) } });
   });
 
   it('a withdrawn one shows the rendering stored when it was raised', async () => {
@@ -137,11 +144,12 @@ describe('a decided or withdrawn Proposal shows what became of it', () => {
     await advanceTo(engine, 15);
 
     expect(engine.view().proposals.map((p) => [p.id, p.status])).toEqual([
-      ['P-1', 'withdrawn'],
-      ['P-2', 'waiting'],
+      ['P-1', 'decided'],
+      ['P-2', 'withdrawn'],
+      ['P-3', 'waiting'],
     ]);
-    expect(sendProposal(engine, 'P-1')).toMatchObject({ slots: { daysOverdue: '3' } });
-    expect(sendProposal(engine, 'P-2')).toMatchObject({ slots: { daysOverdue: '7' } });
+    expect(sendProposal(engine, 'P-2')).toMatchObject({ slots: { daysOverdue: '3' } });
+    expect(sendProposal(engine, 'P-3')).toMatchObject({ slots: { daysOverdue: '7' } });
   });
 });
 

@@ -26,8 +26,15 @@ const allRemindersAlone: readonly Category[] = ['reminder-1', 'reminder-2'];
 async function invoicedOnDayZero(overrides: Partial<EngineOptions> = {}, netAmount = 100000) {
   const s = setup({ model: acceptingModel(), invoicing: recordingInvoicing(), ...overrides });
   const invoiceId = await invoiceFor(s.engine, 'Q-1', netAmount);
+  // The accept was won by the Approver's Decision on P-1, so the Reminders' Proposals start at P-2.
+  expect(s.engine.view().proposals.map((p) => [p.id, p.kind, p.status])).toEqual([['P-1', 'reply', 'decided']]);
   const invoice = () => s.engine.view().invoices.find((i) => i.id === invoiceId)!;
   return { ...s, invoiceId, invoice };
+}
+
+/** The Proposals after the setup's own: every decided reply Proposal here is a win that made an Invoice. */
+function afterTheWins(engine: Engine) {
+  return engine.view().proposals.filter((p) => !(p.kind === 'reply' && p.status === 'decided'));
 }
 
 function reminderKeysByDay(sentOnDay: Record<number, string[]>, engine: Engine, mail: { sent: OutgoingMessage[] }) {
@@ -59,17 +66,17 @@ describe('Reminders', () => {
 
     expect(sentOnDay).toEqual({ 11: [`reminder:${invoiceId}:1`], 15: [`reminder:${invoiceId}:2`] });
     expect(invoice().remindersSent).toEqual([1, 2]);
-    expect(escalations(engine)).toEqual([{ id: 'P-1', kind: 'escalate', invoiceId, raisedOn: 22, status: 'waiting' }]);
+    expect(escalations(engine)).toEqual([{ id: 'P-2', kind: 'escalate', invoiceId, raisedOn: 22, status: 'waiting' }]);
   });
 
   it('a Category that asks raises a send Proposal about the Invoice with its slots, on the due day', async () => {
     const { engine, mail, invoiceId } = await invoicedOnDayZero({}, 1050);
     await advanceTo(engine, 10);
-    expect(engine.view().proposals).toEqual([]);
+    expect(afterTheWins(engine)).toEqual([]);
     await advanceTo(engine, 11);
 
     expect(mail.sent).toEqual([]);
-    expect(engine.view().proposals).toEqual([
+    expect(afterTheWins(engine)).toEqual([
       expect.objectContaining({
         kind: 'send',
         purpose: 'reminder',
@@ -130,7 +137,7 @@ describe('Reminders', () => {
   it('{daysOverdue} in a Proposal approved later is the day it is sent, not the day it was raised', async () => {
     const { engine, mail } = await invoicedOnDayZero({ model: acceptingModel(() => ({ subject: 'S', body: '{daysOverdue}' })) });
     await advanceTo(engine, 13);
-    await engine.decide('P-1', { kind: 'send', verdict: 'approve' });
+    await engine.decide('P-2', { kind: 'send', verdict: 'approve' });
 
     expect(mail.sent[0]?.body).toBe(signed('5'));
   });
@@ -143,7 +150,7 @@ describe('Reminders', () => {
     await advanceTo(engine, 11);
 
     expect(mail.sent).toEqual([]);
-    expect(engine.view().proposals[0]).toMatchObject({ kind: 'send', purpose: 'reminder', reason: 'wording-rejected' });
+    expect(afterTheWins(engine)).toEqual([expect.objectContaining({ kind: 'send', purpose: 'reminder', reason: 'wording-rejected' })]);
     expect(engine.ledger().find((e) => e.type === 'wording-rejected')).toMatchObject({ purpose: 'reminder', problem: { code: 'slot-not-allowed', found: '{quoteDate}' } });
   });
 
@@ -151,23 +158,23 @@ describe('Reminders', () => {
     const { engine } = await invoicedOnDayZero();
     await advanceTo(engine, 15);
 
-    expect(engine.view().proposals.map((p) => [p.kind === 'send' && p.step, p.status])).toEqual([
+    expect(afterTheWins(engine).map((p) => [p.kind === 'send' && p.step, p.status])).toEqual([
       [1, 'withdrawn'],
       [2, 'waiting'],
     ]);
-    expect(engine.ledger().find((e) => e.type === 'proposal-withdrawn')).toMatchObject({ proposalId: 'P-1', reason: 'later-step-due' });
-    await expect(engine.decide('P-1', { kind: 'send', verdict: 'approve' })).rejects.toThrow(/withdrawn/);
+    expect(engine.ledger().find((e) => e.type === 'proposal-withdrawn')).toMatchObject({ proposalId: 'P-2', reason: 'later-step-due' });
+    await expect(engine.decide('P-2', { kind: 'send', verdict: 'approve' })).rejects.toThrow(/withdrawn/);
   });
 
   it('a rejected Reminder is not proposed again, and the next step still comes due', async () => {
     const { engine, mail } = await invoicedOnDayZero();
     await advanceTo(engine, 11);
-    await engine.decide('P-1', { kind: 'send', verdict: 'reject' });
+    await engine.decide('P-2', { kind: 'send', verdict: 'reject' });
     await advanceTo(engine, 14);
-    expect(engine.view().proposals).toHaveLength(1);
+    expect(afterTheWins(engine)).toHaveLength(1);
 
     await advanceTo(engine, 15);
-    expect(engine.view().proposals.map((p) => [p.kind === 'send' && p.step, p.status])).toEqual([
+    expect(afterTheWins(engine).map((p) => [p.kind === 'send' && p.step, p.status])).toEqual([
       [1, 'decided'],
       [2, 'waiting'],
     ]);
@@ -180,7 +187,7 @@ describe('Reminders', () => {
     await advanceTo(engine, 14);
 
     expect(mail.tried.map((m) => m.key)).toEqual([`reminder:${invoiceId}:1`]);
-    expect(engine.view().proposals).toEqual([expect.objectContaining({ kind: 'send', purpose: 'reminder', reason: 'send-failed' })]);
+    expect(afterTheWins(engine)).toEqual([expect.objectContaining({ kind: 'send', purpose: 'reminder', reason: 'send-failed' })]);
   });
 
   it('a Reminder for each of two Invoices, each about its own', async () => {
@@ -215,9 +222,10 @@ describe('escalation', () => {
     await advanceTo(engine, 22);
 
     expect(engine.view().proposals.map((p) => [p.id, p.kind, p.status])).toEqual([
-      ['P-1', 'send', 'withdrawn'],
+      ['P-1', 'reply', 'decided'],
       ['P-2', 'send', 'withdrawn'],
-      ['P-3', 'escalate', 'waiting'],
+      ['P-3', 'send', 'withdrawn'],
+      ['P-4', 'escalate', 'waiting'],
     ]);
     expect(engine.ledger().filter((e) => e.type === 'proposal-withdrawn').map((e) => e.type === 'proposal-withdrawn' && e.reason)).toEqual([
       'later-step-due',
@@ -339,11 +347,11 @@ describe('Payments and Reminders', () => {
   it('a part Payment while a Reminder Proposal waits keeps the same Proposal, which now names what is left', async () => {
     const { engine, mail, invoiceId } = await invoicedOnDayZero({}, 1050);
     await advanceTo(engine, 11);
-    const first = engine.view().proposals[0]!;
+    const first = afterTheWins(engine)[0]!;
     await advanceTo(engine, 12);
     await engine.receivePayment(invoiceId, 1000);
 
-    expect(engine.view().proposals).toEqual([
+    expect(afterTheWins(engine)).toEqual([
       expect.objectContaining({
         id: first.id,
         kind: 'send',
@@ -364,7 +372,7 @@ describe('Payments and Reminders', () => {
     expect(mail.sent.map((m) => m.body)).toEqual([signed(nb('This is the first reminder. Outstanding 334_Ft.'))]);
     // The step does not come due again, and the run counts it once.
     await advanceTo(engine, 14);
-    expect(engine.view().proposals).toHaveLength(1);
+    expect(afterTheWins(engine)).toHaveLength(1);
     expect(engine.view().approvalLine['reminder-1'].cleanRun).toBe(1);
   });
 
@@ -373,7 +381,7 @@ describe('Payments and Reminders', () => {
     await advanceTo(engine, 11);
     await engine.receivePayment(invoiceId, 1000);
 
-    expect(engine.view().proposals.map((p) => p.status)).toEqual(['waiting']);
+    expect(afterTheWins(engine).map((p) => p.status)).toEqual(['waiting']);
   });
 
   it('an edited Reminder is filled with the outstanding Amount and days overdue of the day it is sent', async () => {
@@ -425,7 +433,7 @@ describe('never-event 2 for Invoices: nothing is sent or proposed about a paid I
     await advanceTo(engine, 48);
 
     expect(mail.sent).toEqual([]);
-    expect(engine.view().proposals).toEqual([]);
+    expect(afterTheWins(engine)).toEqual([]);
   });
 
   it('an overpayment Proposal about a paid Invoice stays waiting: that money is still the Approver call', async () => {
@@ -516,7 +524,7 @@ describe('Promotion for Reminders', () => {
     await invoiceFor(s.engine, 'Q-1');
     await invoiceFor(s.engine, 'Q-2', 100000, customer({ id: 'C-2', email: 'b@example.hu' }));
     await advanceTo(s.engine, 11);
-    const [a, b] = s.engine.view().proposals;
+    const [a, b] = afterTheWins(s.engine);
     await s.engine.decide(a!.id, { kind: 'send', verdict: 'approve' });
     await s.engine.decide(b!.id, { kind: 'send', verdict: 'approve', edited: { subject: 'S', body: '{outstandingAmount}' } });
 
@@ -529,7 +537,7 @@ describe('Promotion for Reminders', () => {
     await advanceTo(engine, 11);
 
     expect(mail.sent).toEqual([]);
-    expect(engine.view().proposals).toEqual([expect.objectContaining({ kind: 'send', purpose: 'reminder', step: 1 })]);
+    expect(afterTheWins(engine)).toEqual([expect.objectContaining({ kind: 'send', purpose: 'reminder', step: 1 })]);
   });
 });
 
@@ -552,9 +560,9 @@ describe('never-event 1 for Reminders: no step is sent twice', () => {
   it('approving a Reminder Proposal twice sends it once', async () => {
     const { engine, mail } = await invoicedOnDayZero();
     await advanceTo(engine, 11);
-    await engine.decide('P-1', { kind: 'send', verdict: 'approve' });
+    await engine.decide('P-2', { kind: 'send', verdict: 'approve' });
 
-    await expect(engine.decide('P-1', { kind: 'send', verdict: 'approve' })).rejects.toThrow(/decided/);
+    await expect(engine.decide('P-2', { kind: 'send', verdict: 'approve' })).rejects.toThrow(/decided/);
     expect(mail.sent).toHaveLength(1);
     await advanceTo(engine, 14);
     expect(mail.sent).toHaveLength(1);

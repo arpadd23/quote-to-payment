@@ -1,10 +1,12 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, expectTypeOf, it } from 'vitest';
+import type { Model } from '../core/index';
 import { cast } from '../demo/cast';
 import { castLabels } from '../demo/cast-labels';
-import { demoModel } from '../model/index';
-import { emptyRecording } from '../model/recorded';
+import { startDemo } from '../demo/driver';
+import { COMMITTED_RECORDINGS, demoModel } from '../model/index';
+import { emptyRecording, parseRecording } from '../model/recorded';
 import type { Recording } from '../model/recorded';
 import { Footer } from './components/Closing';
 import type { Language } from './model';
@@ -37,15 +39,52 @@ function footerText(lang: Language, source: ReturnType<typeof chooseModel>['sour
   return html.replace(/<[^>]+>/g, '').replaceAll(String.fromCharCode(160), ' ');
 }
 
+/** Plays the three weeks on `model`, deciding as the Cast every day or never, and returns the Ledger. */
+async function playedOn(model: Model, decide: boolean) {
+  const demo = await startDemo({ model, language: 'hu' });
+  if (decide) await demo.decideAsCast();
+  while (!demo.isOver()) {
+    await demo.nextDay();
+    if (decide) await demo.decideAsCast();
+  }
+  return demo.engine.ledger();
+}
+
 describe('the model the page runs on', () => {
-  it('with today’s committed recording, is the Cast-labels stand-in, and the footer says no recording exists', async () => {
-    for (const lang of ['hu', 'en'] as const) {
-      const choice = chooseModel(lang);
-      expect(choice.source).toEqual({ kind: 'cast-labels' });
-      // The stand-in answers with the Cast's own label.
-      await expect(choice.model.read({ replyText: reply.text, quoteTitle, language: lang })).resolves.toMatchObject({ kind: reply.kind });
-      expect(footerText(lang, choice.source)).toContain(strings[lang].footer.sourceCastLabels);
+  it('with today’s committed recording, the Hungarian page replays the recorded model output, and the footer says so', async () => {
+    const hu = chooseModel('hu');
+    // The real run of 2026-11-26 (docs/measured.md).
+    expect(hu.source).toEqual({ kind: 'recorded', recordedOn: '2026-11-26', model: 'claude-haiku-5-5', costUsd: expect.closeTo(0.1353, 4) });
+
+    // The Reading is the recorded one, word for word; the Cast-labels stand-in answers with empty asks.
+    const committed = parseRecording(COMMITTED_RECORDINGS['./recorded/hu.json']);
+    const recorded = committed.readings.find((r) => r.request.replyText === reply.text && r.request.quoteTitle === quoteTitle);
+    expect(recorded?.reading.asks).not.toBe('');
+    await expect(hu.model.read({ replyText: reply.text, quoteTitle, language: 'hu' })).resolves.toEqual(recorded!.reading);
+    // And a Wording is the model's, not the core's standard one: the stand-in writes none.
+    const asked = committed.wordings[0]!;
+    await expect(hu.model.word(asked.request)).resolves.toEqual(asked.wording);
+
+    const footer = footerText('hu', hu.source);
+    expect(footer).toContain('2026. november 26.');
+    expect(footer).toContain('claude-haiku-5-5');
+    expect(footer).toContain('0,14 USD');
+    expect(footer).not.toContain(strings.hu.footer.sourceCastLabels);
+  });
+
+  it('with today’s committed recording, the page asks the recording for nothing it lacks over the three weeks, however the visitor decides', async () => {
+    for (const decide of [true, false]) {
+      const failed = (await playedOn(chooseModel('hu').model, decide)).filter((e) => e.type === 'reading-failed' || e.type === 'model-failed');
+      expect(failed, `deciding as the Cast: ${decide}`).toEqual([]);
     }
+  });
+
+  it('with today’s committed recordings, the English page has none of its own: it is the Cast-labels stand-in, and the footer says so', async () => {
+    const en = chooseModel('en');
+    expect(en.source).toEqual({ kind: 'cast-labels' });
+    // The stand-in answers with the Cast's own label.
+    await expect(en.model.read({ replyText: reply.text, quoteTitle, language: 'en' })).resolves.toEqual({ kind: reply.kind, asks: '' });
+    expect(footerText('en', en.source)).toContain(strings.en.footer.sourceCastLabels);
   });
 
   it('with a recording for the page’s language, replays it, and the footer carries its date, model and cost', async () => {

@@ -446,6 +446,9 @@ export function ReplyProposal(
   const amount = (value: Amount) => mono(formatAmount(value, lang));
   const labelled = data.readingSource === 'cast-labels';
   const kind = strings[lang].replyKinds[data.reading.kind];
+  // No Reading wins a Quote by itself (ADR 0004): an accept on an open Quote waits here for the
+  // Approver's win, and the card says so. A closed Quote's card already says it is closed.
+  const awaitsConfirmation = data.reading.kind === 'accept' && data.quote.status === 'open';
 
   // The engine is asked for the VAT and the gross of a value typed before the card appeared.
   const announced = useRef(false);
@@ -476,7 +479,7 @@ export function ReplyProposal(
       locale={locale}
       id={data.id}
       raisedOn={data.raisedOn}
-      heading={t.heading}
+      heading={awaitsConfirmation ? t.headingAccept : t.heading}
       about={data.quote}
       {...(props.error !== undefined ? { error: props.error } : {})}
     >
@@ -500,6 +503,7 @@ export function ReplyProposal(
           </p>
         ) : null}
         <p className="reading__note">{labelled ? t.readingNoteLabel : t.readingNote}</p>
+        {awaitsConfirmation ? <p className="reading__note">{labelled ? t.acceptNoteLabel : t.acceptNote}</p> : null}
         {data.instructionAttempt ? (
           <p className="reading__warning">
             <Dot tone="signal" />

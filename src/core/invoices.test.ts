@@ -9,6 +9,7 @@ import {
   readingModel,
   recordingInvoicing,
   setup,
+  winByApproval,
 } from './test-fakes';
 
 /** One Invoice of `netAmount` issued on day 0, due on day 8. */
@@ -48,7 +49,8 @@ describe('receivePayment', () => {
 
     await engine.receivePayment(invoiceId, 834);
     expect(invoice()).toMatchObject({ status: 'paid', paidAmount: 1334, outstandingAmount: 0 });
-    expect(engine.view().proposals).toEqual([]);
+    // Only the accept the Approver confirmed to win Q-1: paying in full raises nothing.
+    expect(engine.view().proposals.map((p) => [p.id, p.kind, p.status])).toEqual([['P-1', 'reply', 'decided']]);
   });
 
   it('an overpayment marks the Invoice paid and raises one overpayment Proposal for the exact excess', async () => {
@@ -58,7 +60,8 @@ describe('receivePayment', () => {
 
     expect(invoice()).toMatchObject({ status: 'paid', paidAmount: 1434, outstandingAmount: 0 });
     expect(engine.view().proposals).toEqual([
-      { id: 'P-1', kind: 'overpayment', invoiceId, excess: 100, raisedOn: 0, status: 'waiting' },
+      expect.objectContaining({ id: 'P-1', kind: 'reply', status: 'decided' }),
+      { id: 'P-2', kind: 'overpayment', invoiceId, excess: 100, raisedOn: 0, status: 'waiting' },
     ]);
   });
 
@@ -68,7 +71,10 @@ describe('receivePayment', () => {
     await engine.receivePayment(invoiceId, 1334);
 
     expect(invoice()).toMatchObject({ status: 'paid', paidAmount: 2668, outstandingAmount: 0 });
-    expect(engine.view().proposals).toEqual([expect.objectContaining({ kind: 'overpayment', invoiceId, excess: 1334 })]);
+    expect(engine.view().proposals).toEqual([
+      expect.objectContaining({ id: 'P-1', kind: 'reply', status: 'decided' }),
+      expect.objectContaining({ id: 'P-2', kind: 'overpayment', invoiceId, excess: 1334, status: 'waiting' }),
+    ]);
   });
 
   it.each(['refund', 'keep-as-credit'] as const)('an overpayment Decision %s records the choice with the excess and changes nothing else', async (verdict) => {
@@ -77,16 +83,19 @@ describe('receivePayment', () => {
     const before = engine.view();
     const entriesBefore = engine.ledger().length;
 
-    await engine.decide('P-1', { kind: 'overpayment', verdict });
+    await engine.decide('P-2', { kind: 'overpayment', verdict });
 
     expect(engine.ledger().slice(entriesBefore)).toMatchObject([
-      { type: 'proposal-decided', proposalId: 'P-1', decision: { kind: 'overpayment', verdict } },
+      { type: 'proposal-decided', proposalId: 'P-2', decision: { kind: 'overpayment', verdict } },
       { type: 'overpayment-resolved', invoiceId, verdict, excess: 66 },
     ]);
     const after = engine.view();
     expect(after.invoices).toEqual(before.invoices);
-    expect(after.proposals.map((p) => p.status)).toEqual(['decided']);
-    await expect(engine.decide('P-1', { kind: 'overpayment', verdict })).rejects.toThrow(/decided/);
+    expect(after.proposals.map((p) => [p.kind, p.status])).toEqual([
+      ['reply', 'decided'],
+      ['overpayment', 'decided'],
+    ]);
+    await expect(engine.decide('P-2', { kind: 'overpayment', verdict })).rejects.toThrow(/decided/);
   });
 });
 
@@ -159,7 +168,7 @@ describe('completeJob', () => {
     };
     const { engine } = setup({ model: acceptingModel(), invoicing });
     await engine.sendQuote(quote('Q-1'));
-    await engine.receiveReply('Q-1', 'Elfogadjuk.');
+    await winByApproval(engine, 'Q-1');
     const before = engine.ledger();
 
     await expect(engine.completeJob('J-Q-1')).rejects.toThrow(/provider down/);
@@ -178,7 +187,7 @@ describe('completeJob', () => {
     const { engine } = setup({ model: acceptingModel(), invoicing: recordingInvoicing(numbers) });
     await invoiceFor(engine, 'Q-1');
     await engine.sendQuote(quote('Q-2', { customer: customer({ id: 'C-2', email: 'b@example.hu' }) }));
-    await engine.receiveReply('Q-2', 'Elfogadjuk.');
+    await winByApproval(engine, 'Q-2');
     const before = engine.ledger();
 
     await expect(engine.completeJob('J-Q-2')).rejects.toThrow(/invoice number/);
@@ -190,7 +199,7 @@ describe('completeJob', () => {
     const invoicing = { issue: async () => ({ number: 'PK-1' }) } as unknown as Invoicing;
     const { engine } = setup({ model: acceptingModel(), invoicing });
     await engine.sendQuote(quote('Q-1'));
-    await engine.receiveReply('Q-1', 'Elfogadjuk.');
+    await winByApproval(engine, 'Q-1');
 
     await expect(engine.completeJob('J-Q-1')).rejects.toThrow(/invoice number/);
     expect(engine.view().invoices).toEqual([]);

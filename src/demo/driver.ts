@@ -227,9 +227,10 @@ function approvers(theCast: Cast): { history: Approver; cast: Approver } {
 }
 
 /**
- * What the Cast's Approver says to a Reply. A scripted Decision wins; a clean accept or
- * decline that still reached the Approver (because its Quote was already closed, after a
- * visitor decided differently) is answered by its own label.
+ * What the Cast's Approver says to a Reply. A scripted Decision wins. A clean accept always
+ * reaches the Approver, since no Reading wins a Quote by itself (ADR 0004), and is confirmed
+ * with win; a clean decline reaches the Approver only when its Quote was already closed (after
+ * a visitor decided differently) and is answered with lose.
  */
 function verdictFor(reply: CastReply): Omit<Extract<Decision, { kind: 'reply' }>, 'kind'> | undefined {
   if (reply.approverDecision !== undefined) return reply.approverDecision;

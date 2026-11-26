@@ -7,6 +7,7 @@ import type {
   Customer,
   Engine,
   EngineOptions,
+  Entry,
   Invoicing,
   Language,
   Mail,
@@ -146,16 +147,50 @@ export function acceptingModel(word?: (request: WordingRequest) => Wording): Mod
 }
 
 /**
- * Sends Quote `id` today, wins it with an accepting Reply and completes its Job, so that one
- * Invoice is issued today. The engine's Model must read Replies as accept.
+ * Sends Quote `id` today, wins it with an accepting Reply that the Approver confirms, and
+ * completes its Job, so that one Invoice is issued today. The engine's Model must read
+ * Replies as accept. The reply Proposal it decides uses up one Proposal id.
  */
 export async function invoiceFor(engine: Engine, id: string, netAmount = 100000, who: Customer = customer()): Promise<string> {
   await engine.sendQuote(quote(id, { netAmount, customer: who }));
-  await engine.receiveReply(id, 'Elfogadjuk.');
+  await winByApproval(engine, id, 'Elfogadjuk.');
   await engine.completeJob(`J-${id}`);
   const invoice = engine.view().invoices.find((i) => i.quoteId === id);
   if (!invoice) throw new Error(`no Invoice for ${id}`);
   return invoice.id;
+}
+
+/**
+ * Receives a Reply about Quote `id` and answers the reply Proposal it raises with win: the one
+ * way a Quote is won. Throws unless exactly that Proposal is waiting.
+ */
+export async function winByApproval(engine: Engine, id: string, text = 'Elfogadjuk.'): Promise<void> {
+  await engine.receiveReply(id, text);
+  const waiting = engine.view().proposals.filter((p) => p.kind === 'reply' && p.quoteId === id && p.status === 'waiting');
+  if (waiting.length !== 1 || !waiting[0]) throw new Error(`expected one waiting reply Proposal about ${id}, found ${waiting.length}`);
+  await engine.decide(waiting[0].id, { kind: 'reply', verdict: 'win' });
+}
+
+/**
+ * Never-event 7, read off a Ledger: the Quotes whose quote-won Entry does not directly follow
+ * the Approver's Decision `win` on a reply Proposal about that same Quote. Empty when every
+ * win was approved.
+ */
+export function winsWithoutApprovedDecision(entries: readonly Entry[]): string[] {
+  const replyAbout = new Map<string, string>();
+  const unapproved: string[] = [];
+  entries.forEach((entry, index) => {
+    if (entry.type === 'proposal-raised' && entry.proposal.kind === 'reply') replyAbout.set(entry.proposal.id, entry.proposal.quoteId);
+    if (entry.type !== 'quote-won') return;
+    const before = entries[index - 1];
+    const approved =
+      before?.type === 'proposal-decided' &&
+      before.decision.kind === 'reply' &&
+      before.decision.verdict === 'win' &&
+      replyAbout.get(before.proposalId) === entry.quoteId;
+    if (!approved) unapproved.push(entry.quoteId);
+  });
+  return unapproved;
 }
 
 export function customer(overrides: Partial<Customer> = {}): Customer {

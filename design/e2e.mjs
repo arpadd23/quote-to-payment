@@ -58,7 +58,7 @@ async function hungarianByHand() {
   await act(page, where('0, promote'), () => first.getByRole('button', { name: 'Mehet magától' }).click());
   check(where(0), (await cards(page).count()) === 0, 'the Promotion did not leave the list');
 
-  const done = { edit: false, agreed: false, overpayment: false, escalation: false };
+  const done = { edit: false, agreed: false, overpayment: false, escalation: false, accept: false };
   while ((await dayOf(page)) < 21) {
     await act(page, `hu next day from ${await dayOf(page)}`, () => nextDay(page));
     const day = await dayOf(page);
@@ -107,6 +107,20 @@ async function hungarianByHand() {
       await act(page, where(`${day}, agreed Amount`), () => counter.getByRole('button', { name: 'Megnyertük' }).click());
       check(where(day), /megegyezett nettó 527.760.Ft/.test(await page.locator('.ledger').innerText()), 'the Ledger does not record the agreed net Amount');
       done.agreed = true;
+    }
+
+    // An accept the model read waits for the visitor (ADR 0004): the first one is confirmed by hand.
+    const accept = !done.accept ? await cardWith(page, /^Elfogadás, amely megerősítésre vár/) : undefined;
+    if (accept) {
+      const text = await accept.innerText();
+      check(where(day), /A modell szerint: elfogadás[.]/.test(text), 'the accept card does not show the recorded Reading');
+      check(where(day), /elfogadásnak olvasta.*egy ember megerősíti/s.test(text), 'the accept card does not say a person must confirm');
+      const won = /Megnyertnek jelölted/g;
+      const before = ((await page.locator('.ledger').innerText()).match(won) ?? []).length;
+      await act(page, where(`${day}, confirm accept`), () => accept.getByRole('button', { name: 'Megnyertük' }).click());
+      const after = ((await page.locator('.ledger').innerText()).match(won) ?? []).length;
+      check(where(day), after === before + 1, 'the Ledger does not record the confirmed accept as won');
+      done.accept = true;
     }
 
     const escalation = await cardWith(page, /^Lejárt számla: mi legyen vele/);

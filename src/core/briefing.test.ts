@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Briefing, Engine, MoneyPath } from './index';
-import { advanceTo, customer, quote, readingModel, rebuilt, recordingInvoicing, setup } from './test-fakes';
+import { advanceTo, customer, quote, readingModel, rebuilt, recordingInvoicing, setup, winByApproval } from './test-fakes';
 import type { Setup } from './test-fakes';
 
 const ACCEPT = 'Elfogadjuk.';
@@ -32,7 +32,8 @@ const people = {
  * agreed 180 000 net, so 228 600), Q-3 63 500, Q-4 381 000, Q-5 101 600, Q-6 190 500,
  * Q-7 50 800. Invoices are numbered in the order Jobs are done: PK-2026-001 Q-6 (issued 0,
  * due 8), -002 Q-1 (3, 11), -003 Q-7 (4, 12), -004 Q-2 (10, 18). Nudges and reminder-1 go
- * alone; reminder-2 asks. The commands of day `d` run after its morning run.
+ * alone; reminder-2 asks. The commands of day `d` run after its morning run. Every accept is
+ * confirmed by the Approver the day it arrives, as a reply Proposal decided with win.
  */
 const story: Record<number, (engine: Engine) => Promise<void>> = {
   0: async (e) => {
@@ -40,19 +41,19 @@ const story: Record<number, (engine: Engine) => Promise<void>> = {
     await e.sendQuote(quote('Q-2', { customer: people.bodnar, netAmount: 200000 }));
     await e.sendQuote(quote('Q-3', { customer: people.csizmar, netAmount: 50000 }));
     await e.sendQuote(quote('Q-6', { customer: people.feher, netAmount: 150000 }));
-    await e.receiveReply('Q-6', ACCEPT);
+    await winByApproval(e, 'Q-6', ACCEPT); // P-1
     await e.completeJob('J-Q-6');
   },
   1: async (e) => {
     await e.sendQuote(quote('Q-4', { customer: people.denes, netAmount: 300000 }));
-    await e.receiveReply('Q-1', ACCEPT);
+    await winByApproval(e, 'Q-1', ACCEPT); // P-2
   },
   2: async (e) => {
     await e.sendQuote(quote('Q-7', { customer: people.gal, netAmount: 40000 }));
   },
   3: async (e) => {
     await e.completeJob('J-Q-1');
-    await e.receiveReply('Q-7', ACCEPT);
+    await winByApproval(e, 'Q-7', ACCEPT); // P-3
   },
   4: async (e) => {
     await e.sendQuote(quote('Q-5', { customer: people.erdos, netAmount: 80000 }));
@@ -60,17 +61,17 @@ const story: Record<number, (engine: Engine) => Promise<void>> = {
   },
   6: async (e) => {
     await e.receiveReply('Q-2', COUNTER);
-    await e.decide('P-1', { kind: 'reply', verdict: 'win', agreedNetAmount: 180000 });
+    await e.decide('P-4', { kind: 'reply', verdict: 'win', agreedNetAmount: 180000 });
   },
   7: async (e) => {
-    await e.receiveReply('Q-5', ACCEPT);
+    await winByApproval(e, 'Q-5', ACCEPT); // P-5
   },
   8: async (e) => {
-    await e.receivePayment('PK-2026-003', 60000); // 9 200 more than the 50 800 owed: P-2
+    await e.receivePayment('PK-2026-003', 60000); // 9 200 more than the 50 800 owed: P-6
   },
   9: async (e) => {
     await e.receivePayment('PK-2026-002', 127000);
-    await e.decide('P-2', { kind: 'overpayment', verdict: 'keep-as-credit' });
+    await e.decide('P-6', { kind: 'overpayment', verdict: 'keep-as-credit' });
   },
   10: async (e) => {
     await e.completeJob('J-Q-2');
@@ -82,7 +83,7 @@ const story: Record<number, (engine: Engine) => Promise<void>> = {
     await e.receivePayment('PK-2026-004', 100000); // 128 600 left
   },
   18: async (e) => {
-    await e.receivePayment('PK-2026-001', 90500); // 100 000 left; the waiting reminder-2 P-3 is replaced by P-4
+    await e.receivePayment('PK-2026-001', 90500); // 100 000 left; the waiting reminder-2 P-7 is replaced by P-8
   },
 };
 
@@ -161,7 +162,7 @@ const briefingOn: Record<number, Briefing> = {
   9: {
     day: 9,
     yesterday: { ...quiet, paymentsReceived: tally(1, 60000) },
-    // PK-003 is paid; PK-001 became overdue this morning; the overpayment P-2 waits.
+    // PK-003 is paid; PK-001 became overdue this morning; the overpayment P-6 waits.
     atStartOfDay: { outstanding: tally(2, 317500), overdue: tally(1, 190500), waitingProposals: 1 },
   },
   11: {
@@ -192,7 +193,7 @@ const briefingOn: Record<number, Briefing> = {
   22: {
     day: 22,
     yesterday: { ...quiet, remindersSent: 1 }, // PK-004 step one
-    // This morning escalated PK-001, withdrawing its waiting reminder-2 P-4: one escalate P-5 waits.
+    // This morning escalated PK-001, withdrawing its waiting reminder-2 P-8: one escalate P-9 waits.
     atStartOfDay: { outstanding: tally(2, 228600), overdue: tally(2, 228600), waitingProposals: 1 },
   },
 };
@@ -390,7 +391,7 @@ describe('the Briefing', () => {
     const s = setup({ model: storyModel, invoicing: recordingInvoicing() });
     const { engine } = s;
     await engine.sendQuote(quote('Q-1', { netAmount: 100000 }));
-    await engine.receiveReply('Q-1', ACCEPT);
+    await winByApproval(engine, 'Q-1', ACCEPT); // P-1
     await engine.completeJob('J-Q-1');
     await engine.sendQuote(quote('Q-2', { customer: customer({ id: 'C-2', email: 'b@example.hu' }) }));
     await advanceTo(engine, 2);
@@ -399,10 +400,31 @@ describe('the Briefing', () => {
     expect(morning.atStartOfDay).toEqual({ outstanding: tally(1, 127000), overdue: tally(0, 0), waitingProposals: 1 });
 
     await engine.receivePayment('PK-2026-001', 127000);
-    await engine.decide('P-1', { kind: 'send', verdict: 'reject' });
+    await engine.decide('P-2', { kind: 'send', verdict: 'reject' });
     await engine.receiveReply('Q-2', COUNTER);
     await engine.sendQuote(quote('Q-3', { customer: customer({ id: 'C-3', email: 'c@example.hu' }) }));
     expect(engine.briefing(2)).toEqual(morning);
+  });
+
+  it('an accept waiting for the Approver is an open Quote and a waiting Proposal, not a win, until the Approver wins it', async () => {
+    const { engine } = setup({ model: storyModel, invoicing: recordingInvoicing() });
+    await engine.sendQuote(quote('Q-1', { netAmount: 100000 }));
+    await advanceTo(engine, 1);
+    await engine.receiveReply('Q-1', ACCEPT);
+    await advanceTo(engine, 2);
+
+    expect(engine.briefing(2)).toEqual({
+      day: 2,
+      yesterday: { ...quiet, repliesReceived: 1 },
+      atStartOfDay: { outstanding: tally(0, 0), overdue: tally(0, 0), waitingProposals: 1 },
+    });
+    expect(engine.view().moneyPath).toMatchObject({ openQuotes: tally(1, 127000), jobsInProgress: tally(0, 0) });
+
+    await engine.decide('P-1', { kind: 'reply', verdict: 'win' });
+    await advanceTo(engine, 3);
+    expect(engine.briefing(3).yesterday).toEqual({ ...quiet, quotesWon: tally(1, 127000) });
+    expect(engine.briefing(3).atStartOfDay.waitingProposals).toBe(0);
+    expect(engine.view().moneyPath).toMatchObject({ openQuotes: tally(0, 0), jobsInProgress: tally(1, 127000) });
   });
 
   it.each([

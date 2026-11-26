@@ -25,6 +25,8 @@ export interface CastReply {
   /**
    * For question, counter and unclear: what the Approver decided. Used when history is played in
    * and when the demo runs by itself. agreedNetAmount only with 'win', only when the price changed.
+   * An accept needs none: it waits for the Approver like the others (ADR 0004), and the Cast's
+   * Approver confirms it with 'win'.
    */
   approverDecision?: { verdict: 'win' | 'lose' | 'keep-open'; agreedNetAmount?: number };
 }
