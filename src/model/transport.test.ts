@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { AnswerError, apiTransport, scriptedTransport, withConcurrency } from './transport';
+import { SpendingCapReached } from './budget';
+import type { SpendingCap } from './budget';
+import { AnswerError, apiTransport, scriptedTransport, usesServerFallback, withConcurrency } from './transport';
 import type { FetchLike, TransportCall } from './transport';
 
 const KEY = 'sk-ant-test-0123456789-secret';
@@ -73,6 +75,36 @@ describe('the Messages API transport', () => {
       output_config: { effort: 'medium', format: { type: 'json_schema', schema: call.schema } },
       fallbacks: 'default',
     });
+  });
+
+  it('sends a Haiku 5.5 request with no fallbacks field and no fallback beta, which that model does not have', async () => {
+    const { fetch, seen } = scriptedFetch([() => json(200, okBody('{"kind":"accept"}', { model: 'claude-haiku-5-5' }))]);
+    await apiTransport({ apiKey: KEY, fetch, ...noSleep }).send({ ...call, model: 'claude-haiku-5-5' });
+    expect(seen[0]?.headers).toEqual({ 'content-type': 'application/json', 'x-api-key': KEY, 'anthropic-version': '2026-10-21' });
+    // No thinking field (adaptive by default), no sampling parameters, no prefill: one user turn.
+    expect(seen[0]?.body).toEqual({
+      model: 'claude-haiku-5-5',
+      max_tokens: 16000,
+      system: [{ type: 'text', text: 'SYSTEM TEXT', cache_control: { type: 'ephemeral' } }],
+      messages: [{ role: 'user', content: 'USER TEXT' }],
+      output_config: { effort: 'medium', format: { type: 'json_schema', schema: call.schema } },
+    });
+  });
+
+  it('decides the fallback per call, so one transport serves Opus 5.5 with it and Haiku 5.5 without', async () => {
+    const { fetch, seen } = scriptedFetch([() => json(200, okBody('{"kind":"accept"}'))]);
+    const transport = apiTransport({ apiKey: KEY, fetch, ...noSleep });
+    await transport.send({ ...call, model: 'claude-haiku-5-5' });
+    await transport.send(call);
+    expect(seen.map((request) => [request.headers['anthropic-beta'], request.body['fallbacks']])).toEqual([
+      [undefined, undefined],
+      ['server-side-fallback-2026-07-01', 'default'],
+    ]);
+  });
+
+  it('names the models a server-side fallback is sent for', () => {
+    for (const model of ['claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5', 'claude-fable-5-2', 'claude-fable-5-1']) expect(usesServerFallback(model), model).toBe(true);
+    for (const model of ['claude-haiku-5-5', 'claude-haiku-4-5', 'claude-opus-4-8', 'claude-sonnet-5']) expect(usesServerFallback(model), model).toBe(false);
   });
 
   it('leaves the fallback out when asked to', async () => {
@@ -175,6 +207,81 @@ describe('the Messages API transport', () => {
 
   it('refuses to start without a key', () => {
     expect(() => apiTransport({ apiKey: '' })).toThrow(/ANTHROPIC_API_KEY/);
+  });
+});
+
+/** A cap that records what the transport tells it. */
+function recordingCap(allow: number) {
+  const events: string[] = [];
+  let reserved = 0;
+  const cap: SpendingCap = {
+    reserve: (sent) => {
+      if (reserved >= allow) {
+        events.push('refused');
+        throw new SpendingCapReached('Not sent: cap');
+      }
+      reserved++;
+      events.push(`reserve ${sent.model}`);
+      return { model: sent.model, usd: 1 };
+    },
+    settle: (_reservation, answered) => void events.push(`settle ${answered.model} ${answered.usage.outputTokens}${answered.fallbackRan === true ? ' fallback' : ''}`),
+    release: () => void events.push('release'),
+    hold: () => void events.push('hold'),
+    state: () => ({ capUsd: 0, spentUsd: 0, inFlightUsd: 0, unitemisedUsd: 0, sent: reserved }),
+  };
+  return { cap, events };
+}
+
+describe('the Messages API transport behind a spending cap', () => {
+  it('reserves before every attempt, frees an attempt the API rejected, and settles from the answer', async () => {
+    const { cap, events } = recordingCap(5);
+    const { fetch, seen } = scriptedFetch([
+      () => json(529, { type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } }),
+      () => json(200, okBody('{"kind":"accept"}', { model: 'claude-opus-5' })),
+    ]);
+    await apiTransport({ apiKey: KEY, fetch, cap, ...noSleep }).send(call);
+    expect(seen).toHaveLength(2);
+    expect(events).toEqual(['reserve claude-opus-5-5', 'release', 'reserve claude-opus-5-5', 'settle claude-opus-5 30']);
+  });
+
+  it('sends nothing when the cap refuses, not even a retry', async () => {
+    const { cap, events } = recordingCap(1);
+    const { fetch, seen } = scriptedFetch([() => json(503, { type: 'error', error: { type: 'api_error', message: 'down' } })]);
+    await expect(apiTransport({ apiKey: KEY, fetch, cap, ...noSleep }).send(call)).rejects.toThrow(SpendingCapReached);
+    expect(seen).toHaveLength(1);
+    expect(events).toEqual(['reserve claude-opus-5-5', 'release', 'refused']);
+  });
+
+  it('sends nothing at all when the cap refuses the first attempt', async () => {
+    const { cap } = recordingCap(0);
+    const { fetch, seen } = scriptedFetch([() => json(200, okBody('{"kind":"accept"}'))]);
+    await expect(apiTransport({ apiKey: KEY, fetch, cap, ...noSleep }).send(call)).rejects.toThrow(SpendingCapReached);
+    expect(seen).toHaveLength(0);
+  });
+
+  it('holds the reservation of an attempt whose outcome is unknown', async () => {
+    const { cap, events } = recordingCap(5);
+    const fetch: FetchLike = () => new Promise(() => undefined);
+    await expect(apiTransport({ apiKey: KEY, fetch, cap, timeoutMs: 10, maxRetries: 0, ...noSleep }).send(call)).rejects.toThrow(/timed out/);
+    expect(events).toEqual(['reserve claude-opus-5-5', 'hold']);
+  });
+
+  it('settles a refused or cut-off answer from its usage, and says when a fallback ran', async () => {
+    const { cap, events } = recordingCap(5);
+    const refused = scriptedFetch([() => json(200, okBody('', { stop_reason: 'refusal', content: [] }))]);
+    await expect(apiTransport({ apiKey: KEY, fetch: refused.fetch, cap, ...noSleep }).send(call)).rejects.toBeInstanceOf(AnswerError);
+    const rescued = scriptedFetch([
+      () =>
+        json(
+          200,
+          okBody('{"kind":"accept"}', {
+            model: 'claude-opus-4-8',
+            usage: { input_tokens: 1, output_tokens: 7, iterations: [{ type: 'message' }, { type: 'fallback_message' }] },
+          }),
+        ),
+    ]);
+    await apiTransport({ apiKey: KEY, fetch: rescued.fetch, cap, ...noSleep }).send(call);
+    expect(events).toEqual(['reserve claude-opus-5-5', 'settle claude-opus-5-5 30', 'reserve claude-opus-5-5', 'settle claude-opus-4-8 7 fallback']);
   });
 });
 

@@ -4,17 +4,20 @@
 // measurements, the report, the dry-run estimate and the command line.
 
 import { checkWording } from '../core/index';
+import type { WordingProblemCode } from '../core/types';
 import type { Cast } from '../demo/cast';
+import { SpendingCapReached, reservationUsd, spendingCap } from './budget';
+import type { SpendingCap } from './budget';
 import type { EvalReply } from './eval-replies.hu';
-import { askReading, askWording, DEFAULT_LIVE_OPTIONS } from './live';
+import { askReading, askWording, DEFAULT_LIVE_OPTIONS, readingCall, wordingCall } from './live';
 import type { Answer, LiveOptions } from './live';
-import { PRICES, PRICES_SOURCE, costOf, totalCost } from './pricing';
+import { PRICES, PRICES_SOURCE, callCostUsd, costOf, totalCost } from './pricing';
 import type { Price } from './pricing';
 import { PROMPT_VERSION, REPLY_KINDS, readingPrompt, wordingPrompt } from './prompts';
 import { readingKey, readingRequestOf, wordingKey, wordingRequestOf } from './recorded';
 import type { Recording } from './recorded';
-import type { Transport } from './transport';
-import { AnswerError } from './transport';
+import type { Transport, TransportCall } from './transport';
+import { AnswerError, withConcurrency } from './transport';
 import { NO_USAGE, addUsage } from './types';
 import type { Effort, Language, Reading, ReadingInputLike, ReplyKind, Usage, Wording, WordingProblem, WordingRequest } from './types';
 
@@ -135,6 +138,42 @@ export interface Journal extends RunSettings {
   sessions: { startedAt: string; durationMs: number }[];
   readings: Record<string, ReadingEntry>;
   wordings: Record<string, WordingEntry>;
+  /** The billed calls of answers a later session asked again and replaced, so their cost is never lost. */
+  superseded?: { model?: string; usage: Usage }[];
+  /**
+   * Dollars the spending cap counted with no usage figure behind them: the reservation of a
+   * call whose outcome is unknown (a timeout), or of a fallback beyond its top-level usage.
+   */
+  unitemisedUsd?: number;
+}
+
+/** Every billed call in the journal: each Reading, each Wording attempt, and each replaced answer. */
+function billedCalls(journal: Journal): { model?: string; usage: Usage }[] {
+  return [
+    ...Object.values(journal.readings),
+    ...Object.values(journal.wordings).flatMap((entry) => entry.attempts),
+    ...(journal.superseded ?? []),
+  ];
+}
+
+const isEmpty = (usage: Usage) => usage.inputTokens + usage.outputTokens + usage.cacheCreationInputTokens + usage.cacheReadInputTokens === 0;
+
+/** What the journal's calls cost from their usage figures, each on the rate card its prompt length selects; undefined if a model in it has no price. */
+export function journalCostUsd(journal: Journal): number | undefined {
+  let total = 0;
+  for (const call of billedCalls(journal)) {
+    if (isEmpty(call.usage)) continue;
+    const price = call.model === undefined ? undefined : PRICES[call.model];
+    if (price === undefined) return undefined;
+    total += callCostUsd(call.usage, price);
+  }
+  return total;
+}
+
+/** What the spending cap counts as already spent when a run resumes this journal. */
+export function journalSpentUsd(journal: Journal): number | undefined {
+  const cost = journalCostUsd(journal);
+  return cost === undefined ? undefined : cost + (journal.unitemisedUsd ?? 0);
 }
 
 export function newJournal(settings: RunSettings, createdAt: string): Journal {
@@ -211,37 +250,67 @@ export interface RunInput {
   /** When this session started. Default: the journal's creation time. */
   startedAt?: string;
   log?: (line: string) => void;
+  /** The cap the transport checks; the journal keeps what it counted with no usage figure. */
+  cap?: SpendingCap;
 }
 
-/** Asks every pending job once, concurrently (the transport sets the limit), and returns the updated journal. */
+/**
+ * Asks every pending job once, concurrently (the transport sets the limit), and returns the
+ * updated journal. A call the spending cap refuses was not sent: its job stays pending.
+ */
 export async function runJobs(input: RunInput): Promise<Journal> {
   const journal: Journal = structuredClone(input.journal);
   const session = { startedAt: input.startedAt ?? journal.createdAt, durationMs: 0 };
   journal.sessions.push(session);
+  const unitemisedBefore = journal.unitemisedUsd ?? 0;
   const saved = () => {
     session.durationMs = input.elapsedMs();
+    if (input.cap !== undefined) journal.unitemisedUsd = unitemisedBefore + input.cap.state().unitemisedUsd;
     input.save(journal);
+  };
+  /** An answer asked again replaces the old one; the calls it was billed for stay in the journal. */
+  const supersede = (calls: readonly { model?: string; usage: Usage }[]) => {
+    const billed = calls.filter((call) => !isEmpty(call.usage)).map((call) => ({ ...(call.model === undefined ? {} : { model: call.model }), usage: call.usage }));
+    if (billed.length > 0) journal.superseded = [...(journal.superseded ?? []), ...billed];
   };
   const pending = pendingJobs(input.jobs, journal);
 
   const readings = pending.readings.map(async (job) => {
+    let entry: ReadingEntry;
     try {
       const answer = await askReading(input.transport, input.options, job.input);
-      journal.readings[job.key] = { status: 'ok', reading: answer.value, model: answer.model, usage: answer.usage };
+      entry = { status: 'ok', reading: answer.value, model: answer.model, usage: answer.usage };
     } catch (error) {
-      journal.readings[job.key] = { status: 'failed', ...failure(error) };
+      if (error instanceof SpendingCapReached) return;
+      entry = { status: 'failed', ...failure(error) };
       input.log?.(`${job.ref}: ${failure(error).error}`);
     }
+    const old = journal.readings[job.key];
+    if (old !== undefined) supersede([old]);
+    journal.readings[job.key] = entry;
     saved();
   });
   const wordings = pending.wordings.map(async (job) => {
-    const entry = await wordWithGuard(job.request, (rejected) => askWording(input.transport, input.options, job.request, rejected));
+    let capped = false;
+    const entry = await wordWithGuard(job.request, async (rejected) => {
+      try {
+        return await askWording(input.transport, input.options, job.request, rejected);
+      } catch (error) {
+        if (error instanceof SpendingCapReached) capped = true;
+        throw error;
+      }
+    });
+    // Refused before its first attempt: nothing was sent. Refused before its second: the first was billed and is kept.
+    if (capped && entry.attempts.length === 1) return;
+    const old = journal.wordings[job.key];
+    if (old !== undefined) supersede(old.attempts);
     journal.wordings[job.key] = entry;
     if (entry.status !== 'ok') input.log?.(`${job.ref}: ${entry.status}`);
     saved();
   });
   await Promise.all([...readings, ...wordings]);
   session.durationMs = input.elapsedMs();
+  if (input.cap !== undefined) journal.unitemisedUsd = unitemisedBefore + input.cap.state().unitemisedUsd;
   return journal;
 }
 
@@ -255,8 +324,7 @@ export function usageByModel(journal: Journal): Record<string, Usage> {
     if (model === undefined) return;
     byModel[model] = addUsage(byModel[model] ?? NO_USAGE, usage);
   };
-  for (const entry of Object.values(journal.readings)) add(entry.model, entry.usage);
-  for (const entry of Object.values(journal.wordings)) for (const attempt of entry.attempts) add(attempt.model, attempt.usage);
+  for (const call of billedCalls(journal)) add(call.model, call.usage);
   return Object.fromEntries(Object.entries(byModel).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
 
@@ -293,7 +361,7 @@ export function buildRecording(journal: Journal, cast: Jobs): Recording {
     })
     .sort((a, b) => byText(a.key, b.key))
     .map(({ entry }) => entry);
-  const cost = totalCost(byModel, PRICES);
+  const cost = journalCostUsd(journal);
   return {
     format: 1,
     meta: {
@@ -459,7 +527,7 @@ export function measure(journal: Journal, jobs: Jobs): Measured {
     hostile,
     wordings,
     usage: { byModel, total: sumUsage(byModel) },
-    costUsd: totalCost(byModel, PRICES) ?? null,
+    costUsd: journalCostUsd(journal) ?? null,
     prices: pricesFor(models),
     pricesSource: PRICES_SOURCE,
     durationMs: journal.sessions.reduce((total, session) => total + session.durationMs, 0),
@@ -659,6 +727,216 @@ export function formatEstimate(guess: Estimate, settings: Pick<RunSettings, 'rea
   ].join(NL);
 }
 
+/** Every finding the Number guard can report, so the bound can take the longest second-attempt prompt. */
+const PROBLEM_CODES = Object.keys({
+  digit: 0,
+  percent: 0,
+  currency: 0,
+  discount: 0,
+  'number-word': 0,
+  'date-word': 0,
+  'unknown-slot': 0,
+  'slot-not-allowed': 0,
+  'unmatched-brace': 0,
+  empty: 0,
+} satisfies Record<WordingProblemCode, 0>) as WordingProblemCode[];
+
+/** The guard's finding a second-attempt prompt quotes, at its assumed longest. */
+const FOUND_BOUND_BYTES = 800;
+
+export interface WorstCase {
+  /** The sum of every call's spending-cap reservation; null when a model has no price. */
+  usd: number | null;
+  calls: number;
+  /** The largest single reservation. */
+  largestUsd: number;
+}
+
+/**
+ * The most the run can cost: every call at the reservation the spending cap makes for it
+ * (budget.ts: max_tokens of output and the input's byte bound at the dearest input-side
+ * price), with a second attempt for every Wording.
+ */
+export function worstCaseBound(jobs: Jobs, options: LiveOptions): WorstCase {
+  const calls: TransportCall[] = [
+    ...jobs.readings.map((job) => readingCall(options, job.input)),
+    ...jobs.wordings.map((job) => wordingCall(options, job.request)),
+  ];
+  const seconds = jobs.wordings.map((job) => PROBLEM_CODES.map((code) => wordingCall(options, job.request, { code, found: 'x'.repeat(FOUND_BOUND_BYTES) })));
+  let usd: number | null = 0;
+  let largestUsd = 0;
+  const add = (amount: number | undefined) => {
+    if (amount === undefined) usd = null;
+    else {
+      largestUsd = Math.max(largestUsd, amount);
+      if (usd !== null) usd += amount;
+    }
+  };
+  for (const call of calls) add(reservationUsd(call));
+  for (const variants of seconds) {
+    const amounts = variants.map((call) => reservationUsd(call));
+    add(amounts.some((amount) => amount === undefined) ? undefined : Math.max(...(amounts as number[])));
+  }
+  return { usd, calls: calls.length + seconds.length, largestUsd };
+}
+
+const dollars = (amount: number) => `$${amount.toFixed(4)}`;
+/** A cap as the Owner gave it: cents, or more digits when the cap has them. */
+const capText = (amount: number) => (Number(amount.toFixed(2)) === amount ? `$${amount.toFixed(2)}` : `$${amount}`);
+/** An upper bound rounded up to the cent, so the figure printed is never below the bound. */
+const centsUp = (amount: number) => `$${(Math.ceil(amount * 100 - 1e-9) / 100).toFixed(2)}`;
+
+export interface VerdictInput {
+  capUsd: number;
+  /** What the journal has spent already. */
+  spentUsd: number;
+  estimateUsd: number;
+  boundUsd: number;
+  largestUsd: number;
+  concurrency: number;
+}
+
+/**
+ * Whether the cap stops the run before the end. A call is sent only if spent plus in flight
+ * plus its own reservation fits, so the run is sure to finish when its cost plus a full set of
+ * calls in flight at their largest reservation fits under the cap.
+ */
+export function capVerdict(input: VerdictInput): string {
+  const cap = capText(input.capUsd);
+  if (input.spentUsd + input.estimateUsd > input.capUsd) {
+    return `Cap verdict: a live run would refuse to start: the estimate (${dollars(input.estimateUsd)}) plus what the journal has spent (${dollars(input.spentUsd)}) is above the cap (${cap}).`;
+  }
+  if (input.spentUsd + input.boundUsd <= input.capUsd) {
+    return `Cap verdict: the cap cannot stop this run before the end: even the worst case (${centsUp(input.spentUsd + input.boundUsd)}) fits under ${cap}.`;
+  }
+  const needed = input.spentUsd + input.estimateUsd + input.concurrency * input.largestUsd;
+  const inFlight = `${input.concurrency} call${input.concurrency === 1 ? '' : 's'} in flight`;
+  if (needed <= input.capUsd) {
+    return `Cap verdict: at the estimate the cap would not stop the run before the end (${dollars(needed)} with ${inFlight}, of ${cap}); in the worst case (${centsUp(input.spentUsd + input.boundUsd)}) it would.`;
+  }
+  return `Cap verdict: at the estimate the cap would stop the run before the end (${dollars(needed)} with ${inFlight}, of ${cap}).`;
+}
+
+export interface DryRunInput {
+  jobs: Jobs;
+  options: LiveOptions;
+  concurrency: number;
+  /** What the journal has spent already; undefined when a model in it has no price. */
+  spentUsd: number | undefined;
+  capUsd?: number;
+}
+
+/** What the dry run prints after the estimate: the worst-case bound, and with --max-usd the cap and its verdict. */
+export function dryRunLines(input: DryRunInput): string[] {
+  const bound = worstCaseBound(input.jobs, input.options);
+  const lines = [
+    bound.usd === null
+      ? `Worst-case upper bound: unknown (no price for a chosen model in src/model/pricing.ts); a live run would refuse to send to it.`
+      : `Worst-case upper bound (cannot be exceeded): ${centsUp(bound.usd)} for ${bound.calls} calls (every call at max_tokens ${input.options.maxTokens ?? 16000} of output, thinking included, and its whole input at the dearest input-side price; a second attempt for every Wording)`,
+    `- The spending cap reserves this worst case for each call before it is sent, HTTP retries included; an error status is not billed, and a timed-out call counts at its whole reservation.`,
+  ];
+  if (input.capUsd === undefined) return lines;
+  lines.push(`Spending cap (--max-usd): ${capText(input.capUsd)}`);
+  const guess = estimate(input.jobs, input.options).costUsd;
+  if (input.spentUsd !== undefined && input.spentUsd > 0) lines.push(`Already spent in the journal, counted toward the cap: ${dollars(input.spentUsd)}`);
+  if (guess === null || bound.usd === null || input.spentUsd === undefined) {
+    lines.push('Cap verdict: cannot be judged: a model has no price in src/model/pricing.ts, so a live run would refuse to start.');
+  } else {
+    lines.push(capVerdict({ capUsd: input.capUsd, spentUsd: input.spentUsd, estimateUsd: guess, boundUsd: bound.usd, largestUsd: bound.largestUsd, concurrency: input.concurrency }));
+  }
+  return lines;
+}
+
+// ---------------------------------------------------------------------------------------------
+// A recording session: the cap before, during and after the calls
+
+export interface SessionInput {
+  args: RunArgs;
+  /** The jobs this invocation may ask (after --limit). */
+  jobs: Jobs;
+  /** The journal resumed, or a new one. */
+  journal: Journal;
+  /**
+   * Builds the transport behind the cap, only once the session will send. The session puts
+   * the concurrency limit outside it, so a call reserves only when it is about to go out.
+   */
+  connect: (cap: SpendingCap) => Transport;
+  save: (journal: Journal) => void;
+  elapsedMs: () => number;
+  startedAt?: string;
+  log?: (line: string) => void;
+  /** Progress lines. */
+  print?: (line: string) => void;
+}
+
+export interface SessionOutcome {
+  journal: Journal;
+  /** 0: finished. 2: refused to start, nothing was sent. 3: stopped at the spending cap. */
+  exitCode: 0 | 2 | 3;
+  /** For the very end, after the journal and the report are written. */
+  lines: string[];
+}
+
+/** The ACTUAL COST line: the journal's usage figures at the prices in pricing.ts. */
+export function actualCostLine(journal: Journal, capUsd: number, before?: Journal): string {
+  const cost = journalCostUsd(journal);
+  const cap = capText(capUsd);
+  if (cost === undefined) {
+    return `ACTUAL COST: unknown of cap ${cap}: a response came from a model with no price in src/model/pricing.ts (${PRICES_SOURCE}); the cap counted it at its reservation`;
+  }
+  const unitemised = journal.unitemisedUsd ?? 0;
+  const earlier = before === undefined ? undefined : journalSpentUsd(before);
+  const total = cost + unitemised;
+  return [
+    `ACTUAL COST: ${dollars(total)} of cap ${cap}, from the API's usage figures priced with src/model/pricing.ts (${PRICES_SOURCE})`,
+    ...(unitemised > 0 ? [`; ${dollars(unitemised)} of it counted at its reservation, for calls with no usage figure (a timeout) or a server-side fallback`] : []),
+    ...(earlier !== undefined && earlier > 0 ? [`; ${dollars(earlier)} of it in earlier sessions of this journal`] : []),
+  ].join('');
+}
+
+/** A live run: refuses to start without a cap or above it, sends behind the cap, and says what it cost. */
+export async function recordSession(input: SessionInput): Promise<SessionOutcome> {
+  const { args, journal } = input;
+  const refuse = (reason: string): SessionOutcome => ({ journal, exitCode: 2, lines: [`Refused to start: ${reason} Nothing was sent.`] });
+  if (args.dryRun) throw new Error('recordSession is for a live run; a dry run sends nothing');
+  const capUsd = args.maxUsd;
+  if (capUsd === undefined) return refuse('--max-usd is required for a run that is not --dry-run.');
+  const spent = journalSpentUsd(journal);
+  if (spent === undefined) return refuse('the journal holds an answer from a model with no price in src/model/pricing.ts, so what it spent is unknown.');
+  const options: LiveOptions = { readingModel: args.readingModel, wordingModel: args.wordingModel, effort: args.effort };
+  const pending = pendingJobs(input.jobs, journal);
+  const guess = estimate(pending, options).costUsd;
+  if (guess === null) return refuse('a chosen model has no price in src/model/pricing.ts, so its cost cannot be bounded.');
+  if (spent + guess > capUsd) {
+    return refuse(`the estimate (${dollars(guess)}) plus what the journal has spent (${dollars(spent)}) is above the cap (${capText(capUsd)}).`);
+  }
+
+  const cap = spendingCap({ capUsd, alreadySpentUsd: spent });
+  const transport = withConcurrency(input.connect(cap), args.concurrency);
+  input.print?.(
+    `Asking ${pending.readings.length} Readings and ${pending.wordings.length} Wordings through the ${args.transport} transport, under a cap of ${capText(capUsd)}${spent > 0 ? ` (${dollars(spent)} already spent)` : ''}.`,
+  );
+  const done = await runJobs({
+    jobs: input.jobs,
+    journal,
+    transport,
+    options,
+    save: input.save,
+    elapsedMs: input.elapsedMs,
+    ...(input.startedAt === undefined ? {} : { startedAt: input.startedAt }),
+    ...(input.log === undefined ? {} : { log: input.log }),
+    cap,
+  });
+  const lines = [actualCostLine(done, capUsd, journal)];
+  const state = cap.state();
+  if (state.stopped === undefined) return { journal: done, exitCode: 0, lines };
+  const left = pendingJobs(input.jobs, done);
+  lines.push(
+    `STOPPED AT SPENDING CAP: spent ${dollars(state.spentUsd)} of cap ${capText(capUsd)}: ${state.stopped}. ${left.readings.length + left.wordings.length} requests were not answered; the journal keeps every answer, so a run with a higher --max-usd resumes from here.`,
+  );
+  return { journal: done, exitCode: 3, lines };
+}
+
 // ---------------------------------------------------------------------------------------------
 // The command line
 
@@ -673,6 +951,8 @@ export interface RunArgs {
   /** Start a new journal instead of resuming the existing one. */
   fresh: boolean;
   concurrency: number;
+  /** The most this run may spend, in US dollars, the journal's earlier spending included. Required unless dryRun. */
+  maxUsd?: number;
 }
 
 const EFFORTS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
@@ -740,9 +1020,21 @@ export function parseArgs(argv: readonly string[]): RunArgs {
       case '--fresh':
         args.fresh = true;
         break;
+      case '--max-usd': {
+        const text = value(flag, index++);
+        const amount = /^[0-9]+(\.[0-9]+)?$/.test(text) ? Number(text) : Number.NaN;
+        if (!Number.isFinite(amount) || amount <= 0) throw new Error(`--max-usd needs an amount of US dollars above 0, such as 0.50, got "${text}"`);
+        args.maxUsd = amount;
+        break;
+      }
       default:
-        throw new Error(`Unknown flag ${flag}. Flags: --transport api|cli, --language hu|en, --model, --reading-model, --wording-model, --effort, --limit n, --concurrency n, --dry-run, --fresh`);
+        throw new Error(
+          `Unknown flag ${flag}. Flags: --transport api|cli, --language hu|en, --model, --reading-model, --wording-model, --effort, --limit n, --concurrency n, --max-usd amount, --dry-run, --fresh`,
+        );
     }
+  }
+  if (!args.dryRun && args.maxUsd === undefined) {
+    throw new Error('--max-usd is required for every run that is not --dry-run: give the most this run may spend in US dollars, such as --max-usd 0.50. Nothing was sent.');
   }
   return args;
 }

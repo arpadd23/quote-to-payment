@@ -465,7 +465,17 @@ describe('the dry run estimate', () => {
 
 describe('the command line', () => {
   it('reads the flags', () => {
-    expect(parseArgs([])).toEqual({ transport: 'api', language: 'hu', readingModel: 'claude-opus-5-5', wordingModel: 'claude-opus-5-5', effort: 'medium', dryRun: false, fresh: false, concurrency: 4 });
+    expect(parseArgs(['--max-usd', '1'])).toEqual({
+      transport: 'api',
+      language: 'hu',
+      readingModel: 'claude-opus-5-5',
+      wordingModel: 'claude-opus-5-5',
+      effort: 'medium',
+      dryRun: false,
+      fresh: false,
+      concurrency: 4,
+      maxUsd: 1,
+    });
     expect(parseArgs(['--transport', 'cli', '--language', 'en', '--model', 'claude-sonnet-5-5', '--limit', '3', '--dry-run'])).toMatchObject({
       transport: 'cli',
       language: 'en',
@@ -474,7 +484,7 @@ describe('the command line', () => {
       limit: 3,
       dryRun: true,
     });
-    expect(parseArgs(['--reading-model', 'a', '--wording-model', 'b', '--effort', 'high', '--fresh', '--concurrency', '2'])).toMatchObject({
+    expect(parseArgs(['--reading-model', 'a', '--wording-model', 'b', '--effort', 'high', '--fresh', '--concurrency', '2', '--max-usd', '3'])).toMatchObject({
       readingModel: 'a',
       wordingModel: 'b',
       effort: 'high',

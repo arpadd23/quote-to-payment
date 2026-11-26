@@ -3,7 +3,7 @@
 // unclear Reading raised to the Approver, or the standard Wording as a Proposal.
 
 import { READING_SCHEMA, REPLY_KINDS, WORDING_SCHEMA, readingPrompt, wordingPrompt } from './prompts';
-import type { Transport } from './transport';
+import type { Transport, TransportCall } from './transport';
 import { AnswerError } from './transport';
 import type { Effort, Model, Reading, ReadingInputLike, Usage, Wording, WordingProblem, WordingRequest } from './types';
 
@@ -57,17 +57,34 @@ function checked<T>(answer: { value: unknown; usage: Usage; model: string }, val
   }
 }
 
-export async function askReading(transport: Transport, options: LiveOptions, input: ReadingInputLike): Promise<Answer<Reading>> {
+/** The call a Reading sends. */
+export function readingCall(options: LiveOptions, input: ReadingInputLike): TransportCall {
   const prompt = readingPrompt(input);
-  const answer = await transport.send({
+  return {
     model: options.readingModel,
     system: prompt.system,
     user: prompt.user,
     schema: READING_SCHEMA,
     effort: options.effort,
     maxTokens: options.maxTokens ?? 16000,
-  });
-  return checked(answer, validateReading);
+  };
+}
+
+/** The call a Wording sends; with `rejected`, its second attempt. */
+export function wordingCall(options: LiveOptions, request: WordingRequest, rejected?: WordingProblem): TransportCall {
+  const prompt = wordingPrompt(request, rejected);
+  return {
+    model: options.wordingModel,
+    system: prompt.system,
+    user: prompt.user,
+    schema: WORDING_SCHEMA,
+    effort: options.effort,
+    maxTokens: options.maxTokens ?? 16000,
+  };
+}
+
+export async function askReading(transport: Transport, options: LiveOptions, input: ReadingInputLike): Promise<Answer<Reading>> {
+  return checked(await transport.send(readingCall(options, input)), validateReading);
 }
 
 export async function askWording(
@@ -76,16 +93,7 @@ export async function askWording(
   request: WordingRequest,
   rejected?: WordingProblem,
 ): Promise<Answer<Wording>> {
-  const prompt = wordingPrompt(request, rejected);
-  const answer = await transport.send({
-    model: options.wordingModel,
-    system: prompt.system,
-    user: prompt.user,
-    schema: WORDING_SCHEMA,
-    effort: options.effort,
-    maxTokens: options.maxTokens ?? 16000,
-  });
-  return checked(answer, validateWording);
+  return checked(await transport.send(wordingCall(options, request, rejected)), validateWording);
 }
 
 /** A live Model: one model call per Reading and per Wording, no retry beyond the transport's. */

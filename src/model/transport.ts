@@ -6,6 +6,7 @@
 // key is passed in by the caller, who reads it from the environment; it is sent in one
 // header and scrubbed from every error message and log line this file makes.
 
+import type { SpendingCap } from './budget';
 import type { JsonSchema } from './prompts';
 import type { Effort, Usage } from './types';
 
@@ -64,8 +65,10 @@ export interface ApiTransportOptions {
   maxRetries?: number;
   /** Per attempt. Default 120 seconds. */
   timeoutMs?: number;
-  /** Server-side refusal fallback (`fallbacks: "default"`), which the claude-api skill says to ship on by default. Default true. */
+  /** Server-side refusal fallback (`fallbacks: "default"`) for the models that have one (usesServerFallback). Default true. */
   fallbacks?: boolean;
+  /** Checked before every attempt, retries included: an attempt the cap refuses is not sent. */
+  cap?: SpendingCap;
   sleep?: (ms: number) => Promise<void>;
   /** Jitter source, 0 to 1. */
   random?: () => number;
@@ -78,6 +81,24 @@ const RETRY_STATUSES = new Set([429, 500, 502, 503, 504, 529]);
 const BASE_BACKOFF_MS = 1000;
 const MAX_BACKOFF_MS = 30_000;
 const MAX_RETRY_AFTER_MS = 60_000;
+
+/**
+ * The models a request carries the server-side fallback for. The claude-api skill, SKILL.md,
+ * section "Claude Fable 5.2", bullet on `refusal`: "When you write `claude-fable-5-2`,
+ * `claude-fable-5-1`, `claude-opus-5-5`, `claude-opus-5`, or `claude-sonnet-5-5` code, include
+ * the server-side `fallbacks` parameter by default (for `claude-sonnet-5-5`, prefer the
+ * `"default"` form ...)"; it is not available on Bedrock, Vertex AI or Foundry, nor on the
+ * Batches API, none of which this transport uses. And shared/model-migration.md, "Migrating to
+ * Claude Haiku 5.5" -> "Safeguards - refusals are new, and there is no server-side fallback":
+ * "There is no server-side fallback for Claude Haiku 5.5 - don't add the `fallbacks` parameter
+ * to its requests: with `fallbacks: "default"` a declined request stays declined, and a list of
+ * fallback models returns a 400." So every other model gets neither the field nor the beta.
+ */
+const SERVER_FALLBACK_MODELS: ReadonlySet<string> = new Set(['claude-fable-5-2', 'claude-fable-5-1', 'claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5']);
+
+export function usesServerFallback(model: string): boolean {
+  return SERVER_FALLBACK_MODELS.has(model);
+}
 
 export function apiTransport(options: ApiTransportOptions): Transport {
   const key = options.apiKey;
@@ -92,23 +113,25 @@ export function apiTransport(options: ApiTransportOptions): Transport {
   const scrub = (text: string) => text.split(key).join('[redacted]');
   const log = (line: string) => options.log?.(scrub(line));
 
-  const headers: Record<string, string> = {
-    'content-type': 'application/json',
-    'x-api-key': key,
-    'anthropic-version': API_VERSION,
-    ...(fallbacks ? { 'anthropic-beta': FALLBACK_BETA } : {}),
-  };
-
   async function attempt(call: TransportCall): Promise<{ status: number; headers: Headers; body: unknown }> {
+    const fallback = fallbacks && usesServerFallback(call.model);
+    const headers: Record<string, string> = {
+      'content-type': 'application/json',
+      'x-api-key': key,
+      'anthropic-version': API_VERSION,
+      ...(fallback ? { 'anthropic-beta': FALLBACK_BETA } : {}),
+    };
     const body = {
       model: call.model,
       max_tokens: call.maxTokens,
       // The system prompt is the stable prefix; marking it lets every later call of the same job read it from cache.
       system: [{ type: 'text', text: call.system, cache_control: { type: 'ephemeral' } }],
       messages: [{ role: 'user', content: call.user }],
-      // Thinking is left out on purpose: on Opus 5.5 it is always adaptive, and effort is the control.
+      // Thinking is left out on purpose: on Opus 5.5 and Haiku 5.5 it is adaptive by default, and
+      // effort is the control. No sampling parameters (a 400 on API version 2026-10-21) and no
+      // prefill: the request ends with the user turn.
       output_config: { effort: call.effort, format: { type: 'json_schema', schema: call.schema } },
-      ...(fallbacks ? { fallbacks: 'default' } : {}),
+      ...(fallback ? { fallbacks: 'default' } : {}),
     };
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -148,6 +171,8 @@ export function apiTransport(options: ApiTransportOptions): Transport {
     name: 'api',
     async send(call) {
       for (let retry = 0; ; retry++) {
+        // Throws SpendingCapReached, and so sends nothing, when the cap has no room for this attempt.
+        const reservation = options.cap?.reserve(call);
         let outcome: { status: number; headers: Headers; body: unknown } | undefined;
         let failure: TransportError | undefined;
         try {
@@ -156,7 +181,20 @@ export function apiTransport(options: ApiTransportOptions): Transport {
           failure = error instanceof TransportError ? error : new TransportError(scrub(errorText(error)));
         }
 
-        if (outcome !== undefined && outcome.status >= 200 && outcome.status < 300) return answerOf(outcome.body, call.model);
+        if (outcome !== undefined && outcome.status >= 200 && outcome.status < 300) {
+          if (reservation !== undefined) {
+            const billed = billedOf(outcome.body, call.model);
+            // A success body that is not JSON tells nothing about what was billed: the whole reservation counts.
+            if (billed === undefined) options.cap?.hold(reservation);
+            else options.cap?.settle(reservation, billed);
+          }
+          return answerOf(outcome.body, call.model);
+        }
+        // An error status is not billed; a network failure or a timeout may have been.
+        if (reservation !== undefined) {
+          if (outcome === undefined) options.cap?.hold(reservation);
+          else options.cap?.release(reservation);
+        }
 
         const retryable = failure !== undefined || (outcome !== undefined && shouldRetry(outcome));
         const message = failure?.message ?? scrub(apiErrorText(outcome));
@@ -214,6 +252,19 @@ function usageOf(body: Record<string, unknown>): Usage {
     cacheCreationInputTokens: count('cache_creation_input_tokens'),
     cacheReadInputTokens: count('cache_read_input_tokens'),
   };
+}
+
+/**
+ * What a successful body says was billed: the answering model, the top-level usage, and
+ * whether a server-side fallback ran (a `fallback_message` entry in `usage.iterations`, per
+ * shared/model-migration.md, refusal section: top-level usage then covers only the last attempt).
+ */
+function billedOf(raw: unknown, asked: string): { model: string; usage: Usage; fallbackRan: boolean } | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const body = raw as Record<string, unknown>;
+  const iterations = ((body['usage'] ?? {}) as Record<string, unknown>)['iterations'];
+  const fallbackRan = Array.isArray(iterations) && iterations.some((entry) => (entry as { type?: unknown } | null)?.type === 'fallback_message');
+  return { model: typeof body['model'] === 'string' ? body['model'] : asked, usage: usageOf(body), fallbackRan };
 }
 
 /** Reads a successful Messages API body. Branches on stop_reason before touching content, as the claude-api skill requires. */
