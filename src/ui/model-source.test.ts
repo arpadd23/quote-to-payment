@@ -33,7 +33,7 @@ function fakeRecording(language: Language): Recording {
 }
 
 function footerText(lang: Language, source: ReturnType<typeof chooseModel>['source']): string {
-  const html = renderToStaticMarkup(createElement(Footer, { locale: { lang, startDate: cast.company.startDate }, source, portfolioUrl: 'https://example.test/' }));
+  const html = renderToStaticMarkup(createElement(Footer, { locale: { lang }, source, portfolioUrl: 'https://example.test/' }));
   return html.replace(/<[^>]+>/g, '').replaceAll(String.fromCharCode(160), ' ');
 }
 

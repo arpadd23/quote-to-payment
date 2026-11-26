@@ -35,7 +35,8 @@ export async function openPage(browser, { base, origin, file, width, height = 90
 
 /** Waits until no command runs and the list has closed up after a Decision. */
 export async function settle(page) {
-  await page.waitForFunction(() => document.querySelector('main')?.dataset['busy'] === 'false', null, { timeout: 60_000 });
+  // The demo carries data-busy; it sits in its section of the page, inside <main>.
+  await page.waitForFunction(() => document.querySelector('[data-busy]')?.dataset['busy'] === 'false', null, { timeout: 60_000 });
   await page.waitForFunction(() => !document.querySelector('.is-leaving'));
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
@@ -71,6 +72,55 @@ export async function cardWith(page, pattern) {
     if (pattern.test(await card.innerText())) return card;
   }
   return undefined;
+}
+
+/** The page's sections in page order: the navigation's targets, one id set for both languages. */
+export const SECTIONS = ['problem', 'solution', 'how-it-works', 'demo', 'alternatives', 'why-us', 'getting-started'];
+
+/**
+ * Where a section's heading is after a jump to it: on screen and below the sticky bar, not
+ * covered by anything at its first line, whether it has focus, the address, and which link the
+ * navigation marks with aria-current. `top` is the hero.
+ */
+export async function arrival(page, id) {
+  return page.evaluate((id) => {
+    const heading = document.getElementById(id)?.querySelector('[data-section-heading]');
+    if (!heading) return { found: false };
+    const box = heading.getBoundingClientRect();
+    const bar = document.querySelector('.site-header');
+    const sticky = bar && ['sticky', 'fixed'].includes(getComputedStyle(bar).position);
+    const navBottom = sticky ? bar.getBoundingClientRect().bottom : 0;
+    const hit = document.elementFromPoint(box.left + 4, box.top + Math.min(8, box.height / 2));
+    return {
+      found: true,
+      top: Math.round(box.top),
+      navBottom: Math.round(navBottom),
+      inView: box.top >= navBottom - 1 && box.bottom <= window.innerHeight,
+      uncovered: hit !== null && (hit === heading || heading.contains(hit)),
+      focused: document.activeElement === heading,
+      hash: window.location.hash,
+      scrollY: Math.round(window.scrollY),
+      current: document.querySelector('.site-nav [aria-current="location"]')?.getAttribute('href') ?? null,
+    };
+  }, id);
+}
+
+/** Waits until the page stops scrolling (a smooth scroll has ended). */
+export async function scrollSettled(page) {
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        let last = -1;
+        let still = 0;
+        const tick = () => {
+          still = window.scrollY === last ? still + 1 : 0;
+          last = window.scrollY;
+          if (still >= 10) resolve(undefined);
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
 }
 
 /** What is wrong with the page right now: sideways scroll, bad text, focus lost to the body. */

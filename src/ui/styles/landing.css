@@ -1,0 +1,670 @@
+/* The page around the demo (docs/landing-copy.md): the sticky bar, the sections, the back-to-top
+   button. The demo keeps its own look; around it the same tokens, hairlines and type, with two
+   larger steps for the hero and the section headings (added; design/DECISIONS.md). The one
+   picture is the money path again: the solution section draws its five stations as a route. */
+
+:root {
+  /* added: display sizes for the page around the demo */
+  --t-hero: clamp(2.125rem, 1.25rem + 3.4vw, 3.75rem);
+  --t-h2: clamp(1.625rem, 1.2rem + 1.4vw, 2.25rem);
+  --t-figure: clamp(2.75rem, 1.9rem + 3vw, 4.25rem);
+  --section-space: clamp(48px, 6vw, 96px);
+
+  /* The bar's height; LandingPage measures it. Without JavaScript these are close enough. */
+  --nav-h: 6.25rem;
+  scroll-padding-top: var(--nav-h);
+}
+
+@media (min-width: 80em) {
+  :root {
+    --nav-h: 3.5rem;
+  }
+}
+
+/* ---- The sticky bar ----------------------------------------------------------------------- */
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  background: var(--bg);
+  border-bottom: var(--hairline);
+}
+
+/* A short window (a phone held sideways, a zoomed page) keeps its height for the content. */
+@media (max-height: 29.999em) {
+  .site-header {
+    position: static;
+  }
+}
+
+.site-header__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'brand settings'
+    'nav nav';
+  align-items: center;
+  column-gap: var(--s-24);
+}
+
+.site-header__brand {
+  grid-area: brand;
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 48px;
+  color: var(--text);
+  font-size: var(--t-15);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.site-header__brand:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.site-header__settings {
+  grid-area: settings;
+  display: flex;
+  align-items: center;
+  gap: var(--s-12);
+}
+
+/* Under 1280px the links are their own row; on a phone it scrolls sideways, edge to edge. */
+.site-nav {
+  grid-area: nav;
+  min-width: 0;
+  margin-inline: calc(var(--gutter) * -1);
+}
+
+.site-nav__list {
+  position: relative;
+  display: flex;
+  padding-inline: calc(var(--gutter) - 10px);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.site-nav__list::-webkit-scrollbar {
+  display: none;
+}
+
+.site-nav__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 10px;
+  border-bottom: 2px solid transparent;
+  color: var(--soft);
+  font-size: var(--t-14);
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.site-nav__link:hover {
+  color: var(--text);
+}
+
+/* The section being read: the bar under it says so, and so does aria-current. */
+.site-nav__link[aria-current='location'] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+.site-nav__link:focus-visible,
+.site-header__brand:focus-visible {
+  outline-offset: -3px;
+}
+
+@media (min-width: 80em) {
+  .site-header__inner {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'brand nav settings';
+    column-gap: var(--s-32);
+  }
+
+  .site-nav {
+    margin-inline: 0;
+  }
+
+  .site-nav__list {
+    padding-inline: 0;
+    overflow: visible;
+  }
+
+  .site-nav__link {
+    min-height: 3.5rem;
+  }
+}
+
+/* ---- Sections ----------------------------------------------------------------------------- */
+
+.hero,
+.landing {
+  scroll-margin-top: 0;
+}
+
+.landing {
+  padding-block: var(--section-space);
+  border-top: var(--hairline);
+}
+
+.landing__heading {
+  max-width: 24ch;
+  font-size: var(--t-h2);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.landing__heading:focus-visible,
+.hero__title:focus-visible {
+  outline-offset: 6px;
+}
+
+.landing__heading:focus:not(:focus-visible),
+.hero__title:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.landing__lead {
+  max-width: 62ch;
+  margin-top: var(--s-16);
+  color: var(--soft);
+  font-size: var(--t-17);
+  line-height: 1.6;
+}
+
+.landing__closing {
+  max-width: 62ch;
+  margin-top: var(--s-32);
+  font-size: var(--t-17);
+  line-height: 1.6;
+}
+
+.landing__small {
+  max-width: 72ch;
+  margin-top: var(--s-16);
+  color: var(--muted);
+  font-size: var(--t-13);
+}
+
+.landing__honest {
+  max-width: 62ch;
+  margin-top: var(--s-24);
+  font-size: var(--t-17);
+  line-height: 1.6;
+}
+
+.landing__more {
+  margin-top: var(--s-32);
+  font-size: var(--t-17);
+}
+
+/* ---- Hero --------------------------------------------------------------------------------- */
+
+.hero__inner {
+  padding-top: clamp(48px, 8vw, 128px);
+  padding-bottom: var(--section-space);
+}
+
+.hero__eyebrow {
+  color: var(--muted);
+  font-size: var(--t-15);
+  font-weight: 500;
+}
+
+.hero__title {
+  max-width: 19ch;
+  margin-top: var(--s-16);
+  font-size: var(--t-hero);
+  line-height: 1.07;
+  letter-spacing: -0.02em;
+}
+
+.hero__lead {
+  max-width: 58ch;
+  margin-top: var(--s-24);
+  color: var(--soft);
+  font-size: var(--t-20);
+  line-height: 1.55;
+}
+
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-16) var(--s-32);
+  margin-top: var(--s-32);
+}
+
+/* A link that looks like the primary button keeps the button's ink, also on hover. */
+a.btn,
+a.btn:hover {
+  text-decoration: none;
+}
+
+a.btn--primary,
+a.btn--primary:hover {
+  color: var(--btn-ink);
+}
+
+.hero__secondary {
+  font-size: var(--t-17);
+}
+
+.hero__note {
+  max-width: 62ch;
+  margin-top: var(--s-24);
+  color: var(--muted);
+  font-size: var(--t-14);
+}
+
+/* ---- Short points: problem, how, why ------------------------------------------------------ */
+
+.points {
+  display: grid;
+  gap: var(--s-32) var(--s-48);
+  margin-top: var(--s-32);
+}
+
+.point {
+  padding-top: var(--s-16);
+  border-top: var(--hairline);
+}
+
+.point__title {
+  font-size: var(--t-17);
+  font-weight: 600;
+}
+
+.point__body {
+  max-width: 48ch;
+  margin-top: var(--s-8);
+  color: var(--soft);
+  font-size: var(--t-15);
+  line-height: 1.6;
+}
+
+@media (min-width: 48em) {
+  .points--two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 64em) {
+  .points--three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* The two sourced figures: what companies report, large, with the source under each. */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--s-32) var(--s-48);
+  margin-top: var(--s-48);
+}
+
+.stat__value.num {
+  font-size: var(--t-figure);
+  line-height: 1;
+  color: var(--text);
+}
+
+.stat__caption {
+  max-width: 36ch;
+  margin-top: var(--s-12);
+  font-size: var(--t-17);
+  line-height: 1.5;
+}
+
+.stat__source {
+  margin-top: var(--s-8);
+  color: var(--muted);
+  font-size: var(--t-13);
+}
+
+/* ---- The route: the money path's five stations, and what the system does at each --------- */
+
+.route {
+  display: grid;
+  margin-top: var(--s-32);
+}
+
+.route__stop {
+  position: relative;
+  padding: 0 0 var(--s-24) var(--s-32);
+}
+
+/* The track: one hairline through the stations, down on a phone, across from 1024px. */
+.route__stop::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  bottom: -10px;
+  left: 3px;
+  border-left: 1px solid var(--control-line);
+}
+
+.route__stop:last-child::before {
+  display: none;
+}
+
+.route__mark {
+  position: absolute;
+  top: 7px;
+  left: 0;
+  line-height: 0;
+}
+
+.route__mark .dot {
+  width: 7px;
+  height: 7px;
+  margin: 0;
+  vertical-align: top;
+  box-shadow: 0 0 0 4px var(--bg);
+}
+
+.route__mark .dot--open {
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--muted), 0 0 0 4px var(--bg);
+}
+
+.route__station {
+  font-size: var(--t-17);
+  font-weight: 600;
+}
+
+.route__does {
+  max-width: 40ch;
+  margin-top: var(--s-4);
+  color: var(--soft);
+  font-size: var(--t-15);
+  line-height: 1.55;
+}
+
+@media (min-width: 64em) {
+  .route {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .route__stop {
+    padding: 26px var(--s-24) 0 0;
+  }
+
+  .route__stop::before {
+    top: 3px;
+    bottom: auto;
+    left: 0;
+    right: 0;
+    border-left: 0;
+    border-top: 1px solid var(--control-line);
+  }
+
+  .route__mark {
+    top: 0;
+  }
+}
+
+/* ---- What the system never does ----------------------------------------------------------- */
+
+.never {
+  margin-top: var(--s-48);
+}
+
+.never__heading {
+  max-width: 44ch;
+  font-size: var(--t-20);
+  font-weight: 600;
+}
+
+.never__list {
+  display: grid;
+  column-gap: var(--s-48);
+  margin-top: var(--s-16);
+}
+
+.never__list li {
+  padding: var(--s-12) 0;
+  border-top: var(--hairline);
+  font-size: var(--t-15);
+}
+
+@media (min-width: 48em) {
+  .never__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---- The demo's section ------------------------------------------------------------------- */
+
+.landing--demo {
+  padding-bottom: 0;
+}
+
+.hints {
+  display: grid;
+  gap: var(--s-8);
+  max-width: 72ch;
+  margin-top: var(--s-24);
+  color: var(--soft);
+  font-size: var(--t-15);
+}
+
+/* A Demo day, in the mono of the day counter above the demo. */
+.hints__day {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 0.93em;
+  color: var(--text);
+}
+
+.demo-slot {
+  margin-top: var(--s-48);
+  border-top: var(--hairline);
+}
+
+.demo-slot .noscript {
+  margin: 0;
+  padding-inline: var(--gutter);
+}
+
+/* ---- The comparison ----------------------------------------------------------------------- */
+
+/* The table where it has room, the same rows as cards where it has not. Measured on the
+   comparison's own width, in em, so a larger text size moves to cards sooner. */
+.compare {
+  container-type: inline-size;
+  margin-top: var(--s-32);
+}
+
+.compare__table {
+  display: none;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t-14);
+  line-height: 1.5;
+}
+
+.compare__table th,
+.compare__table td {
+  padding: var(--s-12) var(--s-16) var(--s-12) 0;
+  border-bottom: var(--hairline);
+  text-align: left;
+  vertical-align: top;
+}
+
+.compare__table thead th {
+  padding-top: 0;
+  color: var(--muted);
+  font-size: var(--t-13);
+  font-weight: 500;
+  vertical-align: bottom;
+}
+
+.compare__table tbody th {
+  width: 17%;
+  font-weight: 400;
+}
+
+.compare__table td {
+  color: var(--soft);
+}
+
+.compare__name {
+  display: block;
+  color: var(--text);
+  font-size: var(--t-15);
+  font-weight: 600;
+}
+
+.compare__kind {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--t-13);
+}
+
+/* This system: its own name in the heading cell says it, the rule and the panel show it. */
+.compare__row--ours th,
+.compare__row--ours td {
+  background: var(--panel);
+  color: var(--text);
+}
+
+.compare__row--ours th {
+  padding-left: var(--s-12);
+  border-left: 3px solid var(--accent);
+}
+
+.compare__cards {
+  display: grid;
+  column-gap: var(--s-32);
+}
+
+.compare__card {
+  padding: var(--s-16) 0 var(--s-24);
+  border-top: var(--hairline);
+}
+
+.compare__card .compare__name {
+  font-size: var(--t-17);
+}
+
+.compare__card--ours {
+  padding-inline: var(--s-16);
+  background: var(--panel);
+  border-top-color: transparent;
+  border-left: 3px solid var(--accent);
+}
+
+.compare__cells {
+  display: grid;
+  gap: var(--s-12);
+  margin-top: var(--s-12);
+}
+
+.compare__cells dt {
+  color: var(--muted);
+  font-size: var(--t-13);
+  font-weight: 500;
+}
+
+.compare__cells dd {
+  margin: 0;
+  color: var(--soft);
+  font-size: var(--t-15);
+}
+
+.compare__card--ours .compare__cells dd {
+  color: var(--text);
+}
+
+@container (min-width: 36em) {
+  .compare__cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 60em) {
+  .compare__table {
+    display: table;
+  }
+
+  .compare__cards {
+    display: none;
+  }
+}
+
+/* ---- Getting started ---------------------------------------------------------------------- */
+
+.steps {
+  max-width: 62ch;
+  margin-top: var(--s-32);
+  counter-reset: step;
+}
+
+.steps__item {
+  position: relative;
+  padding: var(--s-16) 0 var(--s-16) var(--s-48);
+  border-top: var(--hairline);
+  font-size: var(--t-17);
+  line-height: 1.55;
+  counter-increment: step;
+}
+
+.steps__item::before {
+  content: counter(step);
+  position: absolute;
+  top: var(--s-16);
+  left: 0;
+  color: var(--muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.steps__contact {
+  margin-top: var(--s-32);
+}
+
+/* ---- Back to top -------------------------------------------------------------------------- */
+
+.back-to-top {
+  position: fixed;
+  right: var(--gutter);
+  bottom: var(--s-24);
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 16px;
+  background: var(--bg);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: var(--t-14);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.back-to-top:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+/* On a phone, above the demo's bottom bar while that shows. */
+@media (max-width: 47.999em) {
+  .back-to-top {
+    bottom: var(--s-16);
+  }
+
+  :root[data-demo-view='in'] .back-to-top {
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+}

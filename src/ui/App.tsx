@@ -2,20 +2,19 @@
 // they say into props, and this component only routes the visitor's actions and keeps their
 // place on the page (focus) when the thing they pressed goes away.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { startDemo } from '../demo/driver';
 import type { ProposalItem } from './components/Proposals';
 import { DemoPage } from './components/DemoPage';
+import { LandingPage } from './components/LandingPage';
 import { InlineError } from './components/Proposals';
 import { ALL_QUOTES } from './ledger-view';
 import type { Category, Language, Verdict } from './model';
 import { chooseModel } from './model-source';
 import { applyTheme, browserStorage, readTheme, saveTheme, type Theme } from './preferences';
 import { createSession, type Session } from './session';
+import { LANGUAGE_HREF, PORTFOLIO_URL } from './site';
 import { strings } from './strings';
-
-export const PORTFOLIO_URL = 'https://arpaddemeter.com/';
-const LANGUAGE_HREF: Record<Language, string> = { hu: 'index.html', en: 'en.html' };
 
 type FocusAfter =
   | { kind: 'proposal'; id: string; index: number }
@@ -73,9 +72,28 @@ export function App({ lang }: { lang: Language }) {
   });
 
   const page = state.page;
+  const around = (demo: ReactNode) => (
+    <LandingPage
+      lang={lang}
+      interactive
+      languageHref={LANGUAGE_HREF}
+      theme={{
+        value: theme,
+        onChange: (next) => {
+          setTheme(next);
+          applyTheme(next);
+          saveTheme(browserStorage(), next);
+        },
+      }}
+      demo={demo}
+      demoReady={page !== null}
+      source={source}
+      portfolioUrl={PORTFOLIO_URL}
+    />
+  );
   if (!page) {
-    return (
-      <main className="wrap boot">
+    return around(
+      <div className="wrap boot">
         {state.phase === 'failed' ? (
           <>
             <InlineError message={t.errors.start} />
@@ -88,7 +106,7 @@ export function App({ lang }: { lang: Language }) {
             {t.page.loading}
           </p>
         )}
-      </main>
+      </div>,
     );
   }
 
@@ -121,7 +139,7 @@ export function App({ lang }: { lang: Language }) {
     void session.decide(proposalId, verdict);
   }
 
-  return (
+  return around(
     <DemoPage
       key={state.run}
       locale={page.locale}
@@ -135,8 +153,6 @@ export function App({ lang }: { lang: Language }) {
       {...(dayError ? { dayError } : {})}
       {...(proposalsError ? { proposalsError } : {})}
       {...(takeBackError ? { takeBackError } : {})}
-      theme={theme}
-      languageHref={LANGUAGE_HREF}
       moneyPath={page.moneyPath}
       briefing={page.briefing}
       approvalLine={page.approvalLine}
@@ -147,14 +163,7 @@ export function App({ lang }: { lang: Language }) {
       ledgerQuotes={page.ledgerQuotes}
       ledgerFilter={filter}
       {...(page.closing ? { closing: page.closing } : {})}
-      source={source}
-      portfolioUrl={PORTFOLIO_URL}
       announcement={state.announcement}
-      onThemeChange={(next) => {
-        setTheme(next);
-        applyTheme(next);
-        saveTheme(browserStorage(), next);
-      }}
       onNextDay={() => {
         focusAfter.current = { kind: 'primary' };
         void session.nextDay();

@@ -67,7 +67,8 @@ export function ClosingSummary({ locale, data }: { locale: Locale; data: Closing
 }
 
 export interface FooterProps {
-  locale: Locale;
+  /** Only the language: the footer prints no Demo day. */
+  locale: Pick<Locale, 'lang'>;
   source: ModelOutputSource;
   portfolioUrl: string;
   /** Absent until the repo is public. */

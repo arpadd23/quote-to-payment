@@ -1,7 +1,9 @@
 // Accessibility checks in a real browser, on the built pages served under a sub-path, both
 // languages: headings, landmarks, names of every control, the keyboard path through the page
 // and its visible focus, operating every kind of action by keyboard (the edit state included),
-// the live region, status dots beside words, and text at 200 percent. Run after a build:
+// the live region, status dots beside words, and text at 200 percent; for the page around the
+// demo, in both themes: the computed contrast of every text, the comparison table's headers
+// and its phone cards, and the keyboard through the navigation and back to top. Run after a build:
 // node design/a11y.mjs. Prints one line per check; exits 1 if any fails.
 // What it cannot judge (how a screen reader voices the page) is listed in
 // design/quality/accessibility.md.
@@ -228,7 +230,149 @@ async function phoneTabs(page, label) {
   record(`${label}: the selected tab shows its panel`, panelVisible);
 }
 
+// ---- The page around the demo ------------------------------------------------------------------
+
+/**
+ * The contrast of every piece of text in the page around the demo (the bar, the sections, the
+ * demo's own introduction, the back-to-top button), measured from the computed colours against
+ * the background it sits on: 4.5:1, or 3:1 for large text (24px, or 18.66px bold).
+ */
+async function landingContrast(page, label, theme) {
+  const found = await page.evaluate(() => {
+    const parse = (colour) => {
+      const parts = colour.slice(colour.indexOf('(') + 1, colour.indexOf(')')).split(',').map((p) => Number.parseFloat(p));
+      return { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 ? parts[3] : 1 };
+    };
+    const channel = (v) => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    };
+    const luminance = ({ r, g, b }) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+    const ratio = (x, y) => {
+      const [hi, lo] = [luminance(x), luminance(y)].sort((p, q) => q - p);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    const background = (element) => {
+      for (let el = element; el; el = el.parentElement) {
+        const bg = parse(getComputedStyle(el).backgroundColor);
+        if (bg.a > 0.5) return bg;
+      }
+      return parse(getComputedStyle(document.body).backgroundColor);
+    };
+    const roots = [
+      ...document.querySelectorAll('.site-header, main > section:not(#demo), #demo > .landing__inner, .back-to-top:not([hidden])'),
+    ];
+    const failures = [];
+    let checked = 0;
+    let lowest = Infinity;
+    for (const root of roots) {
+      for (const el of [root, ...root.querySelectorAll('*')]) {
+        const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim() !== '');
+        if (!own) continue;
+        const style = getComputedStyle(el);
+        const rect = el.getBoundingClientRect();
+        if (rect.width === 0 || style.visibility === 'hidden' || el.closest('.vh')) continue;
+        const size = Number.parseFloat(style.fontSize);
+        const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
+        const value = ratio(parse(style.color), background(el));
+        checked++;
+        lowest = Math.min(lowest, value);
+        if (value < (large ? 3 : 4.5)) failures.push(`${el.tagName.toLowerCase()}.${el.className} "${el.textContent.trim().slice(0, 30)}" ${value.toFixed(2)}`);
+      }
+    }
+    return { checked, lowest: Number(lowest.toFixed(2)), failures };
+  });
+  record(
+    `${label}: every text in the page around the demo meets its contrast floor in the ${theme} theme (${found.checked} texts, lowest ${found.lowest})`,
+    found.checked > 50 && found.failures.length === 0,
+    found.failures.slice(0, 5).join('; '),
+  );
+}
+
+/** The comparison is a real table with a caption and headers where it shows; cards with labels where it does not. */
+async function landingSemantics(page, label) {
+  const found = await page.evaluate(() => {
+    const table = document.querySelector('.compare__table');
+    const cards = document.querySelector('.compare__cards');
+    const shown = (el) => el !== null && getComputedStyle(el).display !== 'none';
+    return {
+      table: shown(table),
+      cards: shown(cards),
+      caption: table?.querySelector('caption')?.textContent?.trim() ?? '',
+      columns: table?.querySelectorAll('thead th[scope="col"]').length ?? 0,
+      rows: table?.querySelectorAll('tbody th[scope="row"]').length ?? 0,
+      cells: table?.querySelectorAll('tbody td').length ?? 0,
+      ours: document.querySelector('.compare__row--ours th')?.textContent ?? '',
+      labels: cards?.querySelectorAll('dt').length ?? 0,
+      navLabel: document.querySelector('nav.site-nav')?.getAttribute('aria-label') ?? '',
+      sections: [...document.querySelectorAll('main > section')].filter((s) => !s.getAttribute('aria-labelledby') || !document.getElementById(s.getAttribute('aria-labelledby'))).length,
+    };
+  });
+  record(`${label}: the comparison is a table with a caption, 6 column and 6 row headers, 30 cells`, found.caption !== '' && found.columns === 6 && found.rows === 6 && found.cells === 30, JSON.stringify(found));
+  record(`${label}: this system's row is named as ours in its heading cell`, /Ez a rendszer|This system/.test(found.ours), found.ours);
+  record(`${label}: the navigation is named, every section is named by its heading`, found.navLabel !== '' && found.sections === 0, `${found.navLabel}; ${found.sections} unnamed`);
+  return found;
+}
+
+async function landingKeyboard(page, label) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.locator('.site-nav__link[href="#alternatives"]').focus();
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(100);
+  const onHeading = await page.evaluate(() => document.activeElement?.id);
+  record(`${label}: Enter on a section link puts focus on that section's heading`, onHeading === 'alternatives-heading', onHeading);
+  const ring = await focused(page);
+  record(`${label}: the heading reached by keyboard shows the focus ring`, ring?.outline === true, ring?.name);
+  await page.keyboard.press('Tab');
+  const next = await page.evaluate(() => {
+    const heading = document.getElementById('alternatives-heading');
+    const now = document.activeElement;
+    return { after: heading !== null && now !== null && (heading.compareDocumentPosition(now) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0, name: now?.textContent?.trim().slice(0, 40) };
+  });
+  record(`${label}: the next Tab continues from the section, not from the top of the page`, next.after, next.name);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.locator('.back-to-top').waitFor({ state: 'visible' });
+  await page.locator('.back-to-top').focus();
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(100);
+  const top = await page.evaluate(() => ({ id: document.activeElement?.id, y: window.scrollY }));
+  record(`${label}: "back to top" by keyboard returns to the top with focus on the page's title`, top.id === 'top-heading' && top.y === 0, JSON.stringify(top));
+  // The first stops after the skip link are the brand and the section links, in page order.
+  await page.locator('.skip-link').focus();
+  const order = [];
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press('Tab');
+    order.push(await page.evaluate(() => document.activeElement?.getAttribute('href')));
+  }
+  record(
+    `${label}: Tab goes brand, then the seven section links in page order`,
+    JSON.stringify(order) === JSON.stringify(['#top', '#problem', '#solution', '#how-it-works', '#demo', '#alternatives', '#why-us', '#getting-started']),
+    order.join(' '),
+  );
+}
+
 try {
+  for (const [file, lang] of [
+    ['index.html', 'hu'],
+    ['en.html', 'en'],
+  ]) {
+    for (const theme of ['dark', 'light']) {
+      const { page, context } = await openPage(browser, { base, origin, file, width: 1440, theme, problems });
+      if (theme === 'light') await structure(page, `${lang} 1440 light day 0`, lang);
+      await landingContrast(page, `${lang} 1440`, theme);
+      const semantics = await landingSemantics(page, `${lang} 1440 ${theme}`);
+      record(`${lang} 1440 ${theme}: at desktop width the table shows and the cards do not`, semantics.table && !semantics.cards);
+      if (theme === 'dark') await landingKeyboard(page, `${lang} 1440`);
+      await context.close();
+    }
+    {
+      const { page, context } = await openPage(browser, { base, origin, file, width: 390, height: 844, theme: 'light', problems });
+      await landingContrast(page, `${lang} 390`, 'light');
+      const semantics = await landingSemantics(page, `${lang} 390 light`);
+      record(`${lang} 390: on a phone the rows are cards, each cell labelled with its column`, semantics.cards && !semantics.table && semantics.labels === 30, JSON.stringify({ cards: semantics.cards, labels: semantics.labels }));
+      await context.close();
+    }
+  }
   for (const [file, lang] of [
     ['index.html', 'hu'],
     ['en.html', 'en'],

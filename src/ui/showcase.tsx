@@ -6,6 +6,18 @@ import { createRoot } from 'react-dom/client';
 import { BriefingPanel } from './components/BriefingPanel';
 import { ClosingSummary, Footer } from './components/Closing';
 import { Header } from './components/Header';
+import {
+  AlternativesSection,
+  ComparisonTable,
+  DemoSection,
+  GettingStartedSection,
+  Hero,
+  HowSection,
+  ProblemSection,
+  SolutionSection,
+  WhyUsSection,
+} from './components/Landing';
+import { BackToTop, SiteHeader } from './components/SiteNav';
 import { LedgerPanel } from './components/LedgerPanel';
 import { MessageBox } from './components/MessageBox';
 import { MoneyPath } from './components/MoneyPath';
@@ -60,10 +72,6 @@ function Showcase() {
   const headerBase = {
     locale,
     companyName: COMPANY,
-    theme,
-    onThemeChange: changeTheme,
-    languageHref: { hu: '#', en: '#' },
-    onLanguageSelect: changeLang,
     onNextDay: inert,
     onRestart: inert,
     onTogglePlay: inert,
@@ -133,6 +141,63 @@ function Showcase() {
           </select>
           <a href="#top" className="is-hover-link">Link</a>
         </div>
+      </Block>
+
+      <Block title="Page navigation bar" note="Above the first section (nothing current); reading the alternatives; as the static HTML writes it, without the theme switch.">
+        <SiteHeader lang={lang} active={null} languageHref={{ hu: '#', en: '#' }} theme={{ value: theme, onChange: changeTheme }} />
+        <SiteHeader lang={lang} active="alternatives" languageHref={{ hu: '#', en: '#' }} theme={{ value: theme, onChange: changeTheme }} />
+        <SiteHeader lang={lang} active="demo" languageHref={{ hu: '#', en: '#' }} />
+      </Block>
+
+      <Block title="Back to top" note="Shown after about one screen of scroll, fixed in the bottom corner; here in place. Hidden (not in the tab order) on the first screen.">
+        <div className="showcase__row">
+          <BackToTop lang={lang} shown />
+        </div>
+      </Block>
+
+      <Block title="Hero">
+        <Hero lang={lang} />
+      </Block>
+
+      <Block title="The problem" note="Three points, then two survey figures, each linked to its source.">
+        <ProblemSection lang={lang} />
+      </Block>
+
+      <Block title="The solution" note="The money path's five stations as a route: across from 1024px, down below.">
+        <SolutionSection lang={lang} />
+        <Frame width={480}>
+          <SolutionSection lang={lang} />
+        </Frame>
+      </Block>
+
+      <Block title="How it works">
+        <HowSection lang={lang} />
+      </Block>
+
+      <Block title="The demo's section" note="Heading, lead and day hints; the demo itself goes where the placeholder is.">
+        <DemoSection lang={lang}>
+          <p className="wrap showcase__note">(the demo)</p>
+        </DemoSection>
+      </Block>
+
+      <Block title="Alternatives" note="The table where the comparison has room; the same rows as cards in a narrow frame. This system's row is marked by name, rule and panel.">
+        <AlternativesSection lang={lang} />
+        <div className="showcase__grid">
+          <Frame width={360}>
+            <ComparisonTable lang={lang} />
+          </Frame>
+          <Frame width={720}>
+            <ComparisonTable lang={lang} />
+          </Frame>
+        </div>
+      </Block>
+
+      <Block title="Why us">
+        <WhyUsSection lang={lang} />
+      </Block>
+
+      <Block title="Getting started (provisional)" note="PENDING the Owner's offer: the steps and the contact button are placeholders.">
+        <GettingStartedSection lang={lang} contactUrl={PORTFOLIO_URL} />
       </Block>
 
       <Block title="Header" note="Day 0 with the intro sentence; day 3; playing by itself; busy; after day 21.">

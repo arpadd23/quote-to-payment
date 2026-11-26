@@ -4,11 +4,13 @@
 // sideways page scroll, any lost value or raw slot in the page text, and any action after
 // which keyboard focus fell back to the page body. Then it double-clicks every kind of action
 // (each must happen once), reloads in the middle of a run, follows the language switch and
-// the back button, opens the pages with JavaScript off, and serves the same folder at the
-// server root and under a second sub-path.
+// the back button, follows every link of the page's navigation bar and the back-to-top button
+// in both languages at desktop and phone width, opens the pages with JavaScript off (the page
+// still reads and its links still jump), and serves the same folder at the server root and
+// under a second sub-path.
 
 import { chromium } from 'playwright';
-import { cardWith, cards, dayOf, nextDay, openPage, pageProblems, settle } from './browser.mjs';
+import { arrival, cardWith, cards, dayOf, nextDay, openPage, pageProblems, scrollSettled, SECTIONS, settle } from './browser.mjs';
 import { serve } from './serve.mjs';
 
 const { server, origin, base } = await serve();
@@ -344,6 +346,114 @@ async function navigation() {
   await context.close();
 }
 
+// ---- The page around the demo: navigation, back to top ----------------------------------------
+
+const ARRIVALS = [...SECTIONS, 'problem'];
+
+/** Checks that a jump to `id` landed: heading in view below the bar, uncovered, focused, the address and aria-current following. */
+async function checkArrival(page, where, id, { focus = true, current = true } = {}) {
+  const at = await arrival(page, id);
+  check(where, at.found, `no section heading for #${id}`);
+  if (!at.found) return at;
+  check(where, at.inView, `the heading of #${id} is not in view below the bar (top ${at.top}, bar ends ${at.navBottom})`);
+  check(where, at.uncovered, `the heading of #${id} is covered at its first line`);
+  check(where, at.hash === `#${id}`, `the address says "${at.hash}", not #${id}`);
+  if (focus) check(where, at.focused, `focus is not on the heading of #${id}`);
+  if (current) check(where, at.current === `#${id}`, `aria-current is on ${at.current}, not #${id}`);
+  return at;
+}
+
+async function landingPass(file, lang, width) {
+  const height = width < 768 ? 844 : 900;
+  const { page, context } = await openPage(browser, { base, origin, file, width, height, problems });
+  const where = (text) => `${lang} ${width} ${text}`;
+  for (const problem of await pageProblems(page)) fail(where('landing'), problem);
+
+  const hrefs = await page.locator('.site-nav__link').evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+  check(where('nav'), JSON.stringify(hrefs) === JSON.stringify(SECTIONS.map((id) => `#${id}`)), `the links are ${hrefs.join(' ')}`);
+  check(where('nav'), (await page.locator('.site-nav [aria-current]').count()) === 0, 'a link is marked current above the first section');
+  check(where('back to top'), await page.locator('.back-to-top').isHidden(), 'the back-to-top button shows on the first screen');
+  if (width < 768) {
+    const small = await page.locator('.site-nav__link').evaluateAll((links) => links.filter((link) => link.getBoundingClientRect().height < 44).length);
+    check(where('nav'), small === 0, `${small} links are lower than 44px`);
+  }
+
+  // Every link in page order, then one back up the page.
+  for (const id of ARRIVALS) {
+    await act(page, where(`nav #${id}`), () => page.locator(`.site-nav__link[href="#${id}"]`).click());
+    await page
+      .waitForFunction((id) => document.querySelector('.site-nav [aria-current="location"]')?.getAttribute('href') === `#${id}`, id, { timeout: 3000 })
+      .catch(() => undefined);
+    await checkArrival(page, where(`nav #${id}`), id);
+  }
+  // Under reduced motion the jump is instant: the page is where it ends up right after the click.
+  await page.locator('.site-nav__link[href="#alternatives"]').click();
+  const right = await page.evaluate(() => window.scrollY);
+  await page.waitForTimeout(400);
+  check(where('reduced motion'), right === (await page.evaluate(() => window.scrollY)), 'the jump was not instant under reduced motion');
+
+  // The brand goes to the top.
+  await act(page, where('brand'), () => page.locator('.site-header__brand').click());
+  const top = await checkArrival(page, where('brand'), 'top', { current: false });
+  check(where('brand'), top.scrollY === 0, `the brand left the page at ${top.scrollY}px`);
+
+  // Back to top: hidden at the top, shown after about a screen, back to the top with focus.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.locator('.back-to-top').waitFor({ state: 'visible', timeout: 3000 }).catch(() => fail(where('back to top'), 'not shown at the bottom of the page'));
+  if (width < 768) {
+    // In the demo, the phone's bottom bar is up: the button sits above it.
+    await page.locator('#money-heading').scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollBy(0, 200));
+    await page.waitForFunction(() => document.documentElement.dataset['demoView'] === 'in');
+    const overlap = await page.evaluate(() => {
+      const a = document.querySelector('.back-to-top').getBoundingClientRect();
+      const b = document.querySelector('.header__primary').getBoundingClientRect();
+      const fixed = getComputedStyle(document.querySelector('.header__primary')).position === 'fixed';
+      return { fixed, overlap: a.bottom > b.top && a.top < b.bottom && a.right > b.left && a.left < b.right };
+    });
+    check(where('back to top'), overlap.fixed, 'the next-day button is not at the bottom of the screen inside the demo');
+    check(where('back to top'), !overlap.overlap, 'the back-to-top button covers the next-day button');
+  }
+  await act(page, where('back to top'), () => page.locator('.back-to-top').click());
+  const back = await checkArrival(page, where('back to top'), 'top', { current: false });
+  check(where('back to top'), back.scrollY === 0, `back to top stopped at ${back.scrollY}px`);
+  await page.locator('.back-to-top').waitFor({ state: 'hidden', timeout: 3000 }).catch(() => fail(where('back to top'), 'still shown at the top'));
+
+  // On a phone the next-day button is not at the bottom of the screen while the visitor reads the introduction.
+  if (width < 768) {
+    const docked = await page.evaluate(() => getComputedStyle(document.querySelector('.header__primary')).position);
+    check(where('bottom bar'), docked !== 'fixed', 'the next-day button floats over the introduction');
+  }
+  steps.push(`landing ${lang} ${width}`);
+  await context.close();
+}
+
+async function landingNavigation() {
+  for (const [file, lang] of [
+    ['index.html', 'hu'],
+    ['en.html', 'en'],
+  ]) {
+    for (const width of [1440, 390]) await landingPass(file, lang, width);
+  }
+  // With motion allowed: a smooth scroll that still ends on the heading, with focus on it.
+  const { page, context } = await openPage(browser, { base, origin, file: 'index.html', width: 390, height: 844, reducedMotion: 'no-preference', problems });
+  for (const id of ['why-us', 'how-it-works']) {
+    await page.locator(`.site-nav__link[href="#${id}"]`).click();
+    await scrollSettled(page);
+    await checkArrival(page, `hu 390 smooth #${id}`, id);
+  }
+  steps.push('landing smooth scroll');
+  await context.close();
+
+  // A visitor who arrives at a section's address lands on it, after the demo has rendered above it.
+  const arrived = await openPage(browser, { base, origin, file: 'en.html#alternatives', width: 1440, problems });
+  await settle(arrived.page);
+  await scrollSettled(arrived.page);
+  await checkArrival(arrived.page, 'en arrival #alternatives', 'alternatives', { focus: false });
+  steps.push('arrival at a section address');
+  await arrived.context.close();
+}
+
 // ---- Without JavaScript ----------------------------------------------------------------------
 
 async function withoutJavaScript() {
@@ -351,30 +461,48 @@ async function withoutJavaScript() {
     ['index.html', 'hu', 'A demó futtatásához JavaScript kell: kapcsold be a böngésződben, és töltsd újra az oldalt.'],
     ['en.html', 'en', 'This demo needs JavaScript: turn it on in your browser and reload the page.'],
   ]) {
-    const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
-    const page = await context.newPage();
-    page.on('request', (request) => {
-      if (!request.url().startsWith(origin)) fail(`no-js ${file}`, `request left the server: ${request.url()}`);
-    });
-    await page.goto(base + file, { waitUntil: 'networkidle' });
-    const shown = await page.evaluate(() => {
-      const p = document.querySelector('.noscript');
-      const style = p ? getComputedStyle(p) : undefined;
-      const body = getComputedStyle(document.body);
-      return {
-        text: document.body.innerText.trim(),
-        lang: document.documentElement.lang,
-        font: style?.fontFamily ?? '',
-        background: body.backgroundColor,
-        color: style?.color ?? '',
-      };
-    });
-    check(`no-js ${file}`, shown.text === sentence, `says "${shown.text}"`);
-    check(`no-js ${file}`, shown.lang === lang, `lang is ${shown.lang}`);
-    check(`no-js ${file}`, /Plex Sans/.test(shown.font), `the sentence is not set in the page's font (${shown.font})`);
-    check(`no-js ${file}`, shown.background === 'rgb(17, 24, 28)', `the background is not the page's (${shown.background})`);
-    steps.push(`no-js ${file}`);
-    await context.close();
+    for (const width of [390, 1440]) {
+      const where = `no-js ${file} ${width}`;
+      const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width, height: width < 768 ? 844 : 900 } });
+      const page = await context.newPage();
+      page.on('request', (request) => {
+        if (!request.url().startsWith(origin)) fail(where, `request left the server: ${request.url()}`);
+      });
+      await page.goto(base + file, { waitUntil: 'networkidle' });
+      const shown = await page.evaluate(() => {
+        const p = document.querySelector('.noscript');
+        const style = p ? getComputedStyle(p) : undefined;
+        const body = getComputedStyle(document.body);
+        return {
+          text: p?.innerText.trim() ?? '',
+          inDemo: p?.closest('#demo') !== null,
+          visible: p !== null && p.getBoundingClientRect().height > 0,
+          lang: document.documentElement.lang,
+          font: style?.fontFamily ?? '',
+          background: body.backgroundColor,
+          heroTitle: document.querySelector('h1')?.innerText ?? '',
+          demo: document.querySelectorAll('.header__day-number').length,
+          links: document.querySelectorAll('.site-nav__link').length,
+        };
+      });
+      // The page reads without JavaScript; in the demo's place, the one sentence.
+      check(where, shown.text === sentence && shown.visible, `the demo's place says "${shown.text}"`);
+      check(where, shown.inDemo, 'the sentence is not in the demo section');
+      check(where, shown.lang === lang, `lang is ${shown.lang}`);
+      check(where, /Plex Sans/.test(shown.font), `the sentence is not set in the page's font (${shown.font})`);
+      check(where, shown.background === 'rgb(17, 24, 28)', `the background is not the page's (${shown.background})`);
+      check(where, shown.heroTitle.length > 0, 'the page has no hero title');
+      check(where, shown.demo === 0, 'a demo control shows without JavaScript');
+      check(where, shown.links === SECTIONS.length, `${shown.links} section links`);
+      for (const problem of await pageProblems(page)) fail(where, problem);
+      // The section links still jump, below the bar.
+      for (const id of ['alternatives', 'problem', 'getting-started', 'demo']) {
+        await page.locator(`.site-nav__link[href="#${id}"]`).click();
+        await checkArrival(page, `${where} #${id}`, id, { focus: false, current: false });
+      }
+      steps.push(where);
+      await context.close();
+    }
   }
 }
 
@@ -406,6 +534,7 @@ try {
   await phonePass();
   await rapidClicks();
   await navigation();
+  await landingNavigation();
   await withoutJavaScript();
   await otherPaths();
 } catch (error) {

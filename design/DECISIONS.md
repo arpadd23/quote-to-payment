@@ -195,3 +195,28 @@ Changes made while running the page through the measured quality gate (`design/q
 ## Last pass
 
 - **Removed: the amber dot before "Ebből lejárt" in the Briefing.** The label already says overdue, the money path above marks overdue in amber, and the dot indented the label off the column of "Kintlévő számla" above it.
+
+# Design decisions (landing sections slice, 2026-11-26)
+
+The page around the demo, from `docs/landing-copy.md`. Items marked **confirm** need the brain or the Owner.
+
+## Structure
+
+- **The page is written as static HTML at build time.** `src/ui/prerender.tsx` renders the navigation, every section and the footer into `index.html` and `en.html` (a Vite plugin in `vite.config.ts`); the running page replaces it with the same markup and the demo. Without JavaScript the whole page reads and its links jump; in the demo's place stands the one sentence that used to be the whole page. The first paint needs no script. Only the build imports `prerender.tsx`; the page bundle still reaches only `react` and `react-dom/client`.
+- **One `h1`: the hero's title.** The company name in the demo's header is no longer a heading (it was the page's `h1`). The demo's regions keep their `h2`, so under "Próbáld ki" they sit beside the section heading rather than under it. **confirm** (the alternative is to shift every heading in the demo down a level).
+- **The language and theme switches moved into the page's bar.** The demo's header keeps the company, the day and its buttons.
+
+## The bar and the demo header
+
+- **Sticky bar, one row from 1280px**, two rows below (brand and switches, then the links); on a phone the links are a strip that scrolls sideways, edge to edge, 44px tall, the active one kept in view. The active section is marked by `aria-current="location"` and a 2px accent rule under the link, not by colour alone.
+- **The demo's day bar sticks under the page's bar from 768px**, for as long as the demo is on screen, so "Következő nap" stays in reach while the visitor works through the proposals. The demo's `<header>` gives up its box (`display: contents`) so the bar's sticky range is the whole demo. Bar padding went from 24 to 16px to keep the two bars low.
+- **On a phone the next-day button is at the bottom of the screen only while the demo is on screen** (`data-demo-view` on `<html>`, set from the scroll position). Elsewhere it sits in the header, so a visitor reading the introduction is not offered a button for a demo they cannot see. The back-to-top button moves up above it while it shows.
+- **A short window (under 30em high) does not stick** the bar or the day bar, so a zoomed page or a phone held sideways keeps its height for content. **confirm** (the copy says sticky on every width; this is by height).
+
+## Type and colour
+
+- **Added sizes:** the hero title `clamp(2.125rem, ..., 3.75rem)`, section headings `clamp(1.625rem, ..., 2.25rem)`, the two figures `clamp(2.75rem, ..., 4.25rem)`. Everything else is on the existing scale. No new colours.
+- **The two survey figures are set in Plex Mono**, as the copy asks, although mono otherwise means "a number the code owns". **confirm**.
+- **The day hints ("1. nap:") are in mono**, the same face as the day counter they refer to.
+- **The comparison's own row** ("Ez a rendszer") is marked by its name in the heading cell, a 3px accent rule and the panel background.
+- **Table or cards by the comparison's own width** (a container query in `em`): a table from 60em, two columns of cards from 36em, one column below. At 200 percent text the cards come sooner.

@@ -322,8 +322,10 @@
     padding-bottom: var(--s-16);
   }
 
-  /* The primary button stays reachable at the bottom of the screen. */
-  .header__primary {
+  /* While the demo is on screen the primary button stays reachable at the bottom of the screen.
+     Elsewhere on the page it sits in the header, so it does not press the day on a visitor who
+     is still reading the introduction (LandingPage sets data-demo-view). */
+  :root[data-demo-view='in'] .header__primary {
     display: block;
     position: fixed;
     left: 0;
@@ -335,8 +337,13 @@
     border-top: var(--hairline);
   }
 
-  .header__primary .btn {
+  :root[data-demo-view='in'] .header__primary .btn {
     width: 100%;
+  }
+
+  /* What the keyboard reaches is scrolled clear of the bottom bar. */
+  :root[data-demo-view='in'] {
+    scroll-padding-bottom: 88px;
   }
 
   .header__actions .btn--quiet {
@@ -347,6 +354,42 @@
 
   body {
     padding-bottom: 76px;
+  }
+}
+
+/* From 768px the day and its buttons stick under the page's bar while the demo is worked. The
+   header gives up its box so the bar's sticky range is the whole demo, not the header. */
+@media (min-width: 48em) {
+  .demo > .header {
+    display: contents;
+  }
+
+  .demo .header__sticky {
+    position: sticky;
+    top: var(--nav-h);
+    z-index: 4;
+    background: var(--bg);
+    border-bottom: var(--hairline);
+  }
+
+  .demo .header__bar {
+    padding-top: var(--s-16);
+    padding-bottom: var(--s-16);
+  }
+
+  .demo .header__notes {
+    padding-top: var(--s-16);
+  }
+
+  /* Focus that moves inside the demo lands clear of both bars. */
+  .demo * {
+    scroll-margin-top: 6.5rem;
+  }
+}
+
+@media (min-width: 48em) and (max-height: 29.999em) {
+  .demo .header__sticky {
+    position: static;
   }
 }
 

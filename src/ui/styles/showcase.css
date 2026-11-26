@@ -124,6 +124,14 @@
   font-size: var(--t-13);
 }
 
+/* The page's bar and back-to-top button, in place rather than stuck to the window. */
+.showcase .site-header,
+.showcase .back-to-top {
+  position: static;
+}
+
+.showcase__block-body > .site-header,
+.showcase__block-body > .hero,
 .showcase__block-body > .header,
 .showcase__block-body > .money,
 .showcase__block-body > .closing,

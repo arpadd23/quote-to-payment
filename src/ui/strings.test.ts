@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { startDemo } from '../demo/driver';
+import { SECTION_IDS } from './landing';
+import { chooseModel } from './model-source';
 import { placesOf } from './rich';
 import { strings } from './strings';
 
@@ -45,13 +48,15 @@ describe('strings', () => {
   });
 
   it('has no digit inside a sentence, except where the plan words it so', () => {
-    // Numbers belong in places, filled by code. The two exceptions are fixed examples.
+    // Numbers belong in places, filled by code. The two exceptions are fixed examples, and the
+    // landing copy around the demo states the rules and sourced figures in words a visitor reads
+    // (docs/landing-copy.md); that its rule numbers are the engine's is checked below.
     const allowed = new Set([
       'proposals.reply.agreedInvalid',
       'closing.restartHint',
     ]);
     for (const leaf of [...hu, ...en]) {
-      if (allowed.has(leaf.path)) continue;
+      if (allowed.has(leaf.path) || leaf.path.startsWith('landing.')) continue;
       for (const text of textsOf(leaf.value)) expect(/[0-9]/.test(text), `${leaf.path}: ${text}`).toBe(false);
     }
   });
@@ -67,5 +72,92 @@ describe('strings', () => {
     expect(strings.hu.proposals.reply.lose).toBe('Elveszett');
     expect(strings.hu.proposals.reply.keepOpen).toBe('Nyitva marad');
     expect(strings.hu.proposals.empty).toBe('Ma nincs mit jóváhagynod. Nyomd meg a Következő nap gombot.');
+  });
+});
+
+describe('the landing copy', () => {
+  it('names the same sections in both languages, in page order, with the one id set', () => {
+    for (const lang of ['hu', 'en'] as const) {
+      expect(Object.keys(strings[lang].landing.nav), lang).toEqual([...SECTION_IDS]);
+    }
+  });
+
+  it('uses the nav labels of docs/landing-copy.md', () => {
+    expect(Object.values(strings.hu.landing.nav)).toEqual([
+      'A probléma',
+      'A megoldás',
+      'Hogyan működik',
+      'Próbáld ki',
+      'Mások és mi',
+      'Miért mi',
+      'Bevezetés',
+    ]);
+    expect(Object.values(strings.en.landing.nav)).toEqual([
+      'The problem',
+      'The solution',
+      'How it works',
+      'Try it',
+      'Alternatives',
+      'Why us',
+      'Getting started',
+    ]);
+    expect(strings.hu.landing.backToTop).toBe('Vissza a tetejére');
+    expect(strings.en.landing.backToTop).toBe('Back to top');
+  });
+
+  it('takes the hero and section headings verbatim from the copy', () => {
+    expect(strings.hu.landing.hero.title).toBe('Az árajánlat nem vész el, a számla nem marad kifizetetlen.');
+    expect(strings.en.landing.hero.title).toBe('No quote goes unanswered. No invoice is forgotten.');
+    expect(strings.hu.landing.problem.heading).toBe('Az ajánlat elmegy, aztán csend.');
+    expect(strings.en.landing.solution.heading).toBe('One system that follows the money all the way.');
+    expect(strings.hu.landing.how.heading).toBe('Ki mit csinál.');
+    expect(strings.en.landing.demo.heading).toBe('Try it: you are the owner.');
+    expect(strings.hu.landing.alternatives.heading).toBe('Mit kínálnak mások?');
+    expect(strings.en.landing.whyUs.heading).toBe('Why choose this?');
+    expect(strings.hu.landing.gettingStarted.heading).toBe('Hogyan indulunk?');
+  });
+
+  it('has the comparison table of the copy: five alternatives and ours, five columns each', () => {
+    for (const lang of ['hu', 'en'] as const) {
+      const t = strings[lang].landing.alternatives;
+      expect(t.columns, lang).toHaveLength(5);
+      expect(t.rows.map((row) => row.name), lang).toEqual(['Számlázz.hu, Billingo', 'MiniCRM', 'Jobber, ServiceM8', 'Chaser, Upflow', 'n8n, Make, Zapier']);
+      for (const row of [...t.rows, t.ours]) expect(row.cells, `${lang} ${row.name}`).toHaveLength(5);
+      expect(t.ours.name, lang).toBe(lang === 'hu' ? 'Ez a rendszer' : 'This system');
+    }
+    expect(strings.hu.landing.alternatives.rows[3]?.cells[4]).toBe('Magyar számlázót nem sorolnak fel; havi 239 eurótól (Chaser).');
+    expect(strings.en.landing.alternatives.ours.cells[3]).toBe('Yes, per message type; autonomy has to be earned.');
+  });
+
+  it('states the demo engine’s own rules, so the page cannot promise what the demo does not do', async () => {
+    // The Rules the page's demo runs with, read through the core's interface as App starts it.
+    const demo = await startDemo({ model: chooseModel('hu').model, language: 'hu' });
+    const r = demo.engine.rules();
+    const [n1, n2, n3] = r.nudgeDays;
+    const [r1, r2] = r.reminderDaysPastDue;
+    const hu = strings.hu.landing.solution.steps;
+    const en = strings.en.landing.solution.steps;
+    expect(hu[0].does).toContain(`${n1}, ${n2} és ${n3} nap után`);
+    expect(en[0].does).toContain(`${n1}, ${n2} and ${n3} days`);
+    expect(hu[2].does).toContain(`${r.vatPercent}% áfával, ${r.paymentTermDays} napos határidővel`);
+    expect(en[2].does).toContain(`${r.vatPercent}% VAT and ${r.paymentTermDays} days to pay`);
+    expect(hu[3].does).toContain(`${r1} és ${r2} nappal`);
+    expect(hu[3].does).toContain(`${r.escalateDaysPastDue} nap után`);
+    expect(en[3].does).toContain(`${r1} and ${r2} days after`);
+    expect(en[3].does).toContain(`After ${r.escalateDaysPastDue} days`);
+    expect(strings.hu.landing.alternatives.ours.cells[0]).toContain(`${n1}, ${n2} és ${n3} nap után`);
+    expect(strings.en.landing.alternatives.ours.cells[2]).toContain(`${r1} and ${r2} days late, a collection proposal at ${r.escalateDaysPastDue}`);
+    // Five approvals in a row, written as a word in the copy.
+    expect(r.cleanApprovalsToPromote).toBe(5);
+    expect(strings.hu.landing.how.columns[2].body).toContain('ötször egymás után');
+    expect(strings.en.landing.how.columns[2].body).toContain('five approvals in a row');
+  });
+
+  it('keeps the provisional Getting started text in one group, ready to be replaced', () => {
+    for (const lang of ['hu', 'en'] as const) {
+      const t = strings[lang].landing.gettingStarted;
+      expect(Object.keys(t), lang).toEqual(['heading', 'steps', 'contact']);
+      expect(t.steps, lang).toHaveLength(3);
+    }
   });
 });

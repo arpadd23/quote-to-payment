@@ -26,11 +26,6 @@ export interface HeaderProps {
   restarting?: boolean;
   /** The day could not be moved on, or the demo could not start. */
   error?: string;
-  theme: Theme;
-  onThemeChange: (theme: Theme) => void;
-  /** Where each language lives. The switch is a pair of links unless onLanguageSelect is given. */
-  languageHref: Record<Language, string>;
-  onLanguageSelect?: (lang: Language) => void;
   onNextDay: () => void;
   onRestart: () => void;
   onTogglePlay: () => void;
@@ -41,70 +36,67 @@ export function Header(props: HeaderProps) {
   const t = strings[locale.lang].header;
   // The Cast is Hungarian; a page in another language says so once.
   const dataNote = locale.lang !== CAST_LANGUAGE;
+  // The page's h1 is the hero's; inside the demo's section the company is a name, not a heading.
+  // The language and theme switches live in the page's navigation bar.
   return (
     <header className="header">
       <div className="wrap header__top">
         <div className="header__identity">
-          <h1 className="header__company">{props.companyName}</h1>
+          <p className="header__company">{props.companyName}</p>
           <p className="header__note">{t.demoNote}</p>
         </div>
-        <div className="header__settings" role="group" aria-label={t.settings}>
-          <LanguageSwitch
-            current={locale.lang}
-            href={props.languageHref}
-            {...(props.onLanguageSelect ? { onSelect: props.onLanguageSelect } : {})}
-          />
-          <ThemeSwitch locale={locale} theme={props.theme} onChange={props.onThemeChange} />
-        </div>
       </div>
-      <div className="wrap header__bar">
-        <p className="header__day">
-          <Num>
-            <span className="header__day-number">{formatDayLabel(day, locale.lang)}</span>
-            <span className="header__date">{formatDate(locale.startDate, day, locale.lang)}</span>
-          </Num>
-        </p>
-        <div className="header__actions" role="group" aria-label={t.dayControls}>
-          {finished ? (
-            <>
-              <p className="header__finished">{t.finished}</p>
-              <div className="header__primary">
-                <Action className="btn btn--primary" busy={restarting} onClick={props.onRestart}>
+      {/* From 768px the day and its buttons stay in reach under the page's bar while the visitor works the demo. */}
+      <div className="header__sticky">
+        <div className="wrap header__bar">
+          <p className="header__day">
+            <Num>
+              <span className="header__day-number">{formatDayLabel(day, locale.lang)}</span>
+              <span className="header__date">{formatDate(locale.startDate, day, locale.lang)}</span>
+            </Num>
+          </p>
+          <div className="header__actions" role="group" aria-label={t.dayControls}>
+            {finished ? (
+              <>
+                <p className="header__finished">{t.finished}</p>
+                <div className="header__primary">
+                  <Action className="btn btn--primary" busy={restarting} onClick={props.onRestart}>
+                    {t.restart}
+                  </Action>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="header__primary">
+                  <button
+                    type="button"
+                    className="btn btn--primary btn--stack"
+                    data-primary="next-day"
+                    aria-disabled={busy || playing || undefined}
+                    aria-busy={working || undefined}
+                    onClick={(event) => {
+                      if (!busy && !playing && !isRepeatClick(event)) props.onNextDay();
+                    }}
+                  >
+                    {/* Both labels take the same place, so the button keeps its width while it works. */}
+                    <span className={working ? 'btn__label is-hidden' : 'btn__label'}>{t.nextDay}</span>
+                    <span className={working ? 'btn__label' : 'btn__label is-hidden'}>{t.nextDayBusy}</span>
+                  </button>
+                </div>
+                <Action
+                  className="btn btn--quiet btn--stack"
+                  busy={busy && !playing}
+                  onClick={props.onTogglePlay}
+                >
+                  <span className={playing ? 'btn__label is-hidden' : 'btn__label'}>{t.autoplay}</span>
+                  <span className={playing ? 'btn__label' : 'btn__label is-hidden'}>{t.autoplayStop}</span>
+                </Action>
+                <Action className="btn btn--quiet" busy={restarting} onClick={props.onRestart}>
                   {t.restart}
                 </Action>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="header__primary">
-                <button
-                  type="button"
-                  className="btn btn--primary btn--stack"
-                  data-primary="next-day"
-                  aria-disabled={busy || playing || undefined}
-                  aria-busy={working || undefined}
-                  onClick={(event) => {
-                    if (!busy && !playing && !isRepeatClick(event)) props.onNextDay();
-                  }}
-                >
-                  {/* Both labels take the same place, so the button keeps its width while it works. */}
-                  <span className={working ? 'btn__label is-hidden' : 'btn__label'}>{t.nextDay}</span>
-                  <span className={working ? 'btn__label' : 'btn__label is-hidden'}>{t.nextDayBusy}</span>
-                </button>
-              </div>
-              <Action
-                className="btn btn--quiet btn--stack"
-                busy={busy && !playing}
-                onClick={props.onTogglePlay}
-              >
-                <span className={playing ? 'btn__label is-hidden' : 'btn__label'}>{t.autoplay}</span>
-                <span className={playing ? 'btn__label' : 'btn__label is-hidden'}>{t.autoplayStop}</span>
-              </Action>
-              <Action className="btn btn--quiet" busy={restarting} onClick={props.onRestart}>
-                {t.restart}
-              </Action>
-            </>
-          )}
+              </>
+            )}
+          </div>
         </div>
       </div>
       {props.error ? (
@@ -124,7 +116,7 @@ export function Header(props: HeaderProps) {
 
 export function LanguageSwitch(props: {
   current: Language;
-  href: Record<Language, string>;
+  href: Readonly<Record<Language, string>>;
   onSelect?: (lang: Language) => void;
 }) {
   const t = strings[props.current].header;
@@ -155,8 +147,8 @@ export function LanguageSwitch(props: {
   );
 }
 
-export function ThemeSwitch(props: { locale: Locale; theme: Theme; onChange: (theme: Theme) => void }) {
-  const t = strings[props.locale.lang].header;
+export function ThemeSwitch(props: { lang: Language; theme: Theme; onChange: (theme: Theme) => void }) {
+  const t = strings[props.lang].header;
   const light = props.theme === 'light';
   return (
     <button

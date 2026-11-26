@@ -8,6 +8,7 @@
 // Customer names and job titles always sit where Hungarian needs no suffix (after a colon,
 // in brackets, before "részére" or "részéről"), because they are inserted as given.
 
+import type { SectionId } from './landing';
 import type { Category, Language, ReplyKind, WithdrawnReason, WordingProblemCode } from './model';
 
 export type Plural = (n: number) => string;
@@ -19,11 +20,112 @@ export interface CategoryName {
   inSentence: string;
 }
 
+export interface TitledText {
+  /** Set in bold at the start. */
+  title: string;
+  body: string;
+}
+
+export interface ComparisonRow {
+  name: string;
+  /** What kind of offer it is, under the name. */
+  kind: string;
+  /** One short phrase per column, in the order of `columns`. */
+  cells: readonly [string, string, string, string, string];
+}
+
+/** The sections around the demo, from docs/landing-copy.md. */
+export interface LandingStrings {
+  /** The name on the left of the navigation bar; it links to the top of the page. */
+  brand: string;
+  navLabel: string;
+  nav: Record<SectionId, string>;
+  backToTop: string;
+  hero: {
+    eyebrow: string;
+    title: string;
+    lead: string;
+    primary: string;
+    secondary: string;
+    note: string;
+  };
+  problem: {
+    heading: string;
+    cards: readonly [TitledText, TitledText, TitledText];
+    /** Survey figures as the companies report them; each links to its source. */
+    figures: readonly [ProblemFigure, ProblemFigure];
+  };
+  solution: {
+    heading: string;
+    lead: string;
+    /** The money path's five stations, left to right. */
+    steps: readonly [SolutionStep, SolutionStep, SolutionStep, SolutionStep, SolutionStep];
+    closing: string;
+  };
+  how: {
+    heading: string;
+    columns: readonly [TitledText, TitledText, TitledText];
+    neverHeading: string;
+    never: readonly [string, string, string, string, string, string];
+    tests: string;
+  };
+  demo: {
+    heading: string;
+    lead: string;
+    hints: readonly [DemoHint, DemoHint, DemoHint];
+  };
+  alternatives: {
+    heading: string;
+    lead: string;
+    caption: string;
+    /** The heading of the first column, which names each offer. */
+    optionColumn: string;
+    columns: readonly [string, string, string, string, string];
+    rows: readonly ComparisonRow[];
+    /** This system, the last row, marked as ours. */
+    ours: ComparisonRow;
+    /** {docs} is `sourcesDocs`, a link once the repo is public. */
+    sources: string;
+    sourcesDocs: string;
+    honest: string;
+  };
+  whyUs: {
+    heading: string;
+    cards: readonly [TitledText, TitledText, TitledText, TitledText];
+    demoLink: string;
+  };
+  /** PENDING the Owner's offer (docs/landing-copy.md section 7): provisional text, replaced as a group. */
+  gettingStarted: {
+    heading: string;
+    steps: readonly [string, string, string];
+    contact: string;
+  };
+}
+
+export interface ProblemFigure {
+  value: string;
+  caption: string;
+  source: string;
+}
+
+export interface SolutionStep {
+  station: string;
+  does: string;
+}
+
+export interface DemoHint {
+  day: string;
+  text: string;
+}
+
 export interface Strings {
   page: {
     skipToProposals: string;
     loading: string;
+    /** In the demo's place with JavaScript off; the rest of the page still reads. */
+    noscript: string;
   };
+  landing: LandingStrings;
   header: {
     demoNote: string;
     intro: string;
@@ -294,6 +396,233 @@ const hu: Strings = {
   page: {
     skipToProposals: 'Ugrás a jóváhagyásra váró javaslatokhoz',
     loading: 'A demó betöltése…',
+    noscript: 'A demó futtatásához JavaScript kell: kapcsold be a böngésződben, és töltsd újra az oldalt.',
+  },
+  landing: {
+    brand: 'Ajánlattól a befizetésig',
+    navLabel: 'Az oldal részei',
+    nav: {
+      problem: 'A probléma',
+      solution: 'A megoldás',
+      'how-it-works': 'Hogyan működik',
+      demo: 'Próbáld ki',
+      alternatives: 'Mások és mi',
+      'why-us': 'Miért mi',
+      'getting-started': 'Bevezetés',
+    },
+    backToTop: 'Vissza a tetejére',
+    hero: {
+      eyebrow: 'Ajánlattól a befizetésig',
+      title: 'Az árajánlat nem vész el, a számla nem marad kifizetetlen.',
+      lead:
+        'A rendszer utánkövet minden elküldött árajánlatot, elolvassa az ügyfél válaszát, kiállítja a számlát, és emlékezteti a késve fizetőket. A kockázatos lépésekről te döntesz.',
+      primary: 'Próbáld ki a demót',
+      secondary: 'Hogyan működik?',
+      note: 'Demó egy kitalált klímaszerelő cég három hetéről. Kitalált adatok, regisztráció nélkül.',
+    },
+    problem: {
+      heading: 'Az ajánlat elmegy, aztán csend.',
+      cards: [
+        {
+          title: 'Senki nem kérdez rá.',
+          body: 'Az ügyfél nem válaszol az ajánlatra, és a cégnél nincs, aki két nap múlva rákérdezzen. A munkát az kapja meg, aki telefonált.',
+        },
+        {
+          title: 'A számla lejár.',
+          body: 'A cégvezető este, munka után írja meg a fizetési emlékeztetőt, vagy nem írja meg. A késve fizető ügyfél nem érzi, hogy figyelnek rá.',
+        },
+        {
+          title: 'Nincs áttekintés.',
+          body: 'Ami történt, az fejekben és postafiókokban van. Reggel senki nem tudja egy pillantással, mennyi pénz van úton, és mi vár döntésre.',
+        },
+      ],
+      figures: [
+        {
+          value: '78%',
+          caption: 'a magyar cégek ennyien számolnak be lejárt számláról',
+          source: 'Atradius, B2B fizetési szokások, Magyarország, 2026',
+        },
+        {
+          value: '14,5%',
+          caption: 'a bevételből ennyit fizetnek ki késve a magyar cégek saját beszámolója szerint',
+          source: 'Intrum European Payment Report 2026',
+        },
+      ],
+    },
+    solution: {
+      heading: 'Egy rendszer, amely végigköveti a pénz útját.',
+      lead: 'Öt állomás, ugyanaz, mint a demó tetején. Mindegyiknél a rendszer tudja, mi a következő lépés, és mikor esedékes.',
+      steps: [
+        { station: 'Nyitott árajánlat', does: 'Ajánlat-emlékeztető 2, 5 és 10 nap után, amíg nincs válasz.' },
+        {
+          station: 'Megnyert munka',
+          does: 'Elolvassa a választ: elfogadás, elutasítás, kérdés, ellenajánlat. A feltételes igen hozzád kerül.',
+        },
+        { station: 'Kiállított számla', does: 'Számla a munka végén, az ajánlat összegével, 27% áfával, 8 napos határidővel.' },
+        {
+          station: 'Lejárt számla',
+          does: 'Fizetési emlékeztető 3 és 7 nappal a határidő után. 14 nap után behajtást javasol, de nem küld többet magától.',
+        },
+        {
+          station: 'Befizetve',
+          does: 'Könyveli a befizetést; részfizetésnél a hátralékot emlegeti, túlfizetésnél megkérdez.',
+        },
+      ],
+      closing: 'Minden reggel összefoglaló: mi ment ki tegnap, mi jött be, és mi vár rád.',
+    },
+    how: {
+      heading: 'Ki mit csinál.',
+      columns: [
+        {
+          title: 'A mesterséges intelligencia olvas és fogalmaz.',
+          body: 'Elolvassa az ügyfél válaszát, megmondja, milyen fajta, és megírja az emlékeztető szövegét. Számot nem ír, és semmit nem küld el.',
+        },
+        {
+          title: 'A program dönt a számokról.',
+          body: 'Összeg, határidő, számlaszám és küldés: mind a főkönyvből jön. Ha a szövegben saját szám áll, a levél nem mehet ki.',
+        },
+        {
+          title: 'Te döntesz a kockázatos lépésekről.',
+          body: 'Minden üzenettípus jóváhagyással indul. Ha ötször egymás után változtatás nélkül jóváhagyod, a rendszer felajánlja, hogy mostantól magától menjen. Kedvezmény, visszautalás és behajtás mindig hozzád kerül.',
+        },
+      ],
+      neverHeading: 'Amit a rendszer soha nem tesz – mindegyiket automatikus teszt védi.',
+      never: [
+        'Nem küld kétszer ugyanazt az emlékeztetőt, akkor sem, ha napok maradtak ki.',
+        'Nem ír megnyert, elveszett vagy lejárt ajánlatról, és nem emlékeztet kifizetett számlára.',
+        'Az elküldött levélben az összeg mindig egyezik a főkönyvvel.',
+        'Nem küld ki olyan szöveget, amelyben saját szám áll.',
+        'Kedvezmény, visszautalás vagy leírás nem történik jóváhagyás nélkül.',
+        'Az ügyfél levele nem tudja utasítani a rendszert.',
+      ],
+      tests: 'A rendszert több mint ezer automatikus teszt ellenőrzi.',
+    },
+    demo: {
+      heading: 'Próbáld ki: te vagy a cégvezető.',
+      lead: 'Nyomd meg a Következő nap gombot, döntsd el, mi menjen ki, és nézd, ahogy a pénz balról jobbra halad.',
+      hints: [
+        { day: '1. nap:', text: 'az első fizetési emlékeztetők várnak a jóváhagyásodra.' },
+        { day: '2. nap:', text: 'egy ajánlatra két emlékeztető után sem jött válasz; a harmadik vár rád.' },
+        { day: '3. nap:', text: 'egy ügyfél megpróbálja utasítani a rendszert. Nézd meg, mi történik.' },
+      ],
+    },
+    alternatives: {
+      heading: 'Mit kínálnak mások?',
+      lead: 'A gyártók saját oldalai alapján. Ahol egy funkcióról nem találtunk leírást, ott ezt írjuk: „nem említik” – ez nem jelenti, hogy nincs.',
+      caption: 'Öt másik megoldás és ez a rendszer, öt szempont szerint',
+      optionColumn: 'Megoldás',
+      columns: [
+        'Ajánlat utánkövetése',
+        'Az ügyfél válasza',
+        'Fizetési emlékeztető',
+        'Jóváhagyás küldés előtt',
+        'Magyar számlázás (NAV)',
+      ],
+      rows: [
+        {
+          name: 'Számlázz.hu, Billingo',
+          kind: 'Magyar számlázóprogramok',
+          cells: [
+            'Nincs automatikus utánkövetés leírva; a Billingónál kézi újraküldés.',
+            'Nem említik.',
+            'Igen, szabály szerint automatikusan.',
+            'Szabály szerint automatikus vagy kézi küldés.',
+            'Igen, beépítve.',
+          ],
+        },
+        {
+          name: 'MiniCRM',
+          kind: 'Magyar ügyfélkezelő',
+          cells: [
+            'Igen, saját szabályok szerint.',
+            'A beépített MI összefoglal, de besorolást nem említenek.',
+            'Igen, e-mailben vagy SMS-ben.',
+            'Az automatikus leveleknél nem említik.',
+            'Számlázás beépítve; a NAV-ot az oldal nem említi.',
+          ],
+        },
+        {
+          name: 'Jobber, ServiceM8',
+          kind: 'Külföldi szerelőszoftverek',
+          cells: [
+            'Igen (a Jobbernél legfeljebb kettő).',
+            'A ServiceM8 megáll, ha az ügyfél válaszol; besorolást nem említenek.',
+            'Igen.',
+            'Ütemezve küld; jóváhagyást nem írnak le.',
+            'Magyar nyelvet és NAV-ot nem említenek.',
+          ],
+        },
+        {
+          name: 'Chaser, Upflow',
+          kind: 'Kintlévőség-kezelők',
+          cells: [
+            'Csak számlákkal foglalkoznak.',
+            'Igen: az MI felismeri a szándékot és választ fogalmaz.',
+            'Igen.',
+            'Igen, a válaszvázlat jóváhagyásra vár.',
+            'Magyar számlázót nem sorolnak fel; havi 239 eurótól (Chaser).',
+          ],
+        },
+        {
+          name: 'n8n, Make, Zapier',
+          kind: 'Saját MI-munkafolyamat',
+          cells: [
+            'Sablonfüggő.',
+            'Sablonfüggő; van, amelyik besorol.',
+            'Sablonfüggő; több sablonban a modell írja a levelet.',
+            'A legtöbb sablonban alapból nincs.',
+            'Amit megépítesz; magyar számlázós sablont nem találtunk.',
+          ],
+        },
+      ],
+      ours: {
+        name: 'Ez a rendszer',
+        kind: 'ez a demó',
+        cells: [
+          'Igen: 2, 5 és 10 nap után, amíg nincs válasz.',
+          'Igen: az MI besorolja, a feltételes igen hozzád kerül.',
+          'Igen: 3 és 7 nap késés után, 14 napnál behajtási javaslat.',
+          'Igen, üzenettípusonként; az önállóságot ki kell érdemelnie.',
+          'A demóban szimulált; éles bevezetésnél a meglévő számlázódhoz kötjük.',
+        ],
+      },
+      sources: 'Források: a gyártók saját oldalai, ellenőrizve 2026 novemberében. A részletes lista {docs}.',
+      sourcesDocs: 'a projekt dokumentációjában',
+      honest:
+        'Ha csak fizetési emlékeztető kell, a számlázóprogramod beépített funkciója olcsóbb, és ma is működik. Ez a rendszer akkor éri meg, ha az ajánlattól a befizetésig mindent egy kézben szeretnél, és látni akarod, mi megy ki a nevedben.',
+    },
+    whyUs: {
+      heading: 'Miért ezt válaszd?',
+      cards: [
+        {
+          title: 'Az ajánlattól a befizetésig egy folyamat.',
+          body: 'Ugyanaz a rendszer követi az árajánlatot, olvassa a választ, állítja ki a számlát és emlékeztet a fizetésre. Nem kell három programot összekötni.',
+        },
+        {
+          title: 'Az önállóságot ki kell érdemelnie.',
+          body: 'Minden üzenettípus a jóváhagyásoddal indul, és csak akkor mehet magától, ha ötször egymás után változtatás nélkül jóváhagytad. Bármikor visszaveheted.',
+        },
+        {
+          title: 'Az MI nem ír számot.',
+          body: 'Összeg, határidő és számlaszám a főkönyvből jön. Ha a szövegben saját szám áll, a levél nem megy ki. Próbáld ki a demóban: szerkessz bele egy számot.',
+        },
+        {
+          title: 'Minden lépés visszakereshető.',
+          body: 'A főkönyvben minden ott van, ami történt, és a reggeli összefoglalót a program számolja belőle, nem az MI.',
+        },
+      ],
+      demoLink: 'Nézd meg a demóban',
+    },
+    // PENDING (docs/landing-copy.md section 7): provisional until the Owner's offer.
+    gettingStarted: {
+      heading: 'Hogyan indulunk?',
+      steps: [
+        'Megnézzük, ma hogyan követed az árajánlatokat és a számlákat.',
+        'Összekötjük a rendszert a számlázóprogramoddal és a postafiókoddal, és az első hetekben minden üzenet előbb téged kérdez.',
+        'Mérjük, hány árajánlatra jött válasz, és milyen gyorsan érkezett meg a pénz.',
+      ],
+      contact: 'Kapcsolatfelvétel a portfólióoldalon',
+    },
   },
   header: {
     demoNote: 'demó, kitalált adatokkal',
@@ -637,6 +966,233 @@ const english: Strings = {
   page: {
     skipToProposals: 'Skip to the proposals waiting for you',
     loading: 'Loading the demo…',
+    noscript: 'This demo needs JavaScript: turn it on in your browser and reload the page.',
+  },
+  landing: {
+    brand: 'From quote to payment',
+    navLabel: 'Page sections',
+    nav: {
+      problem: 'The problem',
+      solution: 'The solution',
+      'how-it-works': 'How it works',
+      demo: 'Try it',
+      alternatives: 'Alternatives',
+      'why-us': 'Why us',
+      'getting-started': 'Getting started',
+    },
+    backToTop: 'Back to top',
+    hero: {
+      eyebrow: 'From quote to payment',
+      title: 'No quote goes unanswered. No invoice is forgotten.',
+      lead:
+        'The system follows up every quote you send, reads the customer’s reply, issues the invoice and reminds late payers. You decide the risky steps.',
+      primary: 'Try the demo',
+      secondary: 'How does it work?',
+      note: 'A demo of three weeks at an invented air-conditioning installer. Invented data, no sign-up.',
+    },
+    problem: {
+      heading: 'The quote goes out. Then silence.',
+      cards: [
+        {
+          title: 'Nobody follows up.',
+          body: 'The customer does not answer the quote, and nobody at the company asks again two days later. The job goes to whoever called.',
+        },
+        {
+          title: 'The invoice goes overdue.',
+          body: 'The owner writes the payment reminder in the evening after work, or does not. A late payer never feels anyone is watching.',
+        },
+        {
+          title: 'No overview.',
+          body: 'What happened lives in heads and inboxes. In the morning nobody can see at a glance how much money is on its way and what needs a decision.',
+        },
+      ],
+      figures: [
+        {
+          value: '78%',
+          caption: 'of Hungarian companies report overdue invoices',
+          source: 'Atradius, B2B fizetési szokások, Magyarország, 2026',
+        },
+        {
+          value: '14.5%',
+          caption: 'of revenue is paid late, as Hungarian companies report it',
+          source: 'Intrum European Payment Report 2026',
+        },
+      ],
+    },
+    solution: {
+      heading: 'One system that follows the money all the way.',
+      lead: 'Five stations, the same as at the top of the demo. At each one the system knows the next step and when it is due.',
+      steps: [
+        { station: 'Open quote', does: 'A follow-up after 2, 5 and 10 days while there is no reply.' },
+        {
+          station: 'Job won',
+          does: 'Reads the reply: accept, decline, question, counter-offer. A yes with a condition comes to you.',
+        },
+        { station: 'Invoice issued', does: 'An invoice when the job is done, with the quoted amount, 27% VAT and 8 days to pay.' },
+        {
+          station: 'Overdue invoice',
+          does: 'A payment reminder 3 and 7 days after the due date. After 14 days it proposes collection and sends nothing more by itself.',
+        },
+        {
+          station: 'Paid',
+          does: 'Records the payment; after a partial payment it names what is still due, after an overpayment it asks you.',
+        },
+      ],
+      closing: 'Every morning a briefing: what went out yesterday, what came in, and what is waiting for you.',
+    },
+    how: {
+      heading: 'Who does what.',
+      columns: [
+        {
+          title: 'The AI reads and writes.',
+          body: 'It reads the customer’s reply, says what kind it is, and writes the wording of the reminder. It writes no numbers and sends nothing.',
+        },
+        {
+          title: 'The program owns the numbers.',
+          body: 'Amounts, due dates, invoice numbers and sending all come from the ledger. If the wording contains a number of its own, the message cannot go out.',
+        },
+        {
+          title: 'You decide the risky steps.',
+          body: 'Every kind of message starts by asking you. After five approvals in a row without an edit, the system offers to let it go by itself. Discounts, refunds and collection always come to you.',
+        },
+      ],
+      neverHeading: 'What the system never does – each one guarded by an automated test.',
+      never: [
+        'It never sends the same reminder twice, even when days were skipped.',
+        'It never writes about a quote that is won, lost or expired, or reminds about a paid invoice.',
+        'The amount in a sent message always matches the ledger.',
+        'It never sends wording that contains a number of its own.',
+        'No discount, refund or write-off happens without your approval.',
+        'A customer’s email cannot instruct the system.',
+      ],
+      tests: 'More than a thousand automated tests check the system.',
+    },
+    demo: {
+      heading: 'Try it: you are the owner.',
+      lead: 'Press Next day, decide what goes out, and watch the money move from left to right.',
+      hints: [
+        { day: 'Day 1:', text: 'the first payment reminders wait for your approval.' },
+        { day: 'Day 2:', text: 'a quote has had no reply after two follow-ups; the third waits for you.' },
+        { day: 'Day 3:', text: 'a customer tries to instruct the system. See what happens.' },
+      ],
+    },
+    alternatives: {
+      heading: 'What do the alternatives offer?',
+      lead: 'Based on the vendors’ own pages. Where we found no description of a feature we write “not mentioned” – that does not mean it is missing.',
+      caption: 'Five other offers and this system, on five points',
+      optionColumn: 'Offer',
+      columns: [
+        'Quote follow-up',
+        'The customer’s reply',
+        'Payment reminder',
+        'Approval before sending',
+        'Hungarian invoicing (NAV)',
+      ],
+      rows: [
+        {
+          name: 'Számlázz.hu, Billingo',
+          kind: 'Hungarian invoicing programs',
+          cells: [
+            'No automatic follow-up described; Billingo resends by hand.',
+            'Not mentioned.',
+            'Yes, automatically by rule.',
+            'Automatic by rule, or sent by hand.',
+            'Yes, built in.',
+          ],
+        },
+        {
+          name: 'MiniCRM',
+          kind: 'Hungarian CRM',
+          cells: [
+            'Yes, by your own rules.',
+            'Its AI summarises; classifying replies is not mentioned.',
+            'Yes, by email or SMS.',
+            'Not mentioned for automated emails.',
+            'Invoicing built in; the page does not mention NAV.',
+          ],
+        },
+        {
+          name: 'Jobber, ServiceM8',
+          kind: 'Field-service software',
+          cells: [
+            'Yes (Jobber: at most two).',
+            'ServiceM8 pauses when the customer replies; no classification mentioned.',
+            'Yes.',
+            'Sends on schedule; no approval step described.',
+            'Hungarian and NAV not mentioned.',
+          ],
+        },
+        {
+          name: 'Chaser, Upflow',
+          kind: 'Receivables tools',
+          cells: [
+            'Invoices only.',
+            'Yes: the AI detects intent and drafts a reply.',
+            'Yes.',
+            'Yes, a drafted reply waits for you.',
+            'No Hungarian invoicing program listed; from EUR 239 a month (Chaser).',
+          ],
+        },
+        {
+          name: 'n8n, Make, Zapier',
+          kind: 'DIY AI workflow',
+          cells: [
+            'Depends on the template.',
+            'Depends; some classify.',
+            'Depends; in several templates the model writes the message.',
+            'Off by default in most templates.',
+            'Whatever you build; no Hungarian invoicing template found.',
+          ],
+        },
+      ],
+      ours: {
+        name: 'This system',
+        kind: 'this demo',
+        cells: [
+          'Yes: after 2, 5 and 10 days while there is no reply.',
+          'Yes: the AI classifies it; a conditional yes comes to you.',
+          'Yes: 3 and 7 days late, a collection proposal at 14.',
+          'Yes, per message type; autonomy has to be earned.',
+          'Simulated in the demo; in a real rollout it connects to your existing invoicing program.',
+        ],
+      },
+      sources: 'Sources: the vendors’ own pages, checked in November 2026. The full list is {docs}.',
+      sourcesDocs: 'in the project’s documentation',
+      honest:
+        'If all you need is payment reminders, the one built into your invoicing program is cheaper and works today. This system pays off when you want everything from quote to payment in one place, and want to see what goes out in your name.',
+    },
+    whyUs: {
+      heading: 'Why choose this?',
+      cards: [
+        {
+          title: 'One flow from quote to payment.',
+          body: 'The same system follows up the quote, reads the reply, issues the invoice and reminds about payment. No three programs to wire together.',
+        },
+        {
+          title: 'Autonomy is earned.',
+          body: 'Every message type starts by asking you, and goes by itself only after you approved it five times in a row without an edit. You can take it back at any time.',
+        },
+        {
+          title: 'The AI writes no numbers.',
+          body: 'Amounts, due dates and invoice numbers come from the ledger. If the wording contains a number of its own, the message does not go out. Try it in the demo: edit a number in.',
+        },
+        {
+          title: 'Every step can be traced.',
+          body: 'The ledger holds everything that happened, and the morning briefing is computed from it by the program, not by the AI.',
+        },
+      ],
+      demoLink: 'See it in the demo',
+    },
+    // PENDING (docs/landing-copy.md section 7): provisional until the Owner's offer.
+    gettingStarted: {
+      heading: 'How do we start?',
+      steps: [
+        'We look at how you follow up quotes and invoices today.',
+        'We connect your invoicing program and mailbox, and in the first weeks every message asks you first.',
+        'We measure how many quotes got an answer and how fast the money came in.',
+      ],
+      contact: 'Get in touch on the portfolio site',
+    },
   },
   header: {
     demoNote: 'demo, invented data',

@@ -6,18 +6,15 @@ import type {
   Category,
   ClosingSummaryData,
   Day,
-  Language,
   LedgerItem,
   Locale,
-  ModelOutputSource,
   MoneyPathData,
   QuoteRef,
   Verdict,
 } from '../model';
-import type { Theme } from '../preferences';
 import { strings } from '../strings';
 import { BriefingPanel } from './BriefingPanel';
-import { ClosingSummary, Footer } from './Closing';
+import { ClosingSummary } from './Closing';
 import { Header } from './Header';
 import { LedgerPanel } from './LedgerPanel';
 import { MoneyPath } from './MoneyPath';
@@ -39,8 +36,6 @@ export interface DemoPageProps {
   /** A Decision on a Proposal that has since left the list did not go through. */
   proposalsError?: string;
   takeBackError?: { category: Category; message: string };
-  theme: Theme;
-  languageHref: Record<Language, string>;
   moneyPath: MoneyPathData;
   briefing: BriefingData;
   approvalLine: readonly ApprovalLineRow[];
@@ -52,14 +47,9 @@ export interface DemoPageProps {
   ledgerFilter: string;
   /** Present after the last Demo day. */
   closing?: ClosingSummaryData;
-  source: ModelOutputSource;
-  portfolioUrl: string;
-  repoUrl?: string;
   /** Said politely to screen readers when it changes: the new day and what it brought. */
   announcement: string;
 
-  onThemeChange: (theme: Theme) => void;
-  onLanguageSelect?: (lang: Language) => void;
   onNextDay: () => void;
   onRestart: () => void;
   onTogglePlay: () => void;
@@ -71,14 +61,15 @@ export interface DemoPageProps {
   onLedgerFilterChange: (filter: string) => void;
 }
 
+/**
+ * The demo itself, inside its section of the page (LandingPage): the header with the day and
+ * its buttons, the money path, the closing summary and the three regions.
+ */
 export function DemoPage(props: DemoPageProps) {
   const { locale } = props;
-  const t = strings[locale.lang];
   return (
-    <>
-      <a className="skip-link" href="#proposals-region">
-        {t.page.skipToProposals}
-      </a>
+    // data-busy is for the browser checks, which wait for a command to finish.
+    <div className="demo" data-busy={props.busy ? 'true' : 'false'}>
       <Header
         locale={locale}
         companyName={props.companyName}
@@ -90,67 +81,54 @@ export function DemoPage(props: DemoPageProps) {
         working={props.working ?? false}
         restarting={props.restarting ?? false}
         {...(props.dayError ? { error: props.dayError } : {})}
-        theme={props.theme}
-        onThemeChange={props.onThemeChange}
-        languageHref={props.languageHref}
-        {...(props.onLanguageSelect ? { onLanguageSelect: props.onLanguageSelect } : {})}
         onNextDay={props.onNextDay}
         onRestart={props.onRestart}
         onTogglePlay={props.onTogglePlay}
       />
-      {/* data-busy is for the browser checks, which wait for a command to finish. */}
-      <main data-busy={props.busy ? 'true' : 'false'}>
-        <MoneyPath locale={locale} data={props.moneyPath} />
-        {props.closing ? <ClosingSummary locale={locale} data={props.closing} /> : null}
-        <Workspace
-          locale={locale}
-          proposalCount={props.proposals.length}
-          briefing={
-            <BriefingPanel
-              locale={locale}
-              briefing={props.briefing}
-              approvalLine={props.approvalLine}
-              cleanApprovalsToPromote={props.cleanApprovalsToPromote}
-              onTakeBack={props.onTakeBack}
-              busy={props.busy ?? false}
-              {...(props.takeBackError ? { takeBackError: props.takeBackError } : {})}
-            />
-          }
-          proposals={
-            <ProposalList
-              locale={locale}
-              items={props.proposals}
-              vatPercent={props.vatPercent}
-              cleanApprovalsToPromote={props.cleanApprovalsToPromote}
-              busy={props.busy ?? false}
-              finished={props.finished}
-              {...(props.proposalsError ? { error: props.proposalsError } : {})}
-              onDecide={props.onDecide}
-              onAgreedNetChange={props.onAgreedNetChange}
-              onNextDay={props.onNextDay}
-              {...(props.onCheckEdit ? { onCheckEdit: props.onCheckEdit } : {})}
-              {...(props.onCancelEdit ? { onCancelEdit: props.onCancelEdit } : {})}
-            />
-          }
-          ledger={
-            <LedgerPanel
-              locale={locale}
-              items={props.ledger}
-              quotes={props.ledgerQuotes}
-              filter={props.ledgerFilter}
-              onFilterChange={props.onLedgerFilterChange}
-            />
-          }
-        />
-      </main>
-      <Footer
+      <MoneyPath locale={locale} data={props.moneyPath} />
+      {props.closing ? <ClosingSummary locale={locale} data={props.closing} /> : null}
+      <Workspace
         locale={locale}
-        source={props.source}
-        portfolioUrl={props.portfolioUrl}
-        {...(props.repoUrl ? { repoUrl: props.repoUrl } : {})}
+        proposalCount={props.proposals.length}
+        briefing={
+          <BriefingPanel
+            locale={locale}
+            briefing={props.briefing}
+            approvalLine={props.approvalLine}
+            cleanApprovalsToPromote={props.cleanApprovalsToPromote}
+            onTakeBack={props.onTakeBack}
+            busy={props.busy ?? false}
+            {...(props.takeBackError ? { takeBackError: props.takeBackError } : {})}
+          />
+        }
+        proposals={
+          <ProposalList
+            locale={locale}
+            items={props.proposals}
+            vatPercent={props.vatPercent}
+            cleanApprovalsToPromote={props.cleanApprovalsToPromote}
+            busy={props.busy ?? false}
+            finished={props.finished}
+            {...(props.proposalsError ? { error: props.proposalsError } : {})}
+            onDecide={props.onDecide}
+            onAgreedNetChange={props.onAgreedNetChange}
+            onNextDay={props.onNextDay}
+            {...(props.onCheckEdit ? { onCheckEdit: props.onCheckEdit } : {})}
+            {...(props.onCancelEdit ? { onCancelEdit: props.onCancelEdit } : {})}
+          />
+        }
+        ledger={
+          <LedgerPanel
+            locale={locale}
+            items={props.ledger}
+            quotes={props.ledgerQuotes}
+            filter={props.ledgerFilter}
+            onFilterChange={props.onLedgerFilterChange}
+          />
+        }
       />
       <LiveRegion message={props.announcement} />
-    </>
+    </div>
   );
 }
 

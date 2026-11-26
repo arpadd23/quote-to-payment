@@ -185,12 +185,19 @@ const REVIEWED: readonly string[] = [
   './components/MoneyPath.tsx: element.clientWidth + 1',
   // Sort order of Proposals and of Ledger days and Entries.
   './components/Proposals.tsx: a.index - b.index',
+  // Pixels: how far the phone's link strip scrolls to keep the active link in it.
+  './components/SiteNav.tsx: own.left - box.left',
   // Printing: digit grouping of an Amount the core computed; a calendar date from a Demo day;
   // the cost of the recorded run in US cents (dollars, not an Amount).
   './format.ts: digits.length - i',
   './format.ts: ) - 1',
   './format.ts: ) + day',
   './format.ts: cost * 100',
+  // Pixels on screen: the reading line under the bar, the end of the page, the last section.
+  './landing.ts: navBottom + viewportHeight',
+  './landing.ts: scrollY + viewportHeight',
+  './landing.ts: scrollHeight - 2',
+  './landing.ts: boxes.length - 1',
   './ledger-view.ts: b - a',
   './ledger-view.ts: a.seq - b.seq',
   // Positions while splitting a template into text and slots.
