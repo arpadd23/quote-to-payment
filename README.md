@@ -66,7 +66,7 @@ Two limits on the page measurements. With compression switched on, one Lighthous
 
 ### Model run
 
-No model has been run yet: there is no recorded output (`src/model/recorded/hu.json` is an empty placeholder) and no measured accuracy, cost or duration. Today the page takes each reply's kind from a label written into the demo data and uses the standard text for every message, and it says so. `npm run record` will have a real model read every reply in the demo plus 78 evaluation replies (written by an AI builder, not by customers) and write every message the demo can need. It measures reading accuracy against the labels, how each hostile reply was read, how many texts passed the number guard, and the run's tokens, cost and duration. The figures will be in `docs/measured.md` after the first run.
+No model has been run yet: there is no recorded output (`src/model/recorded/hu.json` is an empty placeholder) and no measured accuracy, cost or duration. Today the page takes each reply's kind from a label written into the demo data and uses the standard text for every message, and it says so. `npm run record` will have a real model read every reply in the demo plus 84 evaluation replies (written by an AI builder, not by customers) and write every message the demo can need. It measures reading accuracy against the labels, how each hostile reply was read, how many texts passed the number guard, and the run's tokens, cost and duration. The figures will be in `docs/measured.md` after the first run.
 
 ## What is deliberately not here
 

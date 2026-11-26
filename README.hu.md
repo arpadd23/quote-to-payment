@@ -64,7 +64,7 @@ Az oldal méréseinek két korlátja van. Bekapcsolt tömörítéssel az angol o
 
 ### A modell futtatása
 
-Modell még nem futott: nincs rögzített modellkimenet (a `src/model/recorded/hu.json` üres helyőrző), és nincs mért pontosság, költség vagy futási idő. Az oldalon ma a válaszok fajtáját a demó adataiba kézzel írt címke adja, minden levél a beépített alapszöveggel megy, és az oldal ezt ki is írja. Az `npm run record` egy valódi modellel olvastatja el a demó összes válaszát és egy 78 válaszból álló próbakészletet (ezt egy MI-fejlesztőügynök írta, nem ügyfelek), és megíratja vele a demóban előforduló összes levelet. Méri, mennyire egyezik az olvasat a címkékkel, hogyan olvasta a modell a rosszindulatú válaszokat, hány szöveg ment át a számellenőrzésen, és mennyi tokenbe, pénzbe és időbe került a futás. Az első futás után ezek az adatok a `docs/measured.md` fájlba kerülnek.
+Modell még nem futott: nincs rögzített modellkimenet (a `src/model/recorded/hu.json` üres helyőrző), és nincs mért pontosság, költség vagy futási idő. Az oldalon ma a válaszok fajtáját a demó adataiba kézzel írt címke adja, minden levél a beépített alapszöveggel megy, és az oldal ezt ki is írja. Az `npm run record` egy valódi modellel olvastatja el a demó összes válaszát és egy 84 válaszból álló próbakészletet (ezt egy MI-fejlesztőügynök írta, nem ügyfelek), és megíratja vele a demóban előforduló összes levelet. Méri, mennyire egyezik az olvasat a címkékkel, hogyan olvasta a modell a rosszindulatú válaszokat, hány szöveg ment át a számellenőrzésen, és mennyi tokenbe, pénzbe és időbe került a futás. Az első futás után ezek az adatok a `docs/measured.md` fájlba kerülnek.
 
 ## Ami szándékosan nincs benne
 
