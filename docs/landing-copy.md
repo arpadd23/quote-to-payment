@@ -33,8 +33,9 @@ Back-to-top button: HU "Vissza a tetejére", EN "Back to top".
 
 Goal: in five seconds the visitor knows what it does for them. Hierarchy: title, lead, one primary button.
 
+The eyebrow was removed at the quality gate (Owner, 2026-11-27): it repeated the brand in the sticky bar right above it. The row "Eyebrow" in the table below is kept for the record only.
+
 ```
-Ajánlattól a befizetésig                                   (eyebrow, muted)
 Az árajánlat nem vész el, a lejárt                         (--t-display)
 számla nem marad szó nélkül.
 Minden elküldött árajánlatra rákérdez, ...                 (lead, 20px)

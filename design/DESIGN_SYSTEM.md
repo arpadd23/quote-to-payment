@@ -134,7 +134,7 @@ None added on the landing. The demo keeps its one designed moment.
 
 ### Approved changes (2026-11-27, they override the text above)
 
-1. **Flow diagram: option A.** Three lanes ("a program", "az MI", "te") across the five stations. Each lane's name sits on a hairline above the lane; inside a node the actor label is visually hidden but kept for screen readers. Horizontal from **1024px**; below that both the lanes and the stations become one vertical list in which every node names its actor (five columns under 1024px leave under 120px per station and the words break).
+1. **Flow diagram: option A.** Three lanes ("a program", "az MI", "te") across the five stations. Each lane's name sits on a hairline above the lane; inside a node the actor label is visually hidden but kept for screen readers. Horizontal from **1280px** (changed from 1024px at the quality gate, Owner 2026-11-27: at 1024 three station names wrapped and the nodes ran to four lines); below that both the lanes and the stations become one vertical list in which every node names its actor, at the full content width.
 2. **No mono inside the diagram.** The reminder days and the 14-day threshold come from rules, not from the Ledger; mono stays reserved for numbers the code computes from the Ledger, and for the Demo day.
 3. **The paid node's border uses `--central-ink`.** `--central-line` measured 1.83:1 on `--bg` in the light theme.
 4. **Section rhythm is the total space between two sections:** `clamp(64px, 9vw, 144px)`, half above and half below the hairline.
