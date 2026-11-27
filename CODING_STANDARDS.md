@@ -20,7 +20,7 @@ Today that module is `src/ui/strings.ts`. *Why:* the interface is Hungarian with
 
 ## 5. Recorded and measured data change only by re-running what wrote them
 
-`src/model/recorded/` and `docs/measured.md` are written by `npm run record`; a changed prompt means a new prompt version and a new recording. Every measured or sales claim, in the READMEs and on the page, states only what the code or a measurement shows. *Why:* a visitor can check every claim against the repo. *Source:* [docs/measured.md](docs/measured.md), the line under the title; [ADR 0002](docs/adr/0002-static-demo-replays-recorded-output.md), "Consequences"; the Owner's decision of 2026-11-27. *Checked by:* `src/model/recorded.test.ts` (a recording made with other prompts is refused). *Not yet enforced:* hand edits to a recording, and claims beyond the README test count.
+`src/model/recorded/` and `docs/measured.md` are written by `npm run record`; a changed prompt means a new prompt version and a new recording. Every measured or sales claim, in the READMEs and on the page, states only what the code or a measurement shows. *Why:* a visitor can check every claim against the repo. *Source:* [docs/measured.md](docs/measured.md), the line under the title; [ADR 0002](docs/adr/0002-static-demo-replays-recorded-output.md), "Consequences"; the Owner's decision of 2026-11-27. *Checked by:* `src/model/recorded.test.ts` (a recording made with other prompts is refused); `npm run check:readme` (the README test and test-file counts). *Not yet enforced:* hand edits to a recording, and every other measured claim.
 
 ## 6. The landing copy keeps the readability rules
 
