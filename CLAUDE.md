@@ -29,3 +29,17 @@ The Owner set this method on 2026-11-24.
 Run the tests from PowerShell. Measured 2026-11-24: under Git Bash after `cd /c/Mr_Rick/B`, Vitest 4 fails to collect any test with "Cannot read properties of undefined (reading 'config')", while the same command from PowerShell passes. That failure is the shell, not the code.
 
 Tests sit next to the code as `*.test.ts`. The core's contract is [docs/core-interface.md](docs/core-interface.md).
+
+## Agent skills
+
+### Issue tracker
+
+Local markdown under `.scratch/`, kept out of git. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels, recorded as a `Status:` line in each issue file. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
