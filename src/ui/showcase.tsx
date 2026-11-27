@@ -14,7 +14,6 @@ import {
   Hero,
   HowSection,
   ProblemSection,
-  SolutionSection,
   WhyUsSection,
 } from './components/Landing';
 import { BackToTop, SiteHeader } from './components/SiteNav';
@@ -159,18 +158,11 @@ function Showcase() {
         <Hero lang={lang} />
       </Block>
 
-      <Block title="The problem" note="Three points, then two survey figures, each linked to its source.">
+      <Block title="The problem" note="A column row: three columns split by hairlines (stacked below 768px), each with its demo day; then two survey figures, each linked to its source.">
         <ProblemSection lang={lang} />
       </Block>
 
-      <Block title="The solution" note="The money path's five stations as a route: across from 1024px, down below.">
-        <SolutionSection lang={lang} />
-        <Frame width={480}>
-          <SolutionSection lang={lang} />
-        </Frame>
-      </Block>
-
-      <Block title="How it works">
+      <Block title="How it works" note="The flow diagram: three lanes across the money path's five stations from 1024px, one vertical list below, every node naming its actor; then the never list.">
         <HowSection lang={lang} />
       </Block>
 

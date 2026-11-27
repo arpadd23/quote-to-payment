@@ -51,25 +51,24 @@ export interface LandingStrings {
   };
   problem: {
     heading: string;
-    cards: readonly [TitledText, TitledText, TitledText];
+    columns: readonly [ProblemColumn, ProblemColumn, ProblemColumn];
     /** Survey figures as the companies report them; each links to its source. */
     figures: readonly [ProblemFigure, ProblemFigure];
   };
-  solution: {
-    heading: string;
-    lead: string;
-    /** The money path's five stations, left to right. */
-    steps: readonly [SolutionStep, SolutionStep, SolutionStep, SolutionStep, SolutionStep];
-    closing: string;
-  };
+  /** Who does what along the money path: the flow diagram, then what the system never does. */
   how: {
     heading: string;
-    columns: readonly [TitledText, TitledText, TitledText];
-    /** What happens to a customer's reply: likely orders shown, the yes always confirmed by the owner. */
-    replies: TitledText;
+    lead: string;
+    /** Each actor's name: a lane of the diagram, and the label inside each of its nodes. */
+    lanes: Readonly<Record<Actor, string>>;
+    /** The money path's five stations, left to right, as at the top of the demo. */
+    stations: readonly [FlowStation, FlowStation, FlowStation, FlowStation, FlowStation];
+    /** What each actor's node style means, after the actor's name. */
+    legend: Readonly<Record<Actor, string>>;
     neverHeading: string;
+    /** The line under the never heading: the tests behind the list. */
+    neverNote: string;
     never: readonly [string, string, string, string, string, string, string];
-    tests: string;
   };
   demo: {
     heading: string;
@@ -110,9 +109,21 @@ export interface ProblemFigure {
   source: string;
 }
 
-export interface SolutionStep {
-  station: string;
-  does: string;
+export interface ProblemColumn {
+  title: string;
+  body: string;
+  /** Where the visitor meets it in the demo; a Demo day in it prints in mono. */
+  meta: string;
+}
+
+/** Who acts on the money path: the program by rule, the AI with words, you with decisions. */
+export type Actor = 'code' | 'ai' | 'you';
+
+export interface FlowStation {
+  /** The station's name, as on the money path. */
+  name: string;
+  /** What each actor does here; an actor with nothing to do at this station is absent. */
+  acts: Readonly<Partial<Record<Actor, string>>>;
 }
 
 export interface DemoHint {
@@ -411,7 +422,6 @@ const hu: Strings = {
     navLabel: 'Az oldal részei',
     nav: {
       problem: 'A probléma',
-      solution: 'A megoldás',
       'how-it-works': 'Hogyan működik',
       demo: 'Próbáld ki',
       alternatives: 'Mások és mi',
@@ -421,27 +431,30 @@ const hu: Strings = {
     backToTop: 'Vissza a tetejére',
     hero: {
       eyebrow: 'Ajánlattól a befizetésig',
-      title: 'Az árajánlat nem vész el, a számla nem marad kifizetetlen.',
+      title: 'Az árajánlat nem vész el, a lejárt számla nem marad szó nélkül.',
       lead:
-        'A rendszer utánkövet minden elküldött árajánlatot, elolvassa az ügyfél válaszát, kiállítja a számlát, és emlékezteti a késve fizetőket. A kockázatos lépésekről te döntesz.',
+        'Minden elküldött árajánlatra rákérdez, a késve fizetőket emlékezteti, és reggelente megmutatja, mi vár a döntésedre. Emlékeztető a nevedben csak akkor megy ki, ha engeded.',
       primary: 'Próbáld ki a demót',
       secondary: 'Hogyan működik?',
       note: 'Demó egy kitalált klímaszerelő cég három hetéről. Kitalált adatok, regisztráció nélkül.',
     },
     problem: {
       heading: 'Az ajánlat elmegy, aztán csend.',
-      cards: [
+      columns: [
         {
           title: 'Senki nem kérdez rá.',
-          body: 'Az ügyfél nem válaszol az ajánlatra, és a cégnél nincs, aki két nap múlva rákérdezzen. A munkát az kapja meg, aki telefonált.',
+          body: 'Az ügyfél nem válaszol az ajánlatra, és a cégnél nincs, aki két nap múlva rákérdezzen.',
+          meta: 'A demóban: 2. nap',
         },
         {
           title: 'A számla lejár.',
-          body: 'A cégvezető este, munka után írja meg a fizetési emlékeztetőt, vagy nem írja meg. A késve fizető ügyfél nem érzi, hogy figyelnek rá.',
+          body: 'A fizetési emlékeztetőt a cégvezető este írja meg, vagy sehogy.',
+          meta: 'A demóban: 1. nap',
         },
         {
           title: 'Nincs áttekintés.',
-          body: 'Ami történt, az fejekben és postafiókokban van. Reggel senki nem tudja egy pillantással, mennyi pénz van úton, és mi vár döntésre.',
+          body: 'Reggel senki nem látja egyben, mennyi pénz van úton, és mi vár döntésre.',
+          meta: 'A demóban: minden reggel',
         },
       ],
       figures: [
@@ -457,48 +470,41 @@ const hu: Strings = {
         },
       ],
     },
-    solution: {
-      heading: 'Egy rendszer, amely végigköveti a pénz útját.',
-      lead: 'Öt állomás, ugyanaz, mint a demó tetején. Mindegyiknél a rendszer tudja, mi a következő lépés, és mikor esedékes.',
-      steps: [
-        { station: 'Nyitott árajánlat', does: 'Ajánlat-emlékeztető 2, 5 és 10 nap után, amíg nincs válasz.' },
-        {
-          station: 'Megnyert munka',
-          does: 'Elolvassa a választ: elfogadás, elutasítás, kérdés, ellenajánlat. Az igent is te erősíted meg, mielőtt munka lesz belőle.',
-        },
-        { station: 'Kiállított számla', does: 'Számla a munka végén, az ajánlat összegével, 27% áfával, 8 napos határidővel.' },
-        {
-          station: 'Lejárt számla',
-          does: 'Fizetési emlékeztető 3 és 7 nappal a határidő után. 14 nap után behajtást javasol, de nem küld többet magától.',
-        },
-        {
-          station: 'Befizetve',
-          does: 'Könyveli a befizetést; részfizetésnél a hátralékot emlegeti, túlfizetésnél megkérdez.',
-        },
-      ],
-      closing: 'Minden reggel összefoglaló: mi ment ki tegnap, mi jött be, és mi vár rád.',
-    },
     how: {
-      heading: 'Ki mit csinál.',
-      columns: [
+      heading: 'A program számol, az MI fogalmaz, te döntesz.',
+      lead: 'Öt állomás, ugyanaz, mint a demóban.',
+      lanes: { code: 'a program', ai: 'az MI', you: 'te' },
+      stations: [
         {
-          title: 'A mesterséges intelligencia olvas és fogalmaz.',
-          body: 'Elolvassa az ügyfél válaszát, megmondja, milyen fajta, és megírja az emlékeztető szövegét. Számot nem ír, és semmit nem küld el.',
+          name: 'Nyitott árajánlat',
+          acts: {
+            code: 'emlékeztet a 2., 5. és 10. napon',
+            ai: 'megírja a szövegét',
+            you: 'jóváhagyod, vagy hagyod magától menni',
+          },
         },
         {
-          title: 'A program dönt a számokról.',
-          body: 'Összeg, határidő, számlaszám és küldés: mind a főkönyvből jön. Ha a szövegben saját szám áll, a levél nem mehet ki.',
+          name: 'Megnyert munka',
+          acts: {
+            code: 'lezárja az ajánlatot, ha az ügyfél elutasította',
+            ai: 'besorolja az ügyfél válaszát',
+            you: 'megerősíted az igent',
+          },
         },
+        { name: 'Kiállított számla', acts: { code: 'számla a munka végén, a főkönyv összegével' } },
         {
-          title: 'Te döntesz a kockázatos lépésekről.',
-          body: 'Minden üzenettípus jóváhagyással indul. Ha ötször egymás után változtatás nélkül jóváhagyod, a rendszer felajánlja, hogy mostantól magától menjen. Kedvezmény, visszautalás és behajtás mindig hozzád kerül.',
+          name: 'Lejárt számla',
+          acts: {
+            code: 'emlékeztet a határidő után 3 és 7 nappal',
+            ai: 'megírja a szövegét',
+            you: 'jóváhagyod az emlékeztetőt; 14 nap után döntesz a behajtásról',
+          },
         },
+        { name: 'Befizetve', acts: { code: 'könyveli a befizetést' } },
       ],
-      replies: {
-        title: 'Az ügyfél válasza.',
-        body: 'Az MI átnézi a beérkező válaszokat, és eléd teszi a valószínű megrendeléseket. Megnyertnek egyiket sem jelöli magától: egy „Rendben.” lehet igen, de az is, hogy az ügyfél csak tudomásul vette az ajánlatot, ezért az igent mindig te erősíted meg. Az elutasítás magától lezárja az ajánlatot, a kérdés, az ellenajánlat és a bizonytalan válasz pedig hozzád kerül. Így egy helyen látod, melyik ajánlatról kell döntened.',
-      },
-      neverHeading: 'Amit a rendszer soha nem tesz – mindegyiket automatikus teszt védi.',
+      legend: { code: 'szabály szerint, mindig ugyanúgy', ai: 'csak olvas és fogalmaz', you: 'döntesz' },
+      neverHeading: 'Amit a rendszer soha nem tesz.',
+      neverNote: 'Mindegyiket automatikus teszt védi; a rendszert több mint ezer teszt ellenőrzi.',
       never: [
         'Nem küld kétszer ugyanazt az emlékeztetőt, akkor sem, ha napok maradtak ki.',
         'Nem ír megnyert, elveszett vagy lejárt ajánlatról, és nem emlékeztet kifizetett számlára.',
@@ -508,7 +514,6 @@ const hu: Strings = {
         'Az ügyfél levele nem tudja utasítani a rendszert.',
         'Egy ajánlat sem lesz megnyert munkatársi jóváhagyás nélkül.',
       ],
-      tests: 'A rendszert több mint ezer automatikus teszt ellenőrzi.',
     },
     demo: {
       heading: 'Próbáld ki: te vagy a cégvezető.',
@@ -991,7 +996,6 @@ const english: Strings = {
     navLabel: 'Page sections',
     nav: {
       problem: 'The problem',
-      solution: 'The solution',
       'how-it-works': 'How it works',
       demo: 'Try it',
       alternatives: 'Alternatives',
@@ -1001,27 +1005,30 @@ const english: Strings = {
     backToTop: 'Back to top',
     hero: {
       eyebrow: 'From quote to payment',
-      title: 'No quote goes unanswered. No invoice is forgotten.',
+      title: 'No quote slips away. No overdue invoice goes unchased.',
       lead:
-        'The system follows up every quote you send, reads the customer’s reply, issues the invoice and reminds late payers. You decide the risky steps.',
+        'It follows up every quote you send, reminds late payers, and each morning shows you what needs your decision. No reminder goes out in your name unless you let it.',
       primary: 'Try the demo',
       secondary: 'How does it work?',
       note: 'A demo of three weeks at an invented air-conditioning installer. Invented data, no sign-up.',
     },
     problem: {
       heading: 'The quote goes out. Then silence.',
-      cards: [
+      columns: [
         {
           title: 'Nobody follows up.',
-          body: 'The customer does not answer the quote, and nobody at the company asks again two days later. The job goes to whoever called.',
+          body: 'The customer does not answer the quote, and nobody asks again two days later.',
+          meta: 'In the demo: day 2',
         },
         {
           title: 'The invoice goes overdue.',
-          body: 'The owner writes the payment reminder in the evening after work, or does not. A late payer never feels anyone is watching.',
+          body: 'The owner writes the payment reminder in the evening, or never.',
+          meta: 'In the demo: day 1',
         },
         {
           title: 'No overview.',
-          body: 'What happened lives in heads and inboxes. In the morning nobody can see at a glance how much money is on its way and what needs a decision.',
+          body: 'In the morning nobody sees at once how much money is on its way and what needs a decision.',
+          meta: 'In the demo: every morning',
         },
       ],
       figures: [
@@ -1037,48 +1044,33 @@ const english: Strings = {
         },
       ],
     },
-    solution: {
-      heading: 'One system that follows the money all the way.',
-      lead: 'Five stations, the same as at the top of the demo. At each one the system knows the next step and when it is due.',
-      steps: [
-        { station: 'Open quote', does: 'A follow-up after 2, 5 and 10 days while there is no reply.' },
-        {
-          station: 'Job won',
-          does: 'Reads the reply: accept, decline, question, counter-offer. Even a yes comes to you to confirm before it becomes a job.',
-        },
-        { station: 'Invoice issued', does: 'An invoice when the job is done, with the quoted amount, 27% VAT and 8 days to pay.' },
-        {
-          station: 'Overdue invoice',
-          does: 'A payment reminder 3 and 7 days after the due date. After 14 days it proposes collection and sends nothing more by itself.',
-        },
-        {
-          station: 'Paid',
-          does: 'Records the payment; after a partial payment it names what is still due, after an overpayment it asks you.',
-        },
-      ],
-      closing: 'Every morning a briefing: what went out yesterday, what came in, and what is waiting for you.',
-    },
     how: {
-      heading: 'Who does what.',
-      columns: [
+      heading: 'The program counts, the AI writes, you decide.',
+      lead: 'Five stations, the same as in the demo.',
+      lanes: { code: 'the program', ai: 'the AI', you: 'you' },
+      stations: [
         {
-          title: 'The AI reads and writes.',
-          body: 'It reads the customer’s reply, says what kind it is, and writes the wording of the reminder. It writes no numbers and sends nothing.',
+          name: 'Open quote',
+          acts: { code: 'follows up on day 2, 5 and 10', ai: 'writes the wording', you: 'approve it, or let it go by itself' },
         },
         {
-          title: 'The program owns the numbers.',
-          body: 'Amounts, due dates, invoice numbers and sending all come from the ledger. If the wording contains a number of its own, the message cannot go out.',
+          name: 'Job won',
+          acts: { code: 'closes the quote if the customer declined', ai: 'reads what kind of reply it is', you: 'confirm the yes' },
         },
+        { name: 'Invoice issued', acts: { code: 'an invoice when the job is done, with the ledger’s amount' } },
         {
-          title: 'You decide the risky steps.',
-          body: 'Every kind of message starts by asking you. After five approvals in a row without an edit, the system offers to let it go by itself. Discounts, refunds and collection always come to you.',
+          name: 'Overdue invoice',
+          acts: {
+            code: 'reminds 3 and 7 days after the due date',
+            ai: 'writes the wording',
+            you: 'approve the reminder; after 14 days you decide on collection',
+          },
         },
+        { name: 'Paid', acts: { code: 'records the payment' } },
       ],
-      replies: {
-        title: 'The customer’s reply.',
-        body: 'The AI reads incoming replies and puts the likely orders in front of you. It never marks one as won by itself: an “OK.” can mean yes, or only that the customer has seen the quote, so you always confirm the yes. A decline closes the quote by itself; a question, a counter-offer or an unclear reply comes to you. So you see in one place which quotes need your decision.',
-      },
-      neverHeading: 'What the system never does – each one guarded by an automated test.',
+      legend: { code: 'by rule, the same every time', ai: 'only reads and writes', you: 'decide' },
+      neverHeading: 'What the system never does.',
+      neverNote: 'Each one is guarded by an automated test; more than a thousand tests check the system.',
       never: [
         'It never sends the same reminder twice, even when days were skipped.',
         'It never writes about a quote that is won, lost or expired, or reminds about a paid invoice.',
@@ -1088,7 +1080,6 @@ const english: Strings = {
         'A customer’s email cannot instruct the system.',
         'No quote is marked won without a staff member’s approval.',
       ],
-      tests: 'More than a thousand automated tests check the system.',
     },
     demo: {
       heading: 'Try it: you are the owner.',

@@ -5,9 +5,11 @@
 // which keyboard focus fell back to the page body. Then it double-clicks every kind of action
 // (each must happen once), reloads in the middle of a run, follows the language switch and
 // the back button, follows every link of the page's navigation bar and the back-to-top button
-// in both languages at desktop and phone width, opens the pages with JavaScript off (the page
-// still reads and its links still jump), and serves the same folder at the server root and
-// under a second sub-path.
+// in both languages at desktop and phone width, checks the flow diagram of How it works at five
+// widths (an ordered list of the stations, every node naming its actor for a screen reader, three
+// lanes from 1024px and one vertical list below, no mono, no sideways scroll), opens the pages
+// with JavaScript off (the page still reads and its links still jump), and serves the same
+// folder at the server root and under a second sub-path.
 
 import { chromium } from 'playwright';
 import { arrival, cardWith, cards, dayOf, nextDay, openPage, pageProblems, scrollSettled, SECTIONS, settle } from './browser.mjs';
@@ -468,6 +470,95 @@ async function landingNavigation() {
   await arrived.context.close();
 }
 
+// ---- How it works: the flow diagram ------------------------------------------------------------
+
+/** What the flow diagram is at this width: its stations, nodes, layout and what a reader gets. */
+async function flowState(page) {
+  return page.evaluate(() => {
+    const section = document.getElementById('how-it-works');
+    const flow = section?.querySelector('.flow');
+    const list = flow?.querySelector(':scope > ol.flow__stations');
+    const stops = list ? [...list.children] : [];
+    const shown = (el) => {
+      const box = el.getBoundingClientRect();
+      return getComputedStyle(el).display !== 'none' && box.width > 1 && box.height > 1;
+    };
+    const nodes = [...(flow?.querySelectorAll('.flow__act') ?? [])].map((node) => {
+      const who = node.querySelector('.flow__who');
+      const style = who ? getComputedStyle(who) : undefined;
+      return {
+        who: who?.textContent?.trim() ?? '',
+        what: node.querySelector('.flow__what')?.textContent?.trim() ?? '',
+        // Read by a screen reader: rendered, not hidden from the tree, not under aria-hidden.
+        read: who !== null && style.display !== 'none' && style.visibility !== 'hidden' && who.closest('[aria-hidden="true"]') === null,
+        visible: who !== null && shown(who),
+      };
+    });
+    const tops = stops.map((stop) => Math.round(stop.getBoundingClientRect().top));
+    const fonts = [...(section?.querySelectorAll('.flow, .flow *, .flow__legend, .flow__legend *') ?? [])].map((el) => getComputedStyle(el).fontFamily);
+    const paid = flow?.querySelector('.flow__stop--paid .flow__name');
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--central-ink)';
+    document.body.append(probe);
+    const centralInk = getComputedStyle(probe).color;
+    probe.remove();
+    return {
+      found: Boolean(list),
+      stations: stops.length,
+      names: stops.map((stop) => stop.querySelector(':scope > .flow__head > h3.flow__name')?.textContent ?? ''),
+      nodes,
+      horizontal: tops.length === 5 && tops.every((top) => top === tops[0]),
+      vertical: tops.length === 5 && tops.every((top, i) => i === 0 || top > tops[i - 1]),
+      lanesShown: [...(flow?.querySelectorAll('.flow__lane') ?? [])].filter(shown).length,
+      lanesHidden: [...(flow?.querySelectorAll('.flow__lane') ?? [])].every((lane) => lane.getAttribute('aria-hidden') === 'true'),
+      linksHidden: [...(flow?.querySelectorAll('.flow__link') ?? [])].every((link) => link.getAttribute('aria-hidden') === 'true'),
+      links: flow?.querySelectorAll('.flow__link').length ?? 0,
+      mono: fonts.filter((font) => /Plex Mono/.test(font)).length,
+      demoStations: section?.querySelectorAll('.station').length ?? -1,
+      paidBorder: paid ? getComputedStyle(paid).borderTopColor : '',
+      centralInk,
+      overflow: flow ? flow.scrollWidth - flow.clientWidth : -1,
+    };
+  });
+}
+
+async function flowDiagram() {
+  for (const file of ['index.html', 'en.html']) {
+    for (const [width, layout] of [[1440, 'horizontal'], [1024, 'horizontal'], [1023, 'vertical'], [390, 'vertical'], [360, 'vertical']]) {
+      const where = `flow ${file} ${width}`;
+      const { page, context } = await openPage(browser, { base, origin, file, width, height: width < 768 ? 844 : 900, problems });
+      for (const problem of await pageProblems(page)) fail(where, problem);
+      const at = await flowState(page);
+      check(where, at.found, 'no ordered list of stations in How it works');
+      check(where, at.stations === 5 && at.names.every((name) => name.trim() !== ''), `${at.stations} stations, names: ${at.names.join(', ')}`);
+      check(where, at.nodes.length === 11, `${at.nodes.length} nodes, not 11`);
+      check(where, at.nodes.every((node) => node.who !== '' && node.what !== '' && node.read), 'a node does not name its actor for a screen reader');
+      check(where, at.linksHidden && at.links === 4, `connectors: ${at.links}, all aria-hidden: ${at.linksHidden}`);
+      check(where, at.lanesHidden, 'a lane name is not hidden from screen readers (each node names its actor)');
+      check(where, at.mono === 0, `${at.mono} elements of the diagram set in mono`);
+      check(where, at.demoStations === 0, 'How it works uses the demo money path’s .station class');
+      check(where, at.paidBorder === at.centralInk, `the paid node's border is ${at.paidBorder}, not --central-ink ${at.centralInk}`);
+      check(where, at.overflow <= 0, `the diagram scrolls sideways by ${at.overflow}px`);
+      if (layout === 'horizontal') {
+        check(where, at.horizontal, 'the stations are not in one row from 1024px');
+        check(where, at.lanesShown === 3, `${at.lanesShown} lane names shown, not 3`);
+        check(where, at.nodes.every((node) => !node.visible), 'a node shows its actor although its lane names it');
+      } else {
+        check(where, at.vertical, 'the stations are not one vertical list below 1024px');
+        check(where, at.lanesShown === 0, `${at.lanesShown} lane names shown in the vertical list`);
+        check(where, at.nodes.every((node) => node.visible), 'a node in the vertical list does not show its actor');
+      }
+      // What a screen reader gets: the list of stations, each node with its actor's name in it.
+      const tree = await page.locator('#how-it-works ol.flow__stations').ariaSnapshot();
+      const missing = at.nodes.filter((node) => !tree.includes(`${node.who} ${node.what}`)).map((node) => `${node.who} ${node.what}`);
+      check(where, tree.trimStart().startsWith('- list'), 'the stations are not exposed as a list');
+      check(where, missing.length === 0, `not read with its actor: ${missing.join('; ')}`);
+      steps.push(where);
+      await context.close();
+    }
+  }
+}
+
 // ---- Without JavaScript ----------------------------------------------------------------------
 
 async function withoutJavaScript() {
@@ -549,6 +640,7 @@ try {
   await rapidClicks();
   await navigation();
   await landingNavigation();
+  await flowDiagram();
   await withoutJavaScript();
   await otherPaths();
 } catch (error) {

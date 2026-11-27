@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fill, mono, placesOf, plainText } from './rich';
+import { fill, mono, monoNumbers, placesOf, plainText } from './rich';
 
 describe('fill', () => {
   it('puts text and mono values into the places of a template', () => {
@@ -28,5 +28,20 @@ describe('fill', () => {
 
   it('lists the places of a template', () => {
     expect(placesOf('{n} árajánlat, összesen {amount}.')).toEqual(['n', 'amount']);
+  });
+});
+
+describe('monoNumbers', () => {
+  it('sets the Demo day of a fixed line in mono, a Hungarian ordinal with its period', () => {
+    expect(monoNumbers('A demóban: 2. nap')).toEqual(['A demóban: ', { mono: '2.' }, ' nap']);
+    expect(monoNumbers('In the demo: day 12')).toEqual(['In the demo: day ', { mono: '12' }]);
+  });
+
+  it('leaves a sentence’s own full stop after a number in the sans', () => {
+    expect(monoNumbers('Az első nap 1.')).toEqual(['Az első nap ', { mono: '1' }, '.']);
+  });
+
+  it('leaves a line without a number as one piece of text', () => {
+    expect(monoNumbers('A demóban: minden reggel')).toEqual(['A demóban: minden reggel']);
   });
 });

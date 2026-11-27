@@ -19,6 +19,16 @@ function escaped(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;');
 }
 
+/** What a reader gets from the markup: the text, without the tags around parts of it, a no-break space read as a space. */
+function textOf(markup: string): string {
+  return markup.replace(/<[^>]*>/g, '').split(String.fromCharCode(160)).join(' ');
+}
+
+/** The part of the page from one section's start to the next one's. */
+function sectionOf(markup: string, id: string, nextId: string): string {
+  return markup.slice(markup.indexOf(`<section id="${id}"`), markup.indexOf(`<section id="${nextId}"`));
+}
+
 function count(markup: string, pattern: RegExp): number {
   return [...markup.matchAll(new RegExp(pattern.source, 'g'))].length;
 }
@@ -93,15 +103,18 @@ describe('the back-to-top button', () => {
 describe('the page around the demo', () => {
   for (const lang of LANGS) {
     it(`${lang}: shows every string of the landing copy`, () => {
+      // In an attribute (a label), or as text: a Demo day inside a line is set in mono by a tag of its own.
       const markup = page(lang);
+      const text = textOf(markup);
       const t = strings[lang].landing;
       for (const leaf of leaves(t)) {
         // The sources line is a template; it is checked filled, below.
         if (leaf.path === 'alternatives.sources') continue;
-        expect(markup, leaf.path).toContain(escaped(leaf.text));
+        const shown = escaped(leaf.text);
+        expect(markup.includes(shown) || text.includes(shown), `${leaf.path}: ${leaf.text}`).toBe(true);
       }
       const [before, after] = t.alternatives.sources.split('{docs}');
-      expect(markup).toContain(escaped(`${before}${t.alternatives.sourcesDocs}${after}`));
+      expect(text).toContain(escaped(`${before}${t.alternatives.sourcesDocs}${after}`));
     });
 
     it(`${lang}: has every section with its id, each named by a heading that can take focus`, () => {
@@ -122,26 +135,103 @@ describe('the page around the demo', () => {
     const markup = page('hu');
     const section = markup.slice(markup.indexOf('<section id="demo"'), markup.indexOf('<section id="alternatives"'));
     expect(section).toContain('THE DEMO');
-    expect(section.indexOf('Próbáld ki: te vagy a cégvezető.')).toBeLessThan(section.indexOf('THE DEMO'));
+    expect(section.indexOf('id="demo-heading"')).toBeLessThan(section.indexOf('THE DEMO'));
+    expect(textOf(section)).toContain('Próbáld ki: te vagy a cégvezető.');
     expect(section.indexOf('3. nap:')).toBeLessThan(section.indexOf('THE DEMO'));
   });
 
   for (const lang of LANGS) {
-    it(`${lang}: puts the customer-reply block in How it works, after the three columns and before the never list`, () => {
-      const t = strings[lang].landing.how;
+    it(`${lang}: sets the problem as a row of three columns, each with its title, body and meta line, only the Demo day in mono`, () => {
+      const t = strings[lang].landing.problem;
+      const section = sectionOf(page(lang), 'problem', 'how-it-works');
+      const row = section.slice(section.indexOf('<ul class="cols">'), section.indexOf('</ul>'));
+      const columns = [...row.matchAll(/<li class="col"><h3 class="col__title">([^<]*)<[/]h3><p class="col__body">([^<]*)<[/]p><p class="col__meta">(.*?)<[/]p><[/]li>/g)];
+      expect(columns.map((m) => m[1])).toEqual(t.columns.map((c) => escaped(c.title)));
+      expect(columns.map((m) => m[2])).toEqual(t.columns.map((c) => escaped(c.body)));
+      expect(columns.map((m) => textOf(m[3] ?? ''))).toEqual(t.columns.map((c) => escaped(c.meta)));
+      const day = lang === 'hu' ? ['2.', '1.'] : ['2', '1'];
+      expect(columns.map((m) => [...(m[3] ?? '').matchAll(/<span class="num">([^<]*)<[/]span>/g)].map((n) => n[1]))).toEqual([[day[0]], [day[1]], []]);
+    });
+
+    it(`${lang}: keeps the two figures, the decimal separator set apart so it does not take a whole mono cell`, () => {
+      const t = strings[lang].landing.problem;
+      const section = sectionOf(page(lang), 'problem', 'how-it-works');
+      const values = [...section.matchAll(/<p class="stat__value num">(.*?)<[/]p>/g)].map((m) => m[1] ?? '');
+      expect(values.map(textOf)).toEqual(t.figures.map((figure) => figure.value));
+      expect(values[1]).toMatch(/^14<span class="stat__sep">[,.]<[/]span>5%$/);
+    });
+
+    it(`${lang}: has no solution section any more; How it works carries neither the old columns nor the reply block`, () => {
       const markup = page(lang);
-      const section = markup.slice(markup.indexOf('<section id="how-it-works"'), markup.indexOf('<section id="demo"'));
-      const title = section.indexOf(`<h3 class="point__title">${escaped(t.replies.title)}</h3>`);
-      const body = section.indexOf(escaped(t.replies.body));
-      expect(title).toBeGreaterThan(-1);
-      expect(body).toBeGreaterThan(title);
-      expect(title).toBeGreaterThan(section.indexOf(escaped(t.columns[2].body)));
-      expect(body).toBeLessThan(section.indexOf(`<h3 class="never__heading">${escaped(t.neverHeading)}</h3>`));
+      expect(markup).not.toContain('id="solution"');
+      expect(markup).not.toContain('href="#solution"');
+      const section = sectionOf(markup, 'how-it-works', 'demo');
+      expect(section).not.toMatch(/point__|route|replies/);
+    });
+
+    it(`${lang}: draws How it works as an ordered list of the five stations, each named by an h3, its actors in lane order, each node naming its actor`, () => {
+      const t = strings[lang].landing.how;
+      const section = sectionOf(page(lang), 'how-it-works', 'demo');
+      const list = section.slice(section.indexOf('<ol class="flow__stations">'), section.indexOf('</ol>'));
+      expect(list.length).toBeGreaterThan(0);
+      const stops = list.split(/<li class="flow__stop[^"]*">/).slice(1);
+      expect(stops).toHaveLength(5);
+      expect(stops.map((stop) => /<h3 class="flow__name">([^<]*)<[/]h3>/.exec(stop)?.[1])).toEqual(t.stations.map((station) => escaped(station.name)));
+      const acts = stops.map((stop) =>
+        [...stop.matchAll(/<li class="flow__act flow__act--(code|ai|you)"><span class="flow__who">([^<]*)<[/]span> <span class="flow__what">([^<]*)<[/]span><[/]li>/g)].map((m) => [m[1], m[2], m[3]]),
+      );
+      const expected = t.stations.map((station) =>
+        (['code', 'ai', 'you'] as const).flatMap((actor) => {
+          const what = station.acts[actor];
+          return what === undefined ? [] : [[actor, escaped(t.lanes[actor]), escaped(what)]];
+        }),
+      );
+      expect(acts).toEqual(expected);
+      expect(list).toMatch(/<li class="flow__stop flow__stop--paid">/);
+      expect(stops[4]).toContain('flow__name');
+    });
+
+    it(`${lang}: keeps the diagram's lines, arrows and lane names out of the reading order, and no mono or demo station class in it`, () => {
+      const t = strings[lang].landing.how;
+      const section = sectionOf(page(lang), 'how-it-works', 'demo');
+      const figure = section.slice(section.indexOf('<div class="flow">'), section.indexOf('<div class="never">'));
+      // A connector after each station but the last, every one hidden from screen readers.
+      expect(count(figure, /class="flow__link"/)).toBe(4);
+      expect(count(figure, /<span class="flow__link" aria-hidden="true"><[/]span>/)).toBe(4);
+      const lanes = [...figure.matchAll(/<p class="flow__lane flow__lane--(code|ai|you)" aria-hidden="true">([^<]*)<[/]p>/g)].map((m) => [m[1], m[2]]);
+      expect(lanes).toEqual((['code', 'ai', 'you'] as const).map((actor) => [actor, escaped(t.lanes[actor])]));
+      expect(figure).not.toContain('class="num"');
+      expect(section).not.toMatch(/class="station/);
+    });
+
+    it(`${lang}: explains the node styles in a legend under the diagram, each actor by name`, () => {
+      const t = strings[lang].landing.how;
+      const section = sectionOf(page(lang), 'how-it-works', 'demo');
+      const legend = section.slice(section.indexOf('<ul class="flow__legend">'), section.indexOf('</ul>', section.indexOf('<ul class="flow__legend">')));
+      const items = [...legend.matchAll(/<li class="flow__key flow__key--(code|ai|you)">(.*?)<[/]li>/g)].map((m) => [m[1], textOf(m[2] ?? '')]);
+      expect(items).toEqual((['code', 'ai', 'you'] as const).map((actor) => [actor, escaped(`${t.lanes[actor]}: ${t.legend[actor]}`)]));
+      expect(count(legend, /class="flow__swatch[^"]*" aria-hidden="true"/)).toBe(3);
+    });
+
+    it(`${lang}: orders How it works as heading, lead, diagram, legend, then the never list with its heading and test line`, () => {
+      const t = strings[lang].landing.how;
+      const section = sectionOf(page(lang), 'how-it-works', 'demo');
+      const at = (text: string) => section.indexOf(text);
+      const order = [
+        at('id="how-it-works-heading"'),
+        at(`<p class="landing__lead">${escaped(t.lead)}</p>`),
+        at('<ol class="flow__stations">'),
+        at('<ul class="flow__legend">'),
+        at(`<h3 class="never__heading">${escaped(t.neverHeading)}</h3>`),
+        at(`<p class="never__note">${escaped(t.neverNote)}</p>`),
+        at('<ul class="never__list">'),
+      ];
+      expect(order.every((index) => index >= 0), JSON.stringify(order)).toBe(true);
+      expect([...order].sort((a, b) => a - b)).toEqual(order);
     });
 
     it(`${lang}: shows all seven never-events in the never list, the approval of a won quote last`, () => {
-      const markup = page(lang);
-      const section = markup.slice(markup.indexOf('<section id="how-it-works"'), markup.indexOf('<section id="demo"'));
+      const section = sectionOf(page(lang), 'how-it-works', 'demo');
       const list = section.slice(section.indexOf('<ul class="never__list">'), section.indexOf('</ul>', section.indexOf('<ul class="never__list">')));
       const items = [...list.matchAll(/<li>([^<]*)<[/]li>/g)].map((m) => m[1]);
       expect(items).toHaveLength(7);
@@ -149,6 +239,13 @@ describe('the page around the demo', () => {
       expect(items[6]).toBe(escaped(last));
     });
   }
+
+  it('sets a heading of two sentences as two phrases, so its line breaks between them first', () => {
+    const markup = page('en');
+    expect(markup).toContain('<span class="phrase">No quote slips away.</span> <span class="phrase">No overdue invoice goes unchased.</span></h1>');
+    const problem = /<h2 id="problem-heading"[^>]*>(.*?)<[/]h2>/.exec(markup)?.[1] ?? '';
+    expect(problem.split(String.fromCharCode(160)).join('_')).toBe('<span class="phrase">The_quote goes out.</span> <span class="phrase">Then silence.</span>');
+  });
 
   it('links the hero buttons, the why-us link and the contact button where the copy says', () => {
     const markup = page('en');

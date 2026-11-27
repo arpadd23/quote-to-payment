@@ -3,7 +3,7 @@
 // a test and in the browser.
 
 /** The page's sections, in page order. One id set for both languages (docs/landing-copy.md). */
-export const SECTION_IDS = ['problem', 'solution', 'how-it-works', 'demo', 'alternatives', 'why-us', 'getting-started'] as const;
+export const SECTION_IDS = ['problem', 'how-it-works', 'demo', 'alternatives', 'why-us', 'getting-started'] as const;
 
 export type SectionId = (typeof SECTION_IDS)[number];
 
@@ -28,6 +28,25 @@ export const FIGURE_SOURCES = [
 
 /** The full list of the comparison's sources, inside the repo; linked only once the repo is public. */
 export const ALTERNATIVES_DOC = 'blob/main/docs/research/alternatives-2026-11.md';
+
+const NO_BREAK_SPACE = String.fromCharCode(160);
+
+/** An article (Hungarian a, az; English a, an, the) as a word of its own, with the space after it. */
+const ARTICLE = /(^|\s)(a|az|an|the) /giu;
+
+/** The space between two sentences: after their end mark, before a capital. */
+const SENTENCE_GAP = /(?<=[.!?]) (?=\p{Lu})/u;
+
+/**
+ * A display heading's text set for line breaking: each sentence a phrase of its own, so a
+ * long heading breaks between its sentences first, and every article joined to the word after
+ * it by a no-break space, so no line ends in "az" or "the". Only the spaces change.
+ */
+export function headingPhrases(text: string): string[] {
+  return text
+    .split(SENTENCE_GAP)
+    .map((sentence) => sentence.replace(ARTICLE, (_match, before: string, article: string) => `${before}${article}${NO_BREAK_SPACE}`));
+}
 
 /** A section whose top is above this line (px from the top of the viewport) is being read. */
 export function readingLine(navBottom: number, viewportHeight: number): number {

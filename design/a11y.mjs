@@ -2,8 +2,10 @@
 // languages: headings, landmarks, names of every control, the keyboard path through the page
 // and its visible focus, operating every kind of action by keyboard (the edit state included),
 // the live region, status dots beside words, and text at 200 percent; for the page around the
-// demo, in both themes: the computed contrast of every text, the comparison table's headers
-// and its phone cards, and the keyboard through the navigation and back to top. Run after a build:
+// demo, in both themes: the computed contrast of every text, the readability rules (sizes, and
+// --muted only for labels) in the hero, the problem and How it works, the flow diagram as a
+// screen reader gets it, the comparison table's headers and its phone cards, and the keyboard
+// through the navigation and back to top. Run after a build:
 // node design/a11y.mjs. Prints one line per check; exits 1 if any fails.
 // What it cannot judge (how a screen reader voices the page) is listed in
 // design/quality/accessibility.md.
@@ -314,6 +316,80 @@ async function landingSemantics(page, label) {
   return found;
 }
 
+/**
+ * The readability rules of the landing (design/DESIGN_SYSTEM.md) in the hero, the problem and
+ * How it works: nothing under 14px; reading text at least 17px; --muted only for labels, meta
+ * lines and sources, never for a sentence the visitor has to understand.
+ */
+async function landingReadability(page, label) {
+  const found = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--muted)';
+    document.body.append(probe);
+    const muted = getComputedStyle(probe).color;
+    probe.remove();
+    // Labels, meta lines and sources, and a button's label.
+    const labels = '.hero__eyebrow, .hero__note, .col__meta, .stat__source, .flow__who, .flow__lane, .btn';
+    const small = [];
+    const under17 = [];
+    const inMuted = [];
+    let checked = 0;
+    for (const root of document.querySelectorAll('#top, #problem, #how-it-works')) {
+      for (const el of root.querySelectorAll('*')) {
+        const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim() !== '');
+        if (!own) continue;
+        const box = el.getBoundingClientRect();
+        // Visually hidden: the actor inside a node while its lane names it.
+        if (box.width <= 1 || box.height <= 1) continue;
+        const style = getComputedStyle(el);
+        const size = Number.parseFloat(style.fontSize);
+        const isLabel = el.closest(labels) !== null;
+        const name = `${el.tagName.toLowerCase()}.${el.className} "${el.textContent.trim().slice(0, 30)}"`;
+        checked++;
+        if (size < 14) small.push(`${name} ${size}px`);
+        else if (size < 17 && !isLabel) under17.push(`${name} ${size}px`);
+        if (style.color === muted && !isLabel) inMuted.push(name);
+      }
+    }
+    return { checked, small, under17, inMuted };
+  });
+  record(`${label}: hero, problem and How it works have no text under 14px (${found.checked} texts)`, found.checked > 40 && found.small.length === 0, found.small.slice(0, 5).join('; '));
+  record(`${label}: their reading text is at least 17px; only labels, meta lines and sources are smaller`, found.under17.length === 0, found.under17.slice(0, 5).join('; '));
+  record(`${label}: no explanation in --muted there; only labels, meta lines and sources`, found.inMuted.length === 0, found.inMuted.slice(0, 5).join('; '));
+}
+
+/**
+ * The flow diagram as a screen reader gets it: an ordered list of the five stations, each named
+ * by an h3, every node read with its actor's name, the lines, arrows and lane names left out.
+ */
+async function flowSemantics(page, label) {
+  const found = await page.evaluate(() => {
+    const list = document.querySelector('#how-it-works .flow > ol.flow__stations');
+    const stops = list ? [...list.children] : [];
+    return {
+      ordered: list?.tagName === 'OL',
+      stations: stops.filter((stop) => stop.tagName === 'LI' && stop.querySelector('h3')).length,
+      decorative: [...document.querySelectorAll('#how-it-works .flow__link, #how-it-works .flow__lane, #how-it-works .flow__swatch')].every(
+        (el) => el.getAttribute('aria-hidden') === 'true',
+      ),
+      lanes: [...document.querySelectorAll('#how-it-works .flow__lane')].map((lane) => lane.textContent.trim()),
+      nodes: [...document.querySelectorAll('#how-it-works .flow__act')].map((node) => node.textContent.trim().replace(/[ ]+/g, ' ')),
+    };
+  });
+  const tree = await page.locator('#how-it-works ol.flow__stations').ariaSnapshot();
+  const headings = (tree.match(/- heading "[^"]+" \[level=3\]/g) ?? []).length;
+  const unread = found.nodes.filter((node) => !tree.includes(node));
+  // A lane name alone on a line of the tree would mean it is read; it should only be read inside a node.
+  const laneAlone = found.lanes.filter((lane) => new RegExp(`^ *- (paragraph|text): ${lane}$`, 'm').test(tree));
+  record(
+    `${label}: the flow diagram is an ordered list of five stations, each named by an h3`,
+    found.ordered && found.stations === 5 && headings === 5 && tree.trimStart().startsWith('- list'),
+    JSON.stringify({ ordered: found.ordered, stations: found.stations, headings }),
+  );
+  record(`${label}: every node of the diagram is read with its actor's name`, found.nodes.length === 11 && unread.length === 0, unread.join('; ') || `${found.nodes.length} nodes`);
+  record(`${label}: the diagram's lines, arrows, swatches and lane names are hidden from screen readers`, found.decorative && laneAlone.length === 0, laneAlone.join(', '));
+}
+
 async function landingKeyboard(page, label) {
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.locator('.site-nav__link[href="#alternatives"]').focus();
@@ -340,13 +416,13 @@ async function landingKeyboard(page, label) {
   // The first stops after the skip link are the brand and the section links, in page order.
   await page.locator('.skip-link').focus();
   const order = [];
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 7; i++) {
     await page.keyboard.press('Tab');
     order.push(await page.evaluate(() => document.activeElement?.getAttribute('href')));
   }
   record(
-    `${label}: Tab goes brand, then the seven section links in page order`,
-    JSON.stringify(order) === JSON.stringify(['#top', '#problem', '#solution', '#how-it-works', '#demo', '#alternatives', '#why-us', '#getting-started']),
+    `${label}: Tab goes brand, then the six section links in page order`,
+    JSON.stringify(order) === JSON.stringify(['#top', '#problem', '#how-it-works', '#demo', '#alternatives', '#why-us', '#getting-started']),
     order.join(' '),
   );
 }
@@ -360,6 +436,8 @@ try {
       const { page, context } = await openPage(browser, { base, origin, file, width: 1440, theme, problems });
       if (theme === 'light') await structure(page, `${lang} 1440 light day 0`, lang);
       await landingContrast(page, `${lang} 1440`, theme);
+      await landingReadability(page, `${lang} 1440 ${theme}`);
+      if (theme === 'dark') await flowSemantics(page, `${lang} 1440`);
       const semantics = await landingSemantics(page, `${lang} 1440 ${theme}`);
       record(`${lang} 1440 ${theme}: at desktop width the table shows and the cards do not`, semantics.table && !semantics.cards);
       if (theme === 'dark') await landingKeyboard(page, `${lang} 1440`);
@@ -368,6 +446,8 @@ try {
     {
       const { page, context } = await openPage(browser, { base, origin, file, width: 390, height: 844, theme: 'light', problems });
       await landingContrast(page, `${lang} 390`, 'light');
+      await landingReadability(page, `${lang} 390 light`);
+      await flowSemantics(page, `${lang} 390`);
       const semantics = await landingSemantics(page, `${lang} 390 light`);
       record(`${lang} 390: on a phone the rows are cards, each cell labelled with its column`, semantics.cards && !semantics.table && semantics.labels === 30, JSON.stringify({ cards: semantics.cards, labels: semantics.labels }));
       await context.close();

@@ -220,3 +220,29 @@ The page around the demo, from `docs/landing-copy.md`. Items marked **confirm** 
 - **The day hints ("1. nap:") are in mono**, the same face as the day counter they refer to.
 - **The comparison's own row** ("Ez a rendszer") is marked by its name in the heading cell, a 3px accent rule and the panel background.
 - **Table or cards by the comparison's own width** (a container query in `em`): a table from 60em, two columns of cards from 36em, one column below. At 200 percent text the cards come sooner.
+
+# Design decisions (landing redesign, block 1, 2026-11-27)
+
+The hero, the problem and How it works, rebuilt in the layout language of design/DESIGN_SYSTEM.md, "The landing around the demo". The solution section is merged into How it works.
+
+## Tokens
+
+- **Added:** `--t-display`, `--t-h2` (replaces the 26 to 36px one), `--t-h3`, `--t-quote` (for block 2's demo cases) and `--section-rhythm` in `landing.css`; `--s-64`, `--s-96`, `--s-128` in `tokens.css`. `--t-hero` and `--section-space` are gone; this supersedes the 2026-11-26 sizes for the hero title and the section headings. `--t-figure` stays.
+- **The section rhythm and the new `--t-h2` apply to every section of the page**, so the demo, alternatives, why-us and getting-started sections inherit them before block 2 rebuilds them.
+- **`--radius-node: 6px`** for the diagram's nodes and the paid station, the one exception to "nothing else is rounded" (block 2's demo cases use it too). The legend's swatches keep the tile's 4px.
+
+## Headings
+
+- **No line ends in an article, and a two-sentence heading breaks between its sentences.** `headingPhrases` (`landing.ts`) joins "a", "az", "an", "the" to the next word with a no-break space and sets each sentence as an inline-block phrase. Measured: `text-wrap: balance` broke "A program számol, az | MI fogalmaz" at every width, "The quote goes | out." and "No quote slips away. No | overdue invoice". Only spaces change; the words are the copy's.
+- **The hero title wraps with `pretty`, the section headings with `balance`:** in four lines on a phone, balance left "számla nem" alone in the middle of the title.
+
+## The problem
+
+- **The figures stand on the column row's grid from 768px**, each under a column's text, instead of two halves of the row: the second figure no longer starts in the middle of the page.
+- **The comma of "14,5%" is closed up** (`.stat__sep`, -0.17em each side): in Plex Mono it took a whole digit's cell and opened a gap inside the number.
+
+## How it works
+
+- **The gap between two stations belongs to the column before it** (four columns of node plus gap, then one of node): the connector after a station runs to the next one inside its own box, so the page's check for text wider than its box stays strict. The vertical connector's box is as wide as its arrowhead, the line drawn down its middle.
+- **The never list:** the sub-heading in `--t-h3`; the test line under it at 17px in `--soft`, since it explains; the items at 17px (they were 15).
+- **The section lead is 20px** (the design system's lead) in How it works only; the demo's and the alternatives' leads stay 17px until block 2.

@@ -204,6 +204,7 @@ const REVIEWED: readonly string[] = [
   './message-template.ts: match.index + match',
   './rich.ts: match.index + match',
   './rich.ts: parts.length - 1',
+  './rich.ts: match.index + match',
   './rich.ts: merged.length - 1',
   './rich.ts: merged.length - 1',
   // Text: two neighbouring strings merged into one.

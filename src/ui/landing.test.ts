@@ -3,6 +3,7 @@ import {
   activeSection,
   backToTopShown,
   demoInView,
+  headingPhrases,
   isAtBottom,
   isLandingTarget,
   readingLine,
@@ -17,44 +18,44 @@ const page = (tops: number[]): SectionBox[] =>
 const viewport = { line: 200, viewportHeight: 900, atBottom: false };
 
 describe('the page sections', () => {
-  it('are the seven of the copy, in page order, with the English ids', () => {
-    expect(SECTION_IDS).toEqual(['problem', 'solution', 'how-it-works', 'demo', 'alternatives', 'why-us', 'getting-started']);
+  it('are the six of the page, in page order, with the English ids; the old solution section is merged into How it works', () => {
+    expect(SECTION_IDS).toEqual(['problem', 'how-it-works', 'demo', 'alternatives', 'why-us', 'getting-started']);
   });
 
   it('are the in-page targets the navigation handles, with the top of the page; other hashes are not', () => {
     for (const id of [...SECTION_IDS, 'top']) expect(isLandingTarget(id), id).toBe(true);
-    for (const id of ['proposals-region', 'closing', '', 'Problem']) expect(isLandingTarget(id), id).toBe(false);
+    for (const id of ['proposals-region', 'closing', '', 'Problem', 'solution']) expect(isLandingTarget(id), id).toBe(false);
   });
 });
 
 describe('the active section', () => {
   it('is none while the visitor is still above the first section', () => {
-    expect(activeSection(page([700, 1500, 2300, 3000, 6000, 7000, 7600]), viewport)).toBeNull();
+    expect(activeSection(page([700, 1500, 3000, 6000, 7000, 7600]), viewport)).toBeNull();
   });
 
   it('is the last section whose top has passed the reading line', () => {
-    expect(activeSection(page([-900, -100, 150, 900, 4000, 5000, 5600]), viewport)).toBe('how-it-works');
-    expect(activeSection(page([-900, -100, 201, 900, 4000, 5000, 5600]), viewport)).toBe('solution');
+    expect(activeSection(page([-900, 150, 900, 4000, 5000, 5600]), viewport)).toBe('how-it-works');
+    expect(activeSection(page([-900, 201, 900, 4000, 5000, 5600]), viewport)).toBe('problem');
   });
 
   it('is the section a link just scrolled to, its top a little under the bar', () => {
     // The nav ends at 64px; scroll-margin leaves the section's top at 72.
-    expect(activeSection(page([-4000, -3000, -2000, -1200, 72, 1000, 1600]), viewport)).toBe('alternatives');
+    expect(activeSection(page([-4000, -2000, -1200, 72, 1000, 1600]), viewport)).toBe('alternatives');
   });
 
   it('stays the last one passed while the visitor reads the footer below the last section', () => {
-    const boxes = page([-5000, -4000, -3000, -2000, -1200, -700, -300]);
+    const boxes = page([-5000, -3000, -2000, -1200, -700, -300]);
     expect(activeSection(boxes, { ...viewport, atBottom: false })).toBe('getting-started');
   });
 
   it('at the very bottom, is the section the visitor asked for when it is in view, even if it cannot reach the line', () => {
     // why-us and getting-started both fit on the last screen, so why-us cannot scroll up to the line.
-    const boxes = page([-5000, -4000, -3000, -2000, -900, 300, 650]);
+    const boxes = page([-5000, -3000, -2000, -900, 300, 650]);
     expect(activeSection(boxes, { ...viewport, atBottom: true, requested: 'why-us' })).toBe('why-us');
   });
 
   it('at the very bottom, without a request in view, is the last section, which could not otherwise become active', () => {
-    const boxes = page([-5000, -4000, -3000, -2000, -900, 300, 650]);
+    const boxes = page([-5000, -3000, -2000, -900, 300, 650]);
     expect(activeSection(boxes, { ...viewport, atBottom: true })).toBe('getting-started');
     expect(activeSection(boxes, { ...viewport, atBottom: true, requested: 'problem' })).toBe('getting-started');
   });
@@ -88,5 +89,29 @@ describe('whether the demo is on screen', () => {
     expect(demoInView({ top: 899, bottom: 4000 }, { navBottom: 64, viewportHeight: 900 })).toBe(true);
     expect(demoInView({ top: -2000, bottom: 300 }, { navBottom: 64, viewportHeight: 900 })).toBe(true);
     expect(demoInView({ top: -3000, bottom: 64 }, { navBottom: 64, viewportHeight: 900 })).toBe(false);
+  });
+});
+
+describe('a display heading set for line breaking', () => {
+  // A no-break space, written as _ in the expected text.
+  const glued = (text: string) => text.split('_').join(String.fromCharCode(160));
+
+  it('keeps each article with the word after it, so no line of a heading ends in one', () => {
+    expect(headingPhrases('A program számol, az MI fogalmaz, te döntesz.')).toEqual([glued('A_program számol, az_MI fogalmaz, te döntesz.')]);
+    expect(headingPhrases('The program counts, the AI writes, you decide.')).toEqual([glued('The_program counts, the_AI writes, you decide.')]);
+    expect(headingPhrases('Az árajánlat nem vész el, a lejárt számla nem marad szó nélkül.')).toEqual([
+      glued('Az_árajánlat nem vész el, a_lejárt számla nem marad szó nélkül.'),
+    ]);
+  });
+
+  it('splits a heading into its sentences, so a line breaks between them first', () => {
+    expect(headingPhrases('No quote slips away. No overdue invoice goes unchased.')).toEqual(['No quote slips away.', 'No overdue invoice goes unchased.']);
+    expect(headingPhrases('The quote goes out. Then silence.')).toEqual([glued('The_quote goes out.'), 'Then silence.']);
+  });
+
+  it('leaves a word that only ends like an article alone, and does not split at a Hungarian ordinal', () => {
+    expect(headingPhrases('Az ügyfél válasza számít.')).toEqual([glued('Az_ügyfél válasza számít.')]);
+    expect(headingPhrases('A 2. napon jön az első.')).toEqual([glued('A_2. napon jön az_első.')]);
+    expect(headingPhrases('Miért ezt válaszd?')).toEqual(['Miért ezt válaszd?']);
   });
 });

@@ -85,7 +85,6 @@ describe('the landing copy', () => {
   it('uses the nav labels of docs/landing-copy.md', () => {
     expect(Object.values(strings.hu.landing.nav)).toEqual([
       'A probléma',
-      'A megoldás',
       'Hogyan működik',
       'Próbáld ki',
       'Mások és mi',
@@ -94,7 +93,6 @@ describe('the landing copy', () => {
     ]);
     expect(Object.values(strings.en.landing.nav)).toEqual([
       'The problem',
-      'The solution',
       'How it works',
       'Try it',
       'Alternatives',
@@ -106,12 +104,17 @@ describe('the landing copy', () => {
   });
 
   it('takes the hero and section headings verbatim from the copy', () => {
-    expect(strings.hu.landing.hero.title).toBe('Az árajánlat nem vész el, a számla nem marad kifizetetlen.');
-    expect(strings.en.landing.hero.title).toBe('No quote goes unanswered. No invoice is forgotten.');
+    expect(strings.hu.landing.hero.title).toBe('Az árajánlat nem vész el, a lejárt számla nem marad szó nélkül.');
+    expect(strings.en.landing.hero.title).toBe('No quote slips away. No overdue invoice goes unchased.');
+    expect(strings.hu.landing.hero.lead).toBe(
+      'Minden elküldött árajánlatra rákérdez, a késve fizetőket emlékezteti, és reggelente megmutatja, mi vár a döntésedre. Emlékeztető a nevedben csak akkor megy ki, ha engeded.',
+    );
+    expect(strings.en.landing.hero.lead).toBe(
+      'It follows up every quote you send, reminds late payers, and each morning shows you what needs your decision. No reminder goes out in your name unless you let it.',
+    );
     expect(strings.hu.landing.problem.heading).toBe('Az ajánlat elmegy, aztán csend.');
-    expect(strings.en.landing.solution.heading).toBe('One system that follows the money all the way.');
-    expect(strings.hu.landing.how.heading).toBe('Ki mit csinál.');
-    expect(strings.hu.landing.how.replies.title).toBe('Az ügyfél válasza.');
+    expect(strings.hu.landing.how.heading).toBe('A program számol, az MI fogalmaz, te döntesz.');
+    expect(strings.en.landing.how.heading).toBe('The program counts, the AI writes, you decide.');
     expect(strings.en.landing.demo.heading).toBe('Try it: you are the owner.');
     expect(strings.hu.landing.alternatives.heading).toBe('Mit kínálnak mások?');
     expect(strings.en.landing.whyUs.heading).toBe('Why choose this?');
@@ -130,38 +133,73 @@ describe('the landing copy', () => {
     expect(strings.en.landing.alternatives.ours.cells[3]).toBe('Yes, per message type; autonomy has to be earned.');
   });
 
+  it('has the problem as three columns, each with a short body and the demo day it shows in', () => {
+    const hu = strings.hu.landing.problem.columns;
+    const en = strings.en.landing.problem.columns;
+    expect(hu.map((c) => c.title)).toEqual(['Senki nem kérdez rá.', 'A számla lejár.', 'Nincs áttekintés.']);
+    expect(en.map((c) => c.title)).toEqual(['Nobody follows up.', 'The invoice goes overdue.', 'No overview.']);
+    expect(hu[1].body).toBe('A fizetési emlékeztetőt a cégvezető este írja meg, vagy sehogy.');
+    expect(en[2].body).toBe('In the morning nobody sees at once how much money is on its way and what needs a decision.');
+    expect(hu.map((c) => c.meta)).toEqual(['A demóban: 2. nap', 'A demóban: 1. nap', 'A demóban: minden reggel']);
+    expect(en.map((c) => c.meta)).toEqual(['In the demo: day 2', 'In the demo: day 1', 'In the demo: every morning']);
+  });
+
+  it('has the flow diagram of the copy: three actors across the money path’s five stations', () => {
+    const hu = strings.hu.landing.how;
+    const en = strings.en.landing.how;
+    expect(hu.lead).toBe('Öt állomás, ugyanaz, mint a demóban.');
+    expect(en.lead).toBe('Five stations, the same as in the demo.');
+    expect(hu.lanes).toEqual({ code: 'a program', ai: 'az MI', you: 'te' });
+    expect(en.lanes).toEqual({ code: 'the program', ai: 'the AI', you: 'you' });
+    // The money path at the top of the demo, by name (the English copy names each station in the singular).
+    expect(hu.stations.map((s) => s.name)).toEqual(Object.values(strings.hu.moneyPath.stations).map((s) => s.label));
+    expect(en.stations.map((s) => s.name)).toEqual(['Open quote', 'Job won', 'Invoice issued', 'Overdue invoice', 'Paid']);
+    // Who acts where: the AI and you only where the copy puts them.
+    const actors = (station: (typeof hu.stations)[number]) => (['code', 'ai', 'you'] as const).filter((a) => station.acts[a] !== undefined);
+    expect(hu.stations.map(actors)).toEqual([['code', 'ai', 'you'], ['code', 'ai', 'you'], ['code'], ['code', 'ai', 'you'], ['code']]);
+    expect(en.stations.map(actors)).toEqual(hu.stations.map(actors));
+    expect(hu.legend).toEqual({ code: 'szabály szerint, mindig ugyanúgy', ai: 'csak olvas és fogalmaz', you: 'döntesz' });
+    expect(en.legend).toEqual({ code: 'by rule, the same every time', ai: 'only reads and writes', you: 'decide' });
+  });
+
   it('states the demo engine’s own rules, so the page cannot promise what the demo does not do', async () => {
     // The Rules the page's demo runs with, read through the core's interface as App starts it.
     const demo = await startDemo({ model: chooseModel('hu').model, language: 'hu' });
     const r = demo.engine.rules();
     const [n1, n2, n3] = r.nudgeDays;
     const [r1, r2] = r.reminderDaysPastDue;
-    const hu = strings.hu.landing.solution.steps;
-    const en = strings.en.landing.solution.steps;
-    expect(hu[0].does).toContain(`${n1}, ${n2} és ${n3} nap után`);
-    expect(en[0].does).toContain(`${n1}, ${n2} and ${n3} days`);
-    expect(hu[2].does).toContain(`${r.vatPercent}% áfával, ${r.paymentTermDays} napos határidővel`);
-    expect(en[2].does).toContain(`${r.vatPercent}% VAT and ${r.paymentTermDays} days to pay`);
-    expect(hu[3].does).toContain(`${r1} és ${r2} nappal`);
-    expect(hu[3].does).toContain(`${r.escalateDaysPastDue} nap után`);
-    expect(en[3].does).toContain(`${r1} and ${r2} days after`);
-    expect(en[3].does).toContain(`After ${r.escalateDaysPastDue} days`);
+    const hu = strings.hu.landing.how.stations;
+    const en = strings.en.landing.how.stations;
+    expect(hu[0].acts.code).toBe(`emlékeztet a ${n1}., ${n2}. és ${n3}. napon`);
+    expect(en[0].acts.code).toBe(`follows up on day ${n1}, ${n2} and ${n3}`);
+    expect(hu[3].acts.code).toBe(`emlékeztet a határidő után ${r1} és ${r2} nappal`);
+    expect(en[3].acts.code).toBe(`reminds ${r1} and ${r2} days after the due date`);
+    expect(hu[3].acts.you).toContain(`${r.escalateDaysPastDue} nap után döntesz a behajtásról`);
+    expect(en[3].acts.you).toContain(`after ${r.escalateDaysPastDue} days you decide on collection`);
     expect(strings.hu.landing.alternatives.ours.cells[0]).toContain(`${n1}, ${n2} és ${n3} nap után`);
     expect(strings.en.landing.alternatives.ours.cells[2]).toContain(`${r1} and ${r2} days late, a collection proposal at ${r.escalateDaysPastDue}`);
     // Five approvals in a row, written as a word in the copy.
     expect(r.cleanApprovalsToPromote).toBe(5);
-    expect(strings.hu.landing.how.columns[2].body).toContain('ötször egymás után');
-    expect(strings.en.landing.how.columns[2].body).toContain('five approvals in a row');
+    expect(strings.hu.landing.whyUs.cards[1].body).toContain('ötször egymás után');
+    expect(strings.en.landing.whyUs.cards[1].body).toContain('five times in a row');
   });
 
-  it('says on the page that a reply is never marked won by the AI alone, as the demo does', () => {
-    expect(strings.hu.landing.how.replies.body).toContain('„Rendben.”');
-    expect(strings.hu.landing.how.replies.body).toContain('hozzád kerül');
-    expect(strings.en.landing.how.replies.body).toContain('closes the quote by itself');
-    expect(strings.en.landing.how.replies.body).toContain('you always confirm the yes');
+  it('says in the diagram that a decline closes a quote by itself and a yes waits for you, as the demo does (ADR 0004)', () => {
+    const [, huWon] = strings.hu.landing.how.stations;
+    const [, enWon] = strings.en.landing.how.stations;
+    expect(huWon.acts).toEqual({
+      code: 'lezárja az ajánlatot, ha az ügyfél elutasította',
+      ai: 'besorolja az ügyfél válaszát',
+      you: 'megerősíted az igent',
+    });
+    expect(enWon.acts).toEqual({ code: 'closes the quote if the customer declined', ai: 'reads what kind of reply it is', you: 'confirm the yes' });
   });
 
-  it('lists the seven never-events, the last one that no quote is won without a staff approval', () => {
+  it('lists the seven never-events under their own heading and test line, the last one that no quote is won without a staff approval', () => {
+    expect(strings.hu.landing.how.neverHeading).toBe('Amit a rendszer soha nem tesz.');
+    expect(strings.en.landing.how.neverHeading).toBe('What the system never does.');
+    expect(strings.hu.landing.how.neverNote).toBe('Mindegyiket automatikus teszt védi; a rendszert több mint ezer teszt ellenőrzi.');
+    expect(strings.en.landing.how.neverNote).toBe('Each one is guarded by an automated test; more than a thousand tests check the system.');
     expect(strings.hu.landing.how.never).toHaveLength(7);
     expect(strings.en.landing.how.never).toHaveLength(7);
     expect(strings.hu.landing.how.never[6]).toBe('Egy ajánlat sem lesz megnyert munkatársi jóváhagyás nélkül.');

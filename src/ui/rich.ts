@@ -43,6 +43,26 @@ export function mono(text: string): Part {
   return { mono: text };
 }
 
+/** A run of digits; with the period of a Hungarian ordinal ("2. nap"), not a sentence's full stop. */
+const NUMBER = /[0-9]+(?:[.](?=\s))?/g;
+
+/**
+ * A fixed line of copy with its numbers in mono: the Demo day in "A demóban: 2. nap". For a
+ * line whose only numbers are ones the code owns; prose that states a rule keeps its numbers
+ * in the sans.
+ */
+export function monoNumbers(text: string): Part[] {
+  const parts: Part[] = [];
+  let last = 0;
+  for (const match of text.matchAll(NUMBER)) {
+    if (match.index > last) parts.push(text.slice(last, match.index));
+    parts.push(mono(match[0]));
+    last = match.index + match[0].length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return parts;
+}
+
 function mergeText(parts: Part[]): Part[] {
   const merged: Part[] = [];
   for (const part of parts) {

@@ -28,7 +28,6 @@ import {
   Hero,
   HowSection,
   ProblemSection,
-  SolutionSection,
   WhyUsSection,
 } from './Landing';
 import { BackToTop, SiteHeader } from './SiteNav';
@@ -71,7 +70,6 @@ export function LandingPage(props: LandingPageProps) {
       <main>
         <Hero lang={lang} />
         <ProblemSection lang={lang} />
-        <SolutionSection lang={lang} />
         <HowSection lang={lang} />
         <DemoSection lang={lang}>{props.demo}</DemoSection>
         <AlternativesSection lang={lang} {...(props.repoUrl ? { repoUrl: props.repoUrl } : {})} />

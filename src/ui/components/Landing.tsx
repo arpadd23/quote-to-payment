@@ -3,11 +3,27 @@
 // strings.ts, nothing computed. Rendered the same at build time (the static HTML a visitor
 // without JavaScript reads) and in the running page.
 
-import type { ReactNode } from 'react';
-import { ALTERNATIVES_DOC, FIGURE_SOURCES, TOP_ID, type LandingTarget } from '../landing';
+import { Fragment, type ReactNode } from 'react';
+import { ALTERNATIVES_DOC, FIGURE_SOURCES, headingPhrases, TOP_ID, type LandingTarget } from '../landing';
 import type { Language } from '../model';
-import { strings, type ComparisonRow } from '../strings';
-import { Dot, type DotTone } from './text';
+import { monoNumbers } from '../rich';
+import { strings, type Actor, type ComparisonRow } from '../strings';
+import { Rich } from './text';
+
+/**
+ * A display heading's words, set for line breaking (headingPhrases): a heading of two sentences
+ * as two phrases that each keep together while they fit, so the line breaks between them.
+ */
+function HeadingText({ text }: { text: string }) {
+  const phrases = headingPhrases(text);
+  if (phrases.length === 1) return phrases[0];
+  return phrases.map((phrase, index) => (
+    <Fragment key={phrase}>
+      {index > 0 ? ' ' : null}
+      <span className="phrase">{phrase}</span>
+    </Fragment>
+  ));
+}
 
 /** A section of the page: its id is the navigation's target, its heading takes focus on arrival. */
 function Section(props: { id: LandingTarget; heading: string; className?: string; children?: ReactNode; after?: ReactNode }) {
@@ -16,7 +32,7 @@ function Section(props: { id: LandingTarget; heading: string; className?: string
     <section id={props.id} className={`landing landing--${props.id} ${props.className ?? ''}`.trim()} aria-labelledby={headingId}>
       <div className="wrap landing__inner">
         <h2 id={headingId} className="landing__heading" tabIndex={-1} data-section-heading="true">
-          {props.heading}
+          <HeadingText text={props.heading} />
         </h2>
         {props.children}
       </div>
@@ -32,7 +48,7 @@ export function Hero({ lang }: { lang: Language }) {
       <div className="wrap hero__inner">
         <p className="hero__eyebrow">{t.eyebrow}</p>
         <h1 id="top-heading" className="hero__title" tabIndex={-1} data-section-heading="true">
-          {t.title}
+          <HeadingText text={t.title} />
         </h1>
         <p className="hero__lead">{t.lead}</p>
         <div className="hero__actions">
@@ -62,15 +78,43 @@ function TitledList({ items, className }: { items: readonly { title: string; bod
   );
 }
 
+/**
+ * A survey figure, in mono like the other large numbers. Its decimal separator is set apart:
+ * in a monospaced face a comma takes a whole digit's cell and opens a gap inside the number.
+ */
+function FigureValue({ value }: { value: string }) {
+  const match = /^([0-9]+)([,.])(.+)$/.exec(value);
+  if (!match) return value;
+  return (
+    <>
+      {match[1]}
+      <span className="stat__sep">{match[2]}</span>
+      {match[3]}
+    </>
+  );
+}
+
 export function ProblemSection({ lang }: { lang: Language }) {
   const t = strings[lang].landing.problem;
   return (
     <Section id="problem" heading={t.heading}>
-      <TitledList items={t.cards} className="points--three" />
+      <ul className="cols">
+        {t.columns.map((column) => (
+          <li key={column.title} className="col">
+            <h3 className="col__title">{column.title}</h3>
+            <p className="col__body">{column.body}</p>
+            <p className="col__meta">
+              <Rich parts={monoNumbers(column.meta)} />
+            </p>
+          </li>
+        ))}
+      </ul>
       <ul className="stats">
         {t.figures.map((figure, index) => (
           <li key={figure.source} className="stat">
-            <p className="stat__value num">{figure.value}</p>
+            <p className="stat__value num">
+              <FigureValue value={figure.value} />
+            </p>
             <p className="stat__caption">{figure.caption}</p>
             <p className="stat__source">
               <a href={FIGURE_SOURCES[index]} rel="noreferrer">
@@ -84,27 +128,60 @@ export function ProblemSection({ lang }: { lang: Language }) {
   );
 }
 
-/** The money path's stations, with the dot each one has at the top of the demo. */
-const STATION_TONES: readonly DotTone[] = ['open', 'neutral', 'neutral', 'amber', 'paid'];
+/** The actors in lane order: the program, the AI, you. */
+const ACTORS: readonly Actor[] = ['code', 'ai', 'you'];
 
-export function SolutionSection({ lang }: { lang: Language }) {
-  const t = strings[lang].landing.solution;
+/**
+ * Who does what at each station of the money path (design/DESIGN_SYSTEM.md, flow diagram
+ * option A). The content is an ordered list of the stations, each naming the actor in every
+ * node; from 1024px the stylesheet lays the nodes out in three lanes and hides the per-node
+ * actor from view (the lane names it), keeping it for screen readers. The connectors and the
+ * lane names are decoration, hidden from screen readers.
+ */
+function FlowDiagram({ lang }: { lang: Language }) {
+  const t = strings[lang].landing.how;
+  // The money path ends where the money arrived: the last station is the paid one.
+  const paid = t.stations.at(-1);
   return (
-    <Section id="solution" heading={t.heading}>
-      <p className="landing__lead">{t.lead}</p>
-      <ol className="route">
-        {t.steps.map((step, index) => (
-          <li key={step.station} className="route__stop">
-            <span className="route__mark">
-              <Dot tone={STATION_TONES[index] ?? 'neutral'} />
+    <>
+      <div className="flow">
+        <ol className="flow__stations">
+          {t.stations.map((station) => (
+            <li key={station.name} className={station === paid ? 'flow__stop flow__stop--paid' : 'flow__stop'}>
+              <div className="flow__head">
+                <h3 className="flow__name">{station.name}</h3>
+                {station === paid ? null : <span className="flow__link" aria-hidden="true" />}
+              </div>
+              <ul className="flow__acts">
+                {ACTORS.map((actor) => {
+                  const what = station.acts[actor];
+                  return what === undefined ? null : (
+                    <li key={actor} className={`flow__act flow__act--${actor}`}>
+                      <span className="flow__who">{t.lanes[actor]}</span> <span className="flow__what">{what}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </li>
+          ))}
+        </ol>
+        {ACTORS.map((actor) => (
+          <p key={actor} className={`flow__lane flow__lane--${actor}`} aria-hidden="true">
+            {t.lanes[actor]}
+          </p>
+        ))}
+      </div>
+      <ul className="flow__legend">
+        {ACTORS.map((actor) => (
+          <li key={actor} className={`flow__key flow__key--${actor}`}>
+            <span className={`flow__swatch flow__swatch--${actor}`} aria-hidden="true" />
+            <span>
+              <span className="flow__key-who">{`${t.lanes[actor]}:`}</span> {t.legend[actor]}
             </span>
-            <p className="route__station">{step.station}</p>
-            <p className="route__does">{step.does}</p>
           </li>
         ))}
-      </ol>
-      <p className="landing__closing">{t.closing}</p>
-    </Section>
+      </ul>
+    </>
   );
 }
 
@@ -112,19 +189,16 @@ export function HowSection({ lang }: { lang: Language }) {
   const t = strings[lang].landing.how;
   return (
     <Section id="how-it-works" heading={t.heading}>
-      <TitledList items={t.columns} className="points--three" />
-      <div className="replies">
-        <h3 className="point__title">{t.replies.title}</h3>
-        <p className="point__body">{t.replies.body}</p>
-      </div>
+      <p className="landing__lead">{t.lead}</p>
+      <FlowDiagram lang={lang} />
       <div className="never">
         <h3 className="never__heading">{t.neverHeading}</h3>
+        <p className="never__note">{t.neverNote}</p>
         <ul className="never__list">
           {t.never.map((line) => (
             <li key={line}>{line}</li>
           ))}
         </ul>
-        <p className="landing__small">{t.tests}</p>
       </div>
     </Section>
   );
