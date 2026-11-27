@@ -250,6 +250,10 @@ The `description` and `og:description` in `index.html` and `en.html` follow the 
 |---|---|
 | Három hét egy kitalált klímaszerelő cégnél: a rendszer rákérdez az árajánlatokra és emlékezteti a késve fizetőket. Emlékeztető csak akkor megy ki a nevedben, ha engeded. | Three weeks at an invented air-conditioning installer: the system follows up quotes and reminds late payers. No reminder goes out in your name unless you let it. |
 
+## Footer heading
+
+The footer's heading repeated the How it works nav label. It becomes HU "A demó mögött", EN "Behind the demo" (the fix approved by the Owner on 2026-11-27 at the quality gate; the wording is the brain's, shown to the Owner with the gate's results). The footer's paragraphs do not change.
+
 ## Readability outside the new sections (Owner, 2026-11-27)
 
 The rules of the design system also apply to what block 1 left untouched: the demo section's day hints go to 17px; the comparison table to 16px with 14px column heads, its cards to 17px; the sources line to 14px. Nothing on the landing stays under 14px, and no explanation stays in `--muted`.

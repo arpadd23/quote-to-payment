@@ -43,8 +43,11 @@ export function mono(text: string): Part {
   return { mono: text };
 }
 
-/** A run of digits; with the period of a Hungarian ordinal ("2. nap"), not a sentence's full stop. */
-const NUMBER = /[0-9]+(?:[.](?=\s))?/g;
+/**
+ * A run of digits, and only the digits: the period of a Hungarian ordinal ("2. nap") stays in
+ * the sans, since in Plex Mono it takes a whole digit cell and reads "2 . nap".
+ */
+const NUMBER = /[0-9]+/g;
 
 /**
  * A fixed line of copy with its numbers in mono: the Demo day in "A demóban: 2. nap". For a

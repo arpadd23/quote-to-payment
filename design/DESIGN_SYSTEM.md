@@ -102,7 +102,7 @@ Weight 500, not 600, at large sizes: 600 looks heavy above 40px, and the referen
 
 ### Space (added)
 
-`--s-64`, `--s-96`, `--s-128`. Section rhythm `clamp(64px, 9vw, 144px)`. Heading to content 48px from 768px, 32px below.
+`--s-64` (`--s-96` and `--s-128` were planned and removed in block 2: nothing needed them). Section rhythm `clamp(64px, 9vw, 144px)`. Heading to content 48px from 768px, 32px below.
 
 ### Colour in the flow diagram
 

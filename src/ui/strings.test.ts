@@ -125,6 +125,15 @@ describe('the landing copy', () => {
     expect(strings.en.landing.contact.heading).toBe('Curious how it would work for you?');
   });
 
+  it('heads the footer "A demó mögött" / "Behind the demo", not with the How it works nav label', () => {
+    expect(strings.hu.footer.heading).toBe('A demó mögött');
+    expect(strings.en.footer.heading).toBe('Behind the demo');
+    for (const lang of ['hu', 'en'] as const) {
+      const label = strings[lang].landing.nav['how-it-works'];
+      expect(strings[lang].footer.heading.replace(/[?]$/, ''), lang).not.toBe(label);
+    }
+  });
+
   it('has the comparison table of the copy: five alternatives and ours, five columns each', () => {
     for (const lang of ['hu', 'en'] as const) {
       const t = strings[lang].landing.alternatives;

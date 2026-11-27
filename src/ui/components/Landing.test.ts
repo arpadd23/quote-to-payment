@@ -141,7 +141,7 @@ describe('the page around the demo', () => {
   });
 
   for (const lang of LANGS) {
-    it(`${lang}: sets the problem as a row of three columns, each with its title, body and meta line, only the Demo day in mono`, () => {
+    it(`${lang}: sets the problem as a row of three columns, each with its title, body and meta line, only the Demo day's digits in mono`, () => {
       const t = strings[lang].landing.problem;
       const section = sectionOf(page(lang), 'problem', 'how-it-works');
       const row = section.slice(section.indexOf('<ul class="cols">'), section.indexOf('</ul>'));
@@ -149,8 +149,9 @@ describe('the page around the demo', () => {
       expect(columns.map((m) => m[1])).toEqual(t.columns.map((c) => escaped(c.title)));
       expect(columns.map((m) => m[2])).toEqual(t.columns.map((c) => escaped(c.body)));
       expect(columns.map((m) => textOf(m[3] ?? ''))).toEqual(t.columns.map((c) => escaped(c.meta)));
-      const day = lang === 'hu' ? ['2.', '1.'] : ['2', '1'];
-      expect(columns.map((m) => [...(m[3] ?? '').matchAll(/<span class="num">([^<]*)<[/]span>/g)].map((n) => n[1]))).toEqual([[day[0]], [day[1]], []]);
+      // Only the digits: the ordinal's period stays in the sans, after the mono span.
+      expect(columns.map((m) => [...(m[3] ?? '').matchAll(/<span class="num">([^<]*)<[/]span>/g)].map((n) => n[1]))).toEqual([['2'], ['1'], []]);
+      if (lang === 'hu') expect(columns.map((m) => /<[/]span>([^<]*)$/.exec(m[3] ?? '')?.[1])).toEqual(['. nap', '. nap', undefined]);
     });
 
     it(`${lang}: keeps the two figures, the decimal separator set apart so it does not take a whole mono cell`, () => {
@@ -244,8 +245,9 @@ describe('the page around the demo', () => {
       expect(cases.map((m) => m[2])).toEqual(t.cases.map(() => escaped(t.label)));
       expect(cases.map((m) => m[3])).toEqual(t.cases.map((c) => escaped(c.did)));
       expect(cases.map((m) => textOf(m[4] ?? ''))).toEqual(t.cases.map((c) => escaped(c.meta)));
-      const day = lang === 'hu' ? ['3.', '6.', '9.'] : ['3', '6', '9'];
-      expect(cases.map((m) => [...(m[4] ?? '').matchAll(/<span class="num">([^<]*)<[/]span>/g)].map((n) => n[1]))).toEqual(day.map((d) => [d]));
+      // Only the digits: the ordinal's period stays in the sans, after the mono span.
+      expect(cases.map((m) => [...(m[4] ?? '').matchAll(/<span class="num">([^<]*)<[/]span>/g)].map((n) => n[1]))).toEqual([['3'], ['6'], ['9']]);
+      if (lang === 'hu') expect(cases.map((m) => /<[/]span>([^<]*)$/.exec(m[4] ?? '')?.[1])).toEqual(['. nap', '. nap', '. nap']);
     });
 
     it(`${lang}: has one link under the cases, to the demo, and none inside them`, () => {

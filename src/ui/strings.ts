@@ -989,7 +989,7 @@ const hu: Strings = {
     restartHint: 'Az Újrakezdés gomb visszavisz a 0. napra.',
   },
   footer: {
-    heading: 'Hogyan működik?',
+    heading: 'A demó mögött',
     modelHeading: 'Amit a modell csinál',
     model:
       'Két dolgot: elolvassa az ügyfél válaszát, és megmondja, milyen fajta (elfogadás, elutasítás, kérdés, ellenajánlat vagy nem egyértelmű), és megírja az emlékeztetők szövegét. Mást nem dönt el, és semmit nem küld el.',
@@ -1600,7 +1600,7 @@ const english: Strings = {
     restartHint: 'Start again takes you back to day 0.',
   },
   footer: {
-    heading: 'How it works',
+    heading: 'Behind the demo',
     modelHeading: 'What the model does',
     model:
       'Two things: it reads a customer’s reply and says what kind it is (acceptance, refusal, question, counter-offer or unclear), and it writes the words of the follow-ups and reminders. It decides nothing else and sends nothing.',

@@ -937,10 +937,11 @@ a.btn--primary:hover {
   padding-bottom: 0;
 }
 
+/* Prose: at most 60ch, the readability rule (design/DESIGN_SYSTEM.md). */
 .hints {
   display: grid;
   gap: var(--s-8);
-  max-width: 72ch;
+  max-width: 60ch;
   margin-top: var(--s-24);
   color: var(--soft);
   font-size: var(--t-17);

@@ -279,3 +279,34 @@ Examples, Why this and Contact, the navigation of seven sections, and the readab
 
 - **"can’t" in the English Q-23 quote** has the page's typographic apostrophe; the copy doc has a straight one.
 - **The Why this meta lines name the demo's labels by their words**, two of them in lower case as the copy writes them: "a pénz útja" / "the money path" and "reggeli összefoglaló" / "morning briefing" (the demo's headings are "A pénz útja", "Reggeli összefoglaló", "The money path", "Morning briefing"); "Mi megy magától?" / "What goes alone?" keeps its capital, as the demo writes it. **confirm**
+
+# Quality gate (landing redesign, 2026-11-27)
+
+The three fixes the Owner approved, then the measured gate on the built pages. Items marked **confirm** need the brain or the Owner.
+
+## Fixes
+
+- **Only the Demo day's digits are mono** in the meta lines ("A demóban: 2. nap", "Demóadat · 3. nap"): the ordinal's period stays in the sans, since in Plex Mono it took a whole digit cell and read "3 . nap". `monoNumbers` sets digits only; English ("day 3") is unchanged. The day hints ("1. nap:") are not meta lines and stay as they were.
+- **Footer heading** "A demó mögött" / "Behind the demo"; it no longer repeats the How it works nav label.
+- **Day hints at most 60ch**, still 17px; this settles the block 2 **confirm**. `design/a11y.mjs` now measures it (612px = 60ch at 1440; the old 72ch measured 734px and failed).
+
+## Measured
+
+`npm test` 52 files, 1268 tests; both typechecks clean; `npm run e2e` 199 actions, passed; `node design/a11y.mjs` 152 checks, passed.
+
+Lighthouse 13.6.0 (`npm run quality`, 3 runs, median by performance, no compression, simulated throttling):
+
+| Page | Form factor | Performance (runs) | Accessibility | Best practices | SEO | LCP | CLS | TBT |
+|---|---|---|---|---|---|---|---|---|
+| index.html | mobile | 79 (78, 79, 97) | 100 | 100 | 100 | 5.55 s | 0 | 115 ms |
+| index.html | desktop | 98 (98, 98, 98) | 100 | 100 | 100 | 0.87 s | 0 | 1 ms |
+| en.html | mobile | 80 (78, 80, 98) | 100 | 100 | 100 | 5.24 s | 0 | 106 ms |
+| en.html | desktop | 99 (99, 99, 99) | 100 | 100 | 100 | 1.00 s | 0 | 1 ms |
+
+**Mobile misses the target (performance 90, LCP under 2.5 s).** The cause, measured: `main.tsx` mounts with `createRoot`, which throws away the prerendered landing and builds it again. The hero (the LCP element: the `h1` in Hungarian, the lead in English) is then painted a second time, after the 572 KiB of JavaScript (uncompressed) has run. Probed the way Lighthouse traces (unthrottled, its 412px phone), the LCP entry belonged to React's new node in 6 of 6 runs, and in 5 of them it came after the first paint. Lantern (`LargestContentfulPaint.js`) reuses the first-paint estimate only when LCP equals FCP for a text paint. Otherwise it counts every script that ran before the LCP, so the bundle's download lands in the mobile LCP. The one fast run in each set (97, 98) is the run where LCP equalled FCP. The visitor does not see this: in Chromium on a slowed phone (150 ms, 1.6 Mbit/s, CPU x4), LCP is the prerendered hero at 1.42 to 1.48 s, and React's rebuild emits no new entry. It arrived with the prerender of 2026-11-26 (the gate before it, on 2026-11-24, measured mobile 98 and LCP 0.90 s). Checked beside the gate, in the scratchpad only: Lighthouse with `--gzip` brings mobile to 92 to 99 but LCP is still 2.69 to 2.91 s in the slow runs; with devtools throttling LCP equals FCP at 2.82 to 2.96 s, TBT 692 to 827 ms.
+
+**Not fixed: outside the landing's CSS, markup and page head.** Proposed: `hydrateRoot` in `main.tsx`, so React adopts the prerendered nodes instead of replacing them. That needs the prerender to match the client's first render exactly (today it renders with `interactive: false`, without the skip link, the theme switch and back to top), and the host to serve the build compressed. **confirm**
+
+SEO, checked on the built `index.html` and `en.html` and in the running page: one `h1` each; no skipped heading level (31 headings static, 36 running); `title`, `description`, `og:title`, `og:description` and `og:image` present; `lang` is `hu` and `en`. `og:image` is still relative (`./og-image.png`), the open point of the hardening slice.
+
+`npm run quality` rewrites the eight tracked reports `design/quality/lighthouse-{index,en}-{mobile,desktop}.report.{json,html}`; git does not ignore them.

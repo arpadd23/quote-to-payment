@@ -32,9 +32,12 @@ describe('fill', () => {
 });
 
 describe('monoNumbers', () => {
-  it('sets the Demo day of a fixed line in mono, a Hungarian ordinal with its period', () => {
-    expect(monoNumbers('A demóban: 2. nap')).toEqual(['A demóban: ', { mono: '2.' }, ' nap']);
+  it('sets the Demo day of a fixed line in mono, only its digits: a Hungarian ordinal’s period stays in the sans', () => {
+    // In Plex Mono the period takes a whole digit cell and reads "2 . nap".
+    expect(monoNumbers('A demóban: 2. nap')).toEqual(['A demóban: ', { mono: '2' }, '. nap']);
+    expect(monoNumbers('Demóadat · 13. nap')).toEqual(['Demóadat · ', { mono: '13' }, '. nap']);
     expect(monoNumbers('In the demo: day 12')).toEqual(['In the demo: day ', { mono: '12' }]);
+    expect(monoNumbers('Demo data, translated from Hungarian · day 3')).toEqual(['Demo data, translated from Hungarian · day ', { mono: '3' }]);
   });
 
   it('leaves a sentence’s own full stop after a number in the sans', () => {

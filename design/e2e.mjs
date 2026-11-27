@@ -627,7 +627,8 @@ async function landingSections() {
       check(where, at.cases.length === 3, `${at.cases.length} demo cases, not 3`);
       check(where, at.cases.every((c) => c.quote !== undefined && /^[„“].+”$/.test(c.quoteText)), 'a case has no blockquote with the customer’s words in quotation marks');
       check(where, at.cases.every((c) => meta.test(c.meta) && c.metaMono.length === 1), `meta lines: ${at.cases.map((c) => `${c.meta} [${c.metaMono.join()}]`).join('; ')}`);
-      check(where, JSON.stringify(at.cases.map((c) => c.metaMono[0])) === JSON.stringify(lang === 'hu' ? ['3.', '6.', '9.'] : ['3', '6', '9']), 'the cases are not days 3, 6 and 9 in order');
+      // Only the digits in mono: a Hungarian ordinal's period stays in the sans.
+      check(where, JSON.stringify(at.cases.map((c) => c.metaMono[0])) === JSON.stringify(['3', '6', '9']), `the cases' mono days are ${at.cases.map((c) => c.metaMono[0]).join(', ')}, not 3, 6 and 9 in order`);
       check(where, at.cases.every((c) => c.links === 0) && JSON.stringify(at.examplesLinks) === '["#demo"]', `links in Examples: ${at.examplesLinks.join(' ')}`);
       const [first, second, third] = at.cases;
       if (first && second && third) {

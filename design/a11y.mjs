@@ -362,7 +362,21 @@ async function landingReadability(page, label) {
       }
     }
     const sections = [...document.querySelectorAll('main > section:not(#demo)')].length;
-    return { checked, small, under17, inMuted, sections };
+    // The demo's day hints are prose: at most 60ch, measured as 60 zeros in the hints' own font.
+    const hints = document.querySelector('#demo .hints');
+    let hintsWidth = -1;
+    let sixtyCh = 0;
+    if (hints) {
+      const probe = document.createElement('span');
+      probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap';
+      probe.textContent = '0'.repeat(60);
+      hints.append(probe);
+      sixtyCh = probe.getBoundingClientRect().width;
+      probe.remove();
+      hintsWidth = hints.getBoundingClientRect().width;
+    }
+    const hintsSize = hints ? Number.parseFloat(getComputedStyle(hints).fontSize) : 0;
+    return { checked, small, under17, inMuted, sections, hintsWidth: Math.round(hintsWidth), sixtyCh: Math.round(sixtyCh), hintsSize };
   });
   record(
     `${label}: the whole landing (bar, ${found.sections} sections, the demo's introduction) has no text under 14px (${found.checked} texts)`,
@@ -371,6 +385,11 @@ async function landingReadability(page, label) {
   );
   record(`${label}: its reading text is at least 17px (the comparison table 16px); only labels, meta lines and sources are smaller`, found.under17.length === 0, found.under17.slice(0, 5).join('; '));
   record(`${label}: no explanation in --muted on the landing; only labels, meta lines and sources`, found.inMuted.length === 0, found.inMuted.slice(0, 5).join('; '));
+  record(
+    `${label}: the demo's day hints are 17px prose at most 60ch wide`,
+    found.hintsWidth > 0 && found.hintsWidth <= found.sixtyCh + 1 && found.hintsSize === 17,
+    `${found.hintsWidth}px wide, 60ch ${found.sixtyCh}px, ${found.hintsSize}px`,
+  );
 }
 
 /**
