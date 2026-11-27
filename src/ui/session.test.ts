@@ -2,6 +2,7 @@
 // says after each, and that nothing they do leaves the page stuck.
 
 import { describe, expect, it } from 'vitest';
+import { boundedWait } from '../core/test-wait';
 import { castLabels } from '../demo/cast-labels';
 import { startDemo, type Demo } from '../demo/driver';
 import { createSession, type Session, type SessionOptions } from './session';
@@ -31,6 +32,28 @@ function page(session: Session) {
 
 function waitingIds(session: Session) {
   return page(session).proposals.map((p) => p.id);
+}
+
+/**
+ * The bound for waiting on autoplay's pause, one microtask per turn. Before it pauses, autoplay
+ * decides and plays a day, and each await on the way takes a microtask: a few dozen turns
+ * today, so the bound leaves room for a day that awaits far more. Spinning through it takes
+ * milliseconds.
+ */
+const RELEASE_TURNS = 10_000;
+
+/**
+ * Waits, one microtask at a time, until autoplay pauses: it has called `wait` and pushed the
+ * release that lets it go on. Vitest's timeout never fires during a microtask spin, so only
+ * the bound stops a pause that never comes.
+ */
+function untilAutoplayPauses(releases: readonly (() => void)[]): Promise<void> {
+  return boundedWait({
+    waitingFor: 'autoplay to pause and hand over its release',
+    turns: RELEASE_TURNS,
+    until: () => releases.length > 0,
+    step: () => Promise.resolve(),
+  });
 }
 
 describe('the demo session', () => {
@@ -178,13 +201,11 @@ describe('the demo session', () => {
   it('pauses the play after the day it is on, and resumes from there', async () => {
     const releases: (() => void)[] = [];
     const session = await started({ wait: () => new Promise<void>((resolve) => releases.push(resolve)) });
+    const nextPause = () => untilAutoplayPauses(releases);
     /** Waits for autoplay's next pause, then lets it go on. */
     const step = async () => {
-      while (releases.length === 0) await Promise.resolve();
+      await nextPause();
       releases.shift()?.();
-    };
-    const nextPause = async () => {
-      while (releases.length === 0) await Promise.resolve();
     };
 
     session.togglePlay();
@@ -211,7 +232,7 @@ describe('the demo session', () => {
     const releases: (() => void)[] = [];
     const session = await started({ wait: () => new Promise<void>((resolve) => releases.push(resolve)) });
     session.togglePlay();
-    while (releases.length === 0) await Promise.resolve();
+    await untilAutoplayPauses(releases);
     const restarting = session.restart();
     for (const release of releases.splice(0)) release();
     await restarting;

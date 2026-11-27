@@ -25,7 +25,7 @@ import { spawn } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
-import { arrival, cardWith, cards, dayOf, hydration, nextDay, openPage, pageProblems, scrollSettled, SECTIONS, settle } from './browser.mjs';
+import { arrival, boundedWait, cardWith, cards, DAY_TURNS, dayOf, hydration, nextDay, openPage, pageProblems, scrollSettled, SECTIONS, settle } from './browser.mjs';
 import { root, serve } from './serve.mjs';
 
 const { server, origin, base } = await serve();
@@ -74,7 +74,8 @@ async function hungarianByHand() {
   check(where(0), (await cards(page).count()) === 0, 'the Promotion did not leave the list');
 
   const done = { edit: false, agreed: false, overpayment: false, escalation: false, accept: false };
-  while ((await dayOf(page)) < 21) {
+  /** The next day, then what the walk-through does with that day's Proposals. */
+  async function dayByHand() {
     await act(page, `hu next day from ${await dayOf(page)}`, () => nextDay(page));
     const day = await dayOf(page);
 
@@ -152,6 +153,7 @@ async function hungarianByHand() {
     const promote = await cardWith(page, /^Mehet magától[?]/);
     if (promote) await act(page, where(`${day}, promote`), () => promote.getByRole('button', { name: 'Mehet magától' }).click());
   }
+  await boundedWait({ waitingFor: 'the page to reach day 21 by hand', turns: DAY_TURNS, until: async () => (await dayOf(page)) >= 21, step: dayByHand });
 
   for (const [what, did] of Object.entries(done)) check('hu by hand', did, `never got to: ${what}`);
   check('hu day 21', await page.locator('#closing').isVisible(), 'no closing summary after day 21');
@@ -258,7 +260,8 @@ async function rapidClicks() {
     ['promote', /^Mehet magától[?]/, ['Maradjon jóváhagyásos', 'Mehet magától']],
   ];
   const used = { send: 0, reply: 0, escalate: 0, overpayment: 0, promote: 0 };
-  while ((await dayOf(page)) < 21) {
+  /** The next day by a double click, then that day's Decisions, edit and take-back by double clicks. */
+  async function dayByDoubleClicks() {
     const day = await dayOf(page);
     // Into the last day the button itself is replaced (by "Újrakezdés", beside a new sentence),
     // so the second click may land on text; before that the same button stays under the pointer.
@@ -306,6 +309,7 @@ async function rapidClicks() {
       }
     }
   }
+  await boundedWait({ waitingFor: 'the page to reach day 21 by double clicks', turns: DAY_TURNS, until: async () => (await dayOf(page)) >= 21, step: dayByDoubleClicks });
 
   // Start again twice in a row: one fresh run on day 0, working.
   await act(page, where('restart'), () => page.locator('.header__primary .btn').dblclick());

@@ -5,6 +5,7 @@ import type { Model } from '../core/index';
 import { cast } from '../demo/cast';
 import { castLabels } from '../demo/cast-labels';
 import { startDemo } from '../demo/driver';
+import { playToTheEnd } from '../demo/test-play';
 import { COMMITTED_RECORDINGS, demoModel } from '../model/index';
 import { emptyRecording, parseRecording } from '../model/recorded';
 import type { Recording } from '../model/recorded';
@@ -43,10 +44,7 @@ function footerText(lang: Language, source: ReturnType<typeof chooseModel>['sour
 async function playedOn(model: Model, decide: boolean) {
   const demo = await startDemo({ model, language: 'hu' });
   if (decide) await demo.decideAsCast();
-  while (!demo.isOver()) {
-    await demo.nextDay();
-    if (decide) await demo.decideAsCast();
-  }
+  await playToTheEnd(demo, decide ? () => demo.decideAsCast() : undefined);
   return demo.engine.ledger();
 }
 

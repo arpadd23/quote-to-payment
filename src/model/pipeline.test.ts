@@ -7,6 +7,7 @@ import { checkWording } from '../core/index';
 import type { Entry } from '../core/index';
 import { cast } from '../demo/cast';
 import { DEMO_LAST_DAY, startDemo } from '../demo/driver';
+import { playToTheEnd } from '../demo/test-play';
 import { EVAL_REPLIES_HU } from './eval-replies.hu';
 import { parseRecording, readingKey, recordedModel, wordingKey } from './recorded';
 import { buildRecording, castJobs, evalJobs, measure, newJournal, renderReport, runJobs } from './run';
@@ -71,11 +72,8 @@ describe('the recording pipeline, end to end with a fake model', () => {
         word: (request) => (asked.wordings.add(wordingKey(request)), replay.word(request)),
       },
     });
-    while (!demo.isOver()) {
-      await demo.decideAsCast();
-      await demo.nextDay();
-    }
     await demo.decideAsCast();
+    await playToTheEnd(demo, () => demo.decideAsCast());
 
     const entries: readonly Entry[] = demo.engine.ledger();
     expect(demo.engine.view().day).toBe(DEMO_LAST_DAY);

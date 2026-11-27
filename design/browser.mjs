@@ -5,6 +5,26 @@
 export const BAD_TEXT = /undefined|NaN|[[]object|[{][a-zA-Z]+[}]/;
 
 /**
+ * Runs `step` until `until` holds, at most `turns` times (coding standards, rule 7). Throws,
+ * naming what it waited for and the bound, when `until` still does not hold after the last
+ * turn. Both may be async: in the instruments they usually ask the page.
+ */
+export async function boundedWait({ waitingFor, turns, until, step }) {
+  // NaN or Infinity would never be reached, and the wait would run on unbounded.
+  if (!Number.isInteger(turns) || turns < 1) throw new Error(`a bounded wait needs a whole number of turns from 1, got ${turns}`);
+  for (let turn = 0; !(await until()); turn++) {
+    if (turn === turns) throw new Error(`gave up after ${turns} turns waiting for: ${waitingFor}`);
+    await step();
+  }
+}
+
+/**
+ * The bound for a wait whose every turn plays one day in the browser. The demo has 21 days
+ * after day 0; each turn takes real time, so the bound stays at little more than twice that.
+ */
+export const DAY_TURNS = 50;
+
+/**
  * Opens `file` under `base` in a fresh context. Every console error or warning, page error,
  * failed response and request that leaves `origin` is pushed onto `problems`.
  */
@@ -100,6 +120,16 @@ export async function nextDay(page) {
   await settle(page);
 }
 
+/** Presses "next day" until the page's day counter shows `day`; gives up after DAY_TURNS days. */
+export async function playTo(page, day) {
+  await boundedWait({
+    waitingFor: `the page's day counter to reach ${day}`,
+    turns: DAY_TURNS,
+    until: async () => (await dayOf(page)) >= day,
+    step: () => nextDay(page),
+  });
+}
+
 /** The visible Proposal cards, top to bottom. */
 export function cards(page) {
   return page.locator('.proposal-list > li:not(.is-leaving) > article[data-proposal]');
@@ -147,22 +177,29 @@ export async function arrival(page, id) {
   }, id);
 }
 
-/** Waits until the page stops scrolling (a smooth scroll has ended). */
+/**
+ * The bound for a scroll to settle, one animation frame or more per turn: ten seconds of frames
+ * at 60 a second. A smooth scroll down most of the phone page settled in about 100 turns.
+ */
+const SCROLL_TURNS = 600;
+
+/**
+ * Waits until the page stops scrolling (a smooth scroll has ended): the same scroll position
+ * on 10 checks in a row, each one after the page's next animation frame.
+ */
 export async function scrollSettled(page) {
-  await page.evaluate(
-    () =>
-      new Promise((resolve) => {
-        let last = -1;
-        let still = 0;
-        const tick = () => {
-          still = window.scrollY === last ? still + 1 : 0;
-          last = window.scrollY;
-          if (still >= 10) resolve(undefined);
-          else requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
-      }),
-  );
+  let last = -1;
+  let still = 0;
+  await boundedWait({
+    waitingFor: 'the page to stop scrolling (the same scroll position on 10 checks in a row)',
+    turns: SCROLL_TURNS,
+    until: () => still >= 10,
+    step: async () => {
+      const scrollY = await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve(window.scrollY))));
+      still = scrollY === last ? still + 1 : 0;
+      last = scrollY;
+    },
+  });
 }
 
 /** What is wrong with the page right now: sideways scroll, bad text, focus lost to the body. */

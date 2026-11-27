@@ -26,9 +26,13 @@ Today that module is `src/ui/strings.ts`. *Why:* the interface is Hungarian with
 
 Follow [design/DESIGN_SYSTEM.md](design/DESIGN_SYSTEM.md), "Readability rules": they are the single source and win over everything below them in that file. *Why:* the reader is a small-business owner who reads fast. *Checked by:* `design/a11y.mjs` (type sizes). *Not yet enforced:* the word and sentence budgets.
 
-## 7. Every wait loop in a test has an upper bound
+## 7. Every wait loop in a test or an instrument has an upper bound
 
-A loop that waits for a condition gives up after a fixed number of turns and fails the test. *Why:* an unbounded wait hangs the whole run instead of failing one test. *Source:* the Owner's decision of 2026-11-27. *Not yet enforced:* `src/ui/session.test.ts` still has three unbounded loops (183, 187, 214 on 2026-11-27).
+A loop that waits for a condition (a Demo day, the demo being over, a promise being released, the page's day counter, a scroll settling) gives up after a fixed number of turns and fails with a message that names what it waited for. Tests wait through `boundedWait` in `src/core/test-wait.ts`, which `advanceTo` in `src/core/test-fakes.ts` uses. The browser instruments wait through `boundedWait` in `design/browser.mjs`, which `playTo` and `scrollSettled` use. A loop that walks a finite input, such as the lexer in `src/ui/no-arithmetic.test.ts`, is not a wait. Production loops, such as the driver's play loop and the session's, are outside this rule. *Why:* an unbounded wait hangs the whole run instead of failing one test, and a wait that spins on microtasks is never stopped by Vitest's own timeout. *Source:* the Owner's decisions of 2026-11-27 (the rule, and that it covers the instruments too). *Checked by:* code review. This search finds the loops written as `while (` or `for (;;)`; the review also reads the change for a wait written another way, such as a callback that schedules itself again (as `scrollSettled` once did). Every wait goes through one of the two helpers:
+
+```
+git grep -n -F -e "while (" -e "for (;;)" -- "*.test.ts" "*.test.tsx" "src/*/test-*.ts" "design/*.mjs"
+```
 
 ## 8. Paths in scripts and docs use forward slashes
 

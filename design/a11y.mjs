@@ -11,7 +11,7 @@
 // design/quality/accessibility.md.
 
 import { chromium } from 'playwright';
-import { cardWith, dayOf, nextDay, openPage, pageProblems, settle } from './browser.mjs';
+import { cardWith, dayOf, nextDay, openPage, pageProblems, playTo, settle } from './browser.mjs';
 import { serve } from './serve.mjs';
 
 const { server, origin, base } = await serve();
@@ -162,7 +162,7 @@ async function keyboardOperation(page, label) {
   record(`${label}: focus lands on the next Proposal or the list heading after a Decision`, (await focused(page)) !== null, (await focused(page))?.name);
 
   // A reply with an agreed Amount, by keyboard: the disclosure, the field, the verdict.
-  while ((await dayOf(page)) < 9) await nextDay(page);
+  await playTo(page, 9);
   const counter = await cardWith(page, /reggelizőterem/);
   await press(counter.locator('summary'));
   const field = counter.getByLabel('Megegyezett nettó összeg');

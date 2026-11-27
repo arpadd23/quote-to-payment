@@ -10,7 +10,7 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
-import { cardWith, dayOf, nextDay, openPage, pageProblems, settle } from './browser.mjs';
+import { cardWith, nextDay, openPage, pageProblems, playTo, settle } from './browser.mjs';
 import { root, serve } from './serve.mjs';
 
 const out = join(root, 'design', 'screenshots');
@@ -56,10 +56,6 @@ async function captureElement(locator, name) {
   const path = join(out, `${name}.png`);
   await locator.screenshot({ path });
   saved.push(path);
-}
-
-async function playTo(page, day) {
-  while ((await dayOf(page)) < day) await nextDay(page);
 }
 
 const pages = { hu: 'index.html', en: 'en.html' };

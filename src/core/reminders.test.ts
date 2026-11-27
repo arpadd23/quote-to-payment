@@ -15,6 +15,7 @@ import {
   setup,
   signed,
 } from './test-fakes';
+import { boundedWait, DAY_TURNS } from './test-wait';
 
 const allRemindersAlone: readonly Category[] = ['reminder-1', 'reminder-2'];
 
@@ -38,14 +39,18 @@ function afterTheWins(engine: Engine) {
 }
 
 function reminderKeysByDay(sentOnDay: Record<number, string[]>, engine: Engine, mail: { sent: OutgoingMessage[] }) {
-  return async (until: number) => {
-    while (engine.view().day < until) {
-      const before = mail.sent.length;
-      await engine.advanceDay();
-      const sentThatDay = mail.sent.slice(before).map((m) => m.key);
-      if (sentThatDay.length > 0) sentOnDay[engine.view().day] = sentThatDay;
-    }
-  };
+  return (day: number) =>
+    boundedWait({
+      waitingFor: `the Demo day to reach ${day}`,
+      turns: DAY_TURNS,
+      until: () => engine.view().day >= day,
+      step: async () => {
+        const before = mail.sent.length;
+        await engine.advanceDay();
+        const sentThatDay = mail.sent.slice(before).map((m) => m.key);
+        if (sentThatDay.length > 0) sentOnDay[engine.view().day] = sentThatDay;
+      },
+    });
 }
 
 function waitingAbout(engine: Engine, invoiceId: string) {

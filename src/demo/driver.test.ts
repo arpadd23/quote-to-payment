@@ -1,11 +1,13 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Engine, Entry, InvoiceStatus, OutgoingMessage, QuoteStatus, View } from '../core/index';
 import { winsWithoutApprovedDecision } from '../core/test-fakes';
+import { boundedWait } from '../core/test-wait';
 import { cast } from './cast';
 import type { CastQuote, Covers } from './cast';
 import { castLabels } from './cast-labels';
 import { startDemo } from './driver';
 import type { Demo } from './driver';
+import { playToTheEnd } from './test-play';
 
 // The business rules from docs/BRIEF.md, restated so the checks do not lean on the engine's own.
 const CADENCE = [2, 5, 10];
@@ -101,6 +103,12 @@ function ft(amount: number): string {
 // ---------------------------------------------------------------------------------------------
 // Playing
 
+/**
+ * The bound for deciding, one at a time, the Proposals a visitor decides on one day: the Cast
+ * leaves only a handful waiting on any day.
+ */
+const DECISION_TURNS = 100;
+
 async function startedDemo(): Promise<Demo> {
   return startDemo({ model: castLabels(), language: 'hu' });
 }
@@ -109,10 +117,7 @@ async function startedDemo(): Promise<Demo> {
 async function fullStory(): Promise<Demo> {
   const demo = await startedDemo();
   await demo.decideAsCast();
-  while (!demo.isOver()) {
-    await demo.nextDay();
-    await demo.decideAsCast();
-  }
+  await playToTheEnd(demo, () => demo.decideAsCast());
   return demo;
 }
 
@@ -120,10 +125,7 @@ async function fullStory(): Promise<Demo> {
 async function playAs(visitor: (engine: Engine) => Promise<void>): Promise<Demo> {
   const demo = await startedDemo();
   await visitor(demo.engine);
-  while (!demo.isOver()) {
-    await demo.nextDay();
-    await visitor(demo.engine);
-  }
+  await playToTheEnd(demo, () => visitor(demo.engine));
   return demo;
 }
 
@@ -694,11 +696,16 @@ describe('a visitor who rejects every send and loses every Reply', () => {
   let day0: number;
   beforeAll(async () => {
     const demo = await playAs(async (engine) => {
-      for (;;) {
-        const p = engine.view().proposals.find((x) => x.status === 'waiting' && (x.kind === 'send' || x.kind === 'reply'));
-        if (p === undefined) return;
-        await engine.decide(p.id, p.kind === 'send' ? { kind: 'send', verdict: 'reject' } : { kind: 'reply', verdict: 'lose' });
-      }
+      const next = () => engine.view().proposals.find((x) => x.status === 'waiting' && (x.kind === 'send' || x.kind === 'reply'));
+      await boundedWait({
+        waitingFor: 'no send or reply Proposal left waiting',
+        turns: DECISION_TURNS,
+        until: () => next() === undefined,
+        step: async () => {
+          const p = next()!;
+          await engine.decide(p.id, p.kind === 'send' ? { kind: 'send', verdict: 'reject' } : { kind: 'reply', verdict: 'lose' });
+        },
+      });
     });
     run = runOf(demo);
     day0 = dayStartedSeq(run, 0);
@@ -757,7 +764,7 @@ describe('a visitor who never decides anything', () => {
   beforeAll(async () => {
     const demo = await startedDemo();
     atDay0 = demo.engine.view().proposals.filter((p) => p.status === 'waiting').length;
-    while (!demo.isOver()) await demo.nextDay();
+    await playToTheEnd(demo);
     run = runOf(demo);
     day0 = dayStartedSeq(run, 0);
   });
@@ -891,7 +898,7 @@ describe('the driver', () => {
     // Q-1's accept on day 0, since nothing wins it alone.
     const demo = await startDemo({ model: castLabels(tinyCast()), language: 'hu', cast: tinyCast(), lastDay: 3 });
     await demo.decideAsCast();
-    while (!demo.isOver()) await demo.nextDay();
+    await playToTheEnd(demo);
     const run = runOf(demo);
     const invoice = issuedEntry(run, 'Q-1');
     expect(invoice.grossAmount).toBe(127_000);

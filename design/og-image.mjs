@@ -5,7 +5,7 @@
 
 import { join } from 'node:path';
 import { chromium } from 'playwright';
-import { dayOf, nextDay, openPage, settle } from './browser.mjs';
+import { dayOf, openPage, playTo, settle } from './browser.mjs';
 import { root, serve } from './serve.mjs';
 
 /** A day with money arriving and decisions waiting: payments on the path, Proposals in the list. */
@@ -33,7 +33,7 @@ try {
     // Pausing finishes the step under way; settle waits until nothing plays or runs.
     await autoplay.click();
     await settle(page);
-    while ((await dayOf(page)) < DAY) await nextDay(page);
+    await playTo(page, DAY);
     await page.mouse.move(4, 620);
     await page.evaluate(() => {
       window.scrollTo(0, 0);

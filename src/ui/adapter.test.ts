@@ -6,6 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import { createEngine } from '../core/index';
 import type { Engine, Model, Proposal } from '../core/index';
+import { advanceTo } from '../core/test-fakes';
+import { boundedWait, DAY_TURNS } from '../core/test-wait';
 import { cast } from '../demo/cast';
 import { castLabels } from '../demo/cast-labels';
 import { DEMO_LAST_DAY, startDemo, type Demo } from '../demo/driver';
@@ -41,10 +43,15 @@ function inputOf(demo: Demo, lang: Language, seenThrough = 0, source: ModelOutpu
 /** Plays the story the Cast's way up to `day`: each morning the Cast's Approver decides first. */
 async function demoOn(day: number, lang: Language = 'hu'): Promise<Demo> {
   const demo = await startDemo({ model: castLabels(), language: lang });
-  while (demo.engine.view().day < day) {
-    await demo.decideAsCast();
-    await demo.nextDay();
-  }
+  await boundedWait({
+    waitingFor: `the demo to reach Demo day ${day}`,
+    turns: DAY_TURNS,
+    until: () => demo.engine.view().day >= day,
+    step: async () => {
+      await demo.decideAsCast();
+      await demo.nextDay();
+    },
+  });
   return demo;
 }
 
@@ -353,11 +360,8 @@ async function roughRun(): Promise<Engine> {
     return found.id;
   };
   const sendAbout = (about: string) => waiting((p) => p.kind === 'send' && p.about === about);
-  const until = async (day: number) => {
-    while (engine.view().day < day) await engine.advanceDay();
-  };
 
-  await until(2);
+  await advanceTo(engine, 2);
   await engine.decide(sendAbout('Q-B'), { kind: 'send', verdict: 'approve' });
   await engine.decide(waiting((p) => p.kind === 'promote'), { kind: 'promote', verdict: 'approve' });
   await engine.decide(sendAbout('Q-C'), { kind: 'send', verdict: 'reject' });
@@ -376,7 +380,7 @@ async function roughRun(): Promise<Engine> {
   await engine.receiveReply('Q-A', 'olvashatatlan');
   await engine.decide(waiting((p) => p.kind === 'reply' && p.quoteId === 'Q-A'), { kind: 'reply', verdict: 'win' });
   await engine.receiveReply('Q-B', 'nem');
-  await until(5);
+  await advanceTo(engine, 5);
   await engine.receiveReply('Q-D', 'igen');
   // An accept is won only by the Approver's Decision.
   await engine.decide(waiting((p) => p.kind === 'reply' && p.quoteId === 'Q-D'), { kind: 'reply', verdict: 'win' });
@@ -384,10 +388,10 @@ async function roughRun(): Promise<Engine> {
   const invoiceOf = (quoteId: string) => engine.view().invoices.find((i) => i.quoteId === quoteId)?.id ?? '';
   await engine.receivePayment(invoiceOf('Q-E'), 200_000);
   await engine.decide(waiting((p) => p.kind === 'overpayment'), { kind: 'overpayment', verdict: 'refund' });
-  await until(5 + 8 + 3);
+  await advanceTo(engine, 5 + 8 + 3);
   await engine.decide(sendAbout(invoiceOf('Q-A')), { kind: 'send', verdict: 'approve' });
   await engine.receivePayment(invoiceOf('Q-A'), 10_000);
-  await until(5 + 8 + 14);
+  await advanceTo(engine, 5 + 8 + 14);
   await engine.decide(waiting((p) => p.kind === 'escalate' && p.invoiceId === invoiceOf('Q-A')), {
     kind: 'escalate',
     verdict: 'write-off',
@@ -396,7 +400,7 @@ async function roughRun(): Promise<Engine> {
     kind: 'escalate',
     verdict: 'hand-over',
   });
-  await until(31);
+  await advanceTo(engine, 31);
   return engine;
 }
 
@@ -440,7 +444,7 @@ describe('a sent message on the timeline', () => {
     await engine.receiveReply('Q-1', 'igen');
     await engine.decide('P-1', { kind: 'reply', verdict: 'win' });
     await engine.completeJob('J-Q-1');
-    while (engine.view().day < 8 + 3) await engine.advanceDay();
+    await advanceTo(engine, 8 + 3);
 
     const page = pageData(roughInput(engine, RECORDED));
     const item = page.ledger.find((i): i is Extract<LedgerItem, { type: 'reminder-sent' }> => i.type === 'reminder-sent');

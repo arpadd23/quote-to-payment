@@ -18,6 +18,7 @@ import type {
   Wording,
   WordingRequest,
 } from './index';
+import { boundedWait, DAY_TURNS } from './test-wait';
 
 export interface RecordingMail extends Mail {
   readonly sent: OutgoingMessage[];
@@ -247,10 +248,14 @@ export function nb(text: string): string {
   return text.replaceAll('_', String.fromCharCode(160));
 }
 
+/** Advances the engine one Demo day at a time until it is on `day`; gives up after DAY_TURNS days. */
 export async function advanceTo(engine: Engine, day: number): Promise<void> {
-  while (engine.view().day < day) {
-    await engine.advanceDay();
-  }
+  await boundedWait({
+    waitingFor: `the Demo day to reach ${day}`,
+    turns: DAY_TURNS,
+    until: () => engine.view().day >= day,
+    step: () => engine.advanceDay(),
+  });
 }
 
 export function quote(id: string, overrides: { netAmount?: number; sentOn?: number; customer?: Customer; title?: string } = {}) {
