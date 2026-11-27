@@ -101,3 +101,33 @@ _Avoid_: Report, digest, dashboard
 **Demo day**:
 The current day inside the demo. The visitor moves it forward; nothing in the demo reads the real date.
 _Avoid_: Today, now, tick
+
+### Proof
+
+**Never-event**:
+A thing the system must never do, as listed in the Brief. Each has a test that would fail if it happened.
+_Avoid_: Invariant, guardrail, safety rule
+
+**Evaluation set**:
+A fixed set of made-up Replies, none of them in the Cast, each with its Label, kept to measure the model's Readings.
+_Avoid_: Test set, benchmark, dataset
+
+**Label**:
+The kind of Reading a Reply should get, written by the project's authors, not by a customer. Readings are scored against Labels.
+_Avoid_: Key, ground truth, expected answer
+
+**False accept**:
+A Reading of accept for a Reply whose Label is something else. A Reading of decline against another Label is a false decline.
+_Avoid_: False positive, misread
+
+**Recording**:
+The committed output of one real model run: the Reading or Wording for every request the demo can make, with the model, the date and the Prompt version. The page replays it.
+_Avoid_: Recorded run, snapshot, cache, fixtures
+
+**Prompt version**:
+A short fingerprint of the prompt texts. A Recording made under another Prompt version is stale.
+_Avoid_: Prompt hash, prompt id
+
+**Demo case**:
+On the landing page, one Reply from the Cast with what the system did with it, marked as demo data, in the place a testimonial would take.
+_Avoid_: Testimonial, review, quote card (a Quote is something else here)
