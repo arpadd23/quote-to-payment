@@ -93,7 +93,7 @@ Body HU: "Az MI átnézi a beérkező válaszokat, és eléd teszi a valószín�
 
 Sub-heading HU: "Amit a rendszer soha nem tesz – mindegyiket automatikus teszt védi." EN: "What the system never does – each one guarded by an automated test."
 
-A list of six (from the never-events in [BRIEF.md](BRIEF.md)):
+A list of seven (from the never-events in [BRIEF.md](BRIEF.md)):
 
 | HU | EN |
 |---|---|
@@ -103,6 +103,7 @@ A list of six (from the never-events in [BRIEF.md](BRIEF.md)):
 | Nem küld ki olyan szöveget, amelyben saját szám áll. | It never sends wording that contains a number of its own. |
 | Kedvezmény, visszautalás vagy leírás nem történik jóváhagyás nélkül. | No discount, refund or write-off happens without your approval. |
 | Az ügyfél levele nem tudja utasítani a rendszert. | A customer's email cannot instruct the system. |
+| Egy ajánlat sem lesz megnyert munkatársi jóváhagyás nélkül. | No quote is marked won without a staff member's approval. |
 
 Small print under the list HU: "A rendszert több mint ezer automatikus teszt ellenőrzi." EN: "More than a thousand automated tests check the system." (Do not put the exact count in the interface; it changes.)
 

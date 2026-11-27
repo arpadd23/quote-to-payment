@@ -161,6 +161,13 @@ describe('the landing copy', () => {
     expect(strings.en.landing.how.replies.body).toContain('you always confirm the yes');
   });
 
+  it('lists the seven never-events, the last one that no quote is won without a staff approval', () => {
+    expect(strings.hu.landing.how.never).toHaveLength(7);
+    expect(strings.en.landing.how.never).toHaveLength(7);
+    expect(strings.hu.landing.how.never[6]).toBe('Egy ajánlat sem lesz megnyert munkatársi jóváhagyás nélkül.');
+    expect(strings.en.landing.how.never[6]).toBe('No quote is marked won without a staff member’s approval.');
+  });
+
   it('keeps the provisional Getting started text in one group, ready to be replaced', () => {
     for (const lang of ['hu', 'en'] as const) {
       const t = strings[lang].landing.gettingStarted;

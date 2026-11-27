@@ -138,6 +138,16 @@ describe('the page around the demo', () => {
       expect(title).toBeGreaterThan(section.indexOf(escaped(t.columns[2].body)));
       expect(body).toBeLessThan(section.indexOf(`<h3 class="never__heading">${escaped(t.neverHeading)}</h3>`));
     });
+
+    it(`${lang}: shows all seven never-events in the never list, the approval of a won quote last`, () => {
+      const markup = page(lang);
+      const section = markup.slice(markup.indexOf('<section id="how-it-works"'), markup.indexOf('<section id="demo"'));
+      const list = section.slice(section.indexOf('<ul class="never__list">'), section.indexOf('</ul>', section.indexOf('<ul class="never__list">')));
+      const items = [...list.matchAll(/<li>([^<]*)<[/]li>/g)].map((m) => m[1]);
+      expect(items).toHaveLength(7);
+      const last = lang === 'hu' ? 'Egy ajánlat sem lesz megnyert munkatársi jóváhagyás nélkül.' : 'No quote is marked won without a staff member’s approval.';
+      expect(items[6]).toBe(escaped(last));
+    });
   }
 
   it('links the hero buttons, the why-us link and the contact button where the copy says', () => {

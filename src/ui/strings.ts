@@ -68,7 +68,7 @@ export interface LandingStrings {
     /** What happens to a customer's reply: likely orders shown, the yes always confirmed by the owner. */
     replies: TitledText;
     neverHeading: string;
-    never: readonly [string, string, string, string, string, string];
+    never: readonly [string, string, string, string, string, string, string];
     tests: string;
   };
   demo: {
@@ -506,6 +506,7 @@ const hu: Strings = {
         'Nem küld ki olyan szöveget, amelyben saját szám áll.',
         'Kedvezmény, visszautalás vagy leírás nem történik jóváhagyás nélkül.',
         'Az ügyfél levele nem tudja utasítani a rendszert.',
+        'Egy ajánlat sem lesz megnyert munkatársi jóváhagyás nélkül.',
       ],
       tests: 'A rendszert több mint ezer automatikus teszt ellenőrzi.',
     },
@@ -1085,6 +1086,7 @@ const english: Strings = {
         'It never sends wording that contains a number of its own.',
         'No discount, refund or write-off happens without your approval.',
         'A customer’s email cannot instruct the system.',
+        'No quote is marked won without a staff member’s approval.',
       ],
       tests: 'More than a thousand automated tests check the system.',
     },
