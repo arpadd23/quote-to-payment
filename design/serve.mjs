@@ -23,9 +23,10 @@ const TYPES = {
 /**
  * Starts the server on a free port; resolves to { server, origin, base }. `subPath` is where
  * the built folder is mounted: a path that starts and ends with a slash, `/` for the root.
- * `compress` gzips text files for a browser that asks, as a production host would.
+ * `compress` gzips text files for a browser that asks, as a production host would. `folder`
+ * is the built folder to serve, `dist` unless another build is checked.
  */
-export async function serve({ subPath = SUB_PATH, compress = false } = {}) {
+export async function serve({ subPath = SUB_PATH, compress = false, folder = dist } = {}) {
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
     if (!url.pathname.startsWith(subPath)) {
@@ -33,8 +34,8 @@ export async function serve({ subPath = SUB_PATH, compress = false } = {}) {
       return;
     }
     let path = decodeURIComponent(url.pathname.slice(subPath.length)) || 'index.html';
-    const file = normalize(join(dist, path));
-    if (!file.startsWith(dist)) {
+    const file = normalize(join(folder, path));
+    if (!file.startsWith(normalize(folder))) {
       response.writeHead(403).end();
       return;
     }

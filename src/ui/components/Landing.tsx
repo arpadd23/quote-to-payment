@@ -46,7 +46,6 @@ export function Hero({ lang }: { lang: Language }) {
   return (
     <section id={TOP_ID} className="hero" aria-labelledby="top-heading">
       <div className="wrap hero__inner">
-        <p className="hero__eyebrow">{t.eyebrow}</p>
         <h1 id="top-heading" className="hero__title" tabIndex={-1} data-section-heading="true">
           <HeadingText text={t.title} />
         </h1>
@@ -132,7 +131,7 @@ const ACTORS: readonly Actor[] = ['code', 'ai', 'you'];
 /**
  * Who does what at each station of the money path (design/DESIGN_SYSTEM.md, flow diagram
  * option A). The content is an ordered list of the stations, each naming the actor in every
- * node; from 1024px the stylesheet lays the nodes out in three lanes and hides the per-node
+ * node; from 1280px the stylesheet lays the nodes out in three lanes and hides the per-node
  * actor from view (the lane names it), keeping it for screen readers. The connectors and the
  * lane names are decoration, hidden from screen readers.
  */
@@ -244,7 +243,11 @@ export function DemoSection({ lang, children }: { lang: Language; children: Reac
       <ul className="hints">
         {t.hints.map((hint) => (
           <li key={hint.day}>
-            <strong className="hints__day">{hint.day}</strong> {hint.text}
+            {/* Only the digits in mono, like the meta lines: the period and the word stay in the sans. */}
+            <strong className="hints__day">
+              <Rich parts={monoNumbers(hint.day)} />
+            </strong>{' '}
+            {hint.text}
           </li>
         ))}
       </ul>

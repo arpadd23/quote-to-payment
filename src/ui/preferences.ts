@@ -5,6 +5,9 @@ export type Theme = 'dark' | 'light';
 
 export const THEME_KEY = 'theme';
 
+/** The theme the HTML ships with (data-theme on <html>), and the static page's theme switch. */
+export const DEFAULT_THEME: Theme = 'dark';
+
 /** The part of Storage this module uses, so tests can pass a fake. */
 export interface ThemeStorage {
   getItem(key: string): string | null;
@@ -14,9 +17,9 @@ export interface ThemeStorage {
 export function readTheme(storage: ThemeStorage | undefined): Theme {
   try {
     const stored = storage?.getItem(THEME_KEY);
-    return stored === 'light' ? 'light' : 'dark';
+    return stored === 'light' || stored === 'dark' ? stored : DEFAULT_THEME;
   } catch {
-    return 'dark';
+    return DEFAULT_THEME;
   }
 }
 

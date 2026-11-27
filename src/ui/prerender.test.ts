@@ -1,7 +1,10 @@
 /// <reference types="vite/client" />
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import enHtml from '../../en.html?raw';
 import indexHtml from '../../index.html?raw';
+import { Root } from './App';
 import { SECTION_IDS } from './landing';
 import { renderStaticPage } from './prerender';
 import { strings } from './strings';
@@ -44,12 +47,61 @@ describe('the static HTML the build writes into each page', () => {
       expect(html.split(strings[lang].page.noscript)).toHaveLength(2);
     });
 
-    it(`${lang}: leaves out what needs JavaScript: the theme switch, the skip link to the demo, the back-to-top button`, () => {
+    it(`${lang}: has what the running page shows first: the skip link, the theme switch at dark, the back-to-top button hidden`, () => {
       const html = renderStaticPage(lang);
-      expect(html).not.toContain('theme-switch');
-      expect(html).not.toContain('skip-link');
-      expect(html).not.toContain('back-to-top');
+      expect(html).toContain(`<a class="skip-link" href="#proposals-region">${strings[lang].page.skipToProposals}</a>`);
+      // Dark is the page's default; a stored light theme is read only once the page runs.
+      expect(html).toMatch(/<button type="button" role="switch" aria-checked="false" class="theme-switch">/);
+      expect(html).toMatch(/<a class="back-to-top" href="#top" hidden="">/);
       expect(html).toContain('class="lang-switch"');
+    });
+  }
+});
+
+describe('the static HTML and the running page', () => {
+  /**
+   * A browser that holds everything the page could read on its first render: a stored light
+   * theme, an address with a section, a scrolled page, a phone's media queries.
+   */
+  function withBrowser<T>(run: () => T): T {
+    const scope = globalThis as { window?: unknown };
+    const before = scope.window;
+    scope.window = {
+      localStorage: { getItem: () => 'light', setItem: () => undefined },
+      location: { hash: '#alternatives', pathname: '/en.html' },
+      matchMedia: () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }),
+      innerHeight: 844,
+      innerWidth: 390,
+      scrollY: 4000,
+      setTimeout: () => 0,
+      clearTimeout: () => undefined,
+      requestAnimationFrame: () => 0,
+      cancelAnimationFrame: () => undefined,
+    };
+    try {
+      return run();
+    } finally {
+      if (before === undefined) delete scope.window;
+      else scope.window = before;
+    }
+  }
+
+  for (const lang of ['hu', 'en'] as const) {
+    it(`${lang}: are the same markup on the running page's first render, whatever the browser holds, so React adopts the static nodes`, () => {
+      const html = renderStaticPage(lang);
+      const first = withBrowser(() => renderToString(createElement(Root, { lang })));
+      expect(first).toBe(html);
+    });
+  }
+
+  for (const [name, html] of [
+    ['index.html', indexHtml],
+    ['en.html', enHtml],
+  ] as const) {
+    it(`${name}: hides the theme switch and the skip link to the running demo when JavaScript is off, in the head, without a script`, () => {
+      const head = html.slice(0, html.indexOf('</head>'));
+      // !important: the stylesheet, which comes later, gives the switch a display of its own.
+      expect(head).toMatch(/<noscript><style>[.]theme-switch,[ ]*[.]skip-link[ ]*[{][ ]*display:[ ]*none[ ]*!important;?[ ]*[}]<[/]style><[/]noscript>/);
     });
   }
 });

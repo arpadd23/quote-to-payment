@@ -36,7 +36,6 @@ export interface LandingStrings {
   nav: Record<SectionId, string>;
   backToTop: string;
   hero: {
-    eyebrow: string;
     title: string;
     lead: string;
     primary: string;
@@ -447,7 +446,6 @@ const hu: Strings = {
     },
     backToTop: 'Vissza a tetejére',
     hero: {
-      eyebrow: 'Ajánlattól a befizetésig',
       title: 'Az árajánlat nem vész el, a lejárt számla nem marad szó nélkül.',
       lead:
         'Minden elküldött árajánlatra rákérdez, a késve fizetőket emlékezteti, és reggelente megmutatja, mi vár a döntésedre. Emlékeztető a nevedben csak akkor megy ki, ha engeded.',
@@ -1044,7 +1042,6 @@ const english: Strings = {
     },
     backToTop: 'Back to top',
     hero: {
-      eyebrow: 'From quote to payment',
       title: 'No quote slips away. No overdue invoice goes unchased.',
       lead:
         'It follows up every quote you send, reminds late payers, and each morning shows you what needs your decision. No reminder goes out in your name unless you let it.',

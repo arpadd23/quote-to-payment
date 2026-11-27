@@ -53,17 +53,17 @@ Each has tests that would fail if it happened, and the full three-week run check
 
 | What | Value | How |
 |---|---|---|
-| Automated tests | 1232 in 52 files, all passing | `npm test`, from PowerShell, 2026-11-27 |
+| Automated tests | 1275 in 52 files, all passing | `npm test`, from PowerShell, 2026-11-27 |
 | Never-events with their own tests | 7 of 7 | the table above |
 | Full-story run | 14 customers, 31 quotes, through day 21 | `src/demo/driver.test.ts` on `src/demo/cast.ts` |
 | Number guard on generated texts | 600 inserted violations, all rejected; 400 clean recombinations, all passed | `src/core/wording-guard.test.ts`, "generated Wordings" |
-| Browser test | passed, 175 page actions checked, every kind of action also double-clicked | `npm run e2e`, 2026-11-27 |
-| Lighthouse 13.6, Hungarian and English page | mobile: performance 98, accessibility 100, best practices 100, SEO 100, largest paint 0.9 s, layout shift 0; desktop: performance 100 | `npm run quality`, median of three runs on a local server without compression, 2026-11-24; reports in `design/quality/` |
-| Accessibility checks | 110 of 110 passed; lowest text contrast 6.50 in the dark theme and 5.09 in the light | `node design/a11y.mjs`, `node design/contrast.mjs`, 2026-11-27; method and limits in `design/quality/accessibility.md` |
+| Browser test | passed, 227 page actions checked, every kind of action also double-clicked; the browser adopts the static HTML without repainting it | `npm run e2e`, 2026-11-27 |
+| Lighthouse 13.6, Hungarian and English page | mobile: performance 98 (Hungarian) and 97 (English), accessibility 100, best practices 100, SEO 100, largest paint 1.2 s, layout shift 0; desktop: performance 100 | `npm run quality`, median of three runs on a local server without compression, 2026-11-27; reports in `design/quality/` |
+| Accessibility checks | 152 of 152 passed, the readability rules included (nothing under 14px, reading text at least 17px); lowest text contrast 6.50 in the dark theme and 5.09 in the light | `node design/a11y.mjs`, `node design/contrast.mjs`, 2026-11-27; method and limits in `design/quality/accessibility.md` |
 
 The full-story test plays the three weeks three ways (the demo's own decisions, a visitor who rejects everything, one who decides nothing) and checks that two runs give the same ledger. The browser test, `npm run e2e`, plays the built page in Chromium and fails on console errors, requests leaving the local server, sideways scrolling, lost values or keyboard focus, or an action that fires twice on a double click.
 
-Two limits on the page measurements. With compression switched on, one Lighthouse mobile run of the English page showed a largest paint of 2.51 s against a 2.5 s target, because the page replays the weeks before day 0 in the browser when it loads. And the accessibility checks ran in Chromium only: no screen reader was listened to, and Firefox and Safari were not tried.
+Two limits on the page measurements. Lighthouse ran without compression; the last run with compression was before the page was rebuilt, on 2026-11-24. And the accessibility checks ran in Chromium only: no screen reader was listened to, and Firefox and Safari were not tried.
 
 ### Model run
 

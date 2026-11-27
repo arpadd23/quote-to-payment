@@ -2,22 +2,31 @@
 // sub-path. Run with `npm run e2e` (builds first). It plays the three weeks as a visitor
 // would, then fails on any console error or warning, any request leaving the server, any
 // sideways page scroll, any lost value or raw slot in the page text, and any action after
-// which keyboard focus fell back to the page body. Then it double-clicks every kind of action
+// which keyboard focus fell back to the page body. It checks that React hydrates the static
+// HTML instead of painting it again (the hero's h1 is the node the static HTML had before the
+// bundle ran), in both languages and both themes, with no layout shift and no flash of the
+// wrong theme, once more on a development build, whose React reports any attribute that differs
+// between the static HTML and the first render. Then it double-clicks every kind of action
 // (each must happen once), reloads in the middle of a run, follows the language switch and
 // the back button, follows every link of the page's navigation bar and the back-to-top button
-// in both languages at desktop and phone width, checks the flow diagram of How it works at five
-// widths (an ordered list of the stations, every node naming its actor for a screen reader, three
-// lanes from 1024px and one vertical list below, no mono, no sideways scroll), checks Examples,
-// Why this and Contact at seven widths from 360 to 1920 (three demo cases as blockquotes with
-// their meta lines and the layout of each, the four reasons' layout, the contact button to the
-// portfolio site, no sideways scroll), opens the pages with JavaScript off (the page still reads
-// and its links still jump), and serves the same folder at the server root and under a second
-// sub-path.
+// in both languages at desktop and phone width, checks at the very end of the page that the
+// back-to-top button covers no link and no text of the footer at five widths, checks the flow
+// diagram of How it works at eight widths (an ordered list of the stations, every node naming its
+// actor for a screen reader, three lanes from 1280px and one vertical list below at the full
+// content width, a legend that never leaves one item alone on a line, no mono, no sideways
+// scroll), checks the problem's figures, Examples, Why this and Contact at seven widths from 360
+// to 1920 (the two figures in a row of their own from 768px with their captions in --soft, three
+// demo cases as blockquotes with their meta lines and the layout of each, the four reasons'
+// layout, the contact button to the portfolio site, no sideways scroll), opens the pages with
+// JavaScript off (the page still reads and its links still jump, and nothing that needs
+// JavaScript shows), and serves the same folder at the server root and under a second sub-path.
 
-import { readFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { chromium } from 'playwright';
-import { arrival, cardWith, cards, dayOf, nextDay, openPage, pageProblems, scrollSettled, SECTIONS, settle } from './browser.mjs';
-import { serve } from './serve.mjs';
+import { arrival, cardWith, cards, dayOf, hydration, nextDay, openPage, pageProblems, scrollSettled, SECTIONS, settle } from './browser.mjs';
+import { root, serve } from './serve.mjs';
 
 const { server, origin, base } = await serve();
 const browser = await chromium.launch();
@@ -477,6 +486,108 @@ async function landingNavigation() {
   await arrived.context.close();
 }
 
+// ---- Hydration: React adopts the static HTML ------------------------------------------------------
+
+/** The page hydrated in place, in the theme the visitor stored, with no layout shift (CLS shows 0). */
+async function checkHydration(page, where, theme) {
+  const at = await hydration(page);
+  check(where, at.captured, 'the static h1 was not caught before the bundle ran');
+  check(where, at.sameNode && at.adopted, 'the hero h1 is not the static node: React painted the page again instead of hydrating it');
+  check(where, at.theme === theme, `the page's theme is ${at.theme}, not the stored ${theme}`);
+  check(where, at.switchChecked === String(theme === 'light'), `the theme switch says aria-checked=${at.switchChecked} in the ${theme} theme`);
+  check(where, at.layoutShift < 0.001, `layout shift ${at.layoutShift}, which Lighthouse would not show as 0`);
+}
+
+/** Runs a command of ours (shell: npx is a .cmd on Windows), resolving when it succeeds. */
+function run(command, env = {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, { shell: true, stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, ...env } });
+    child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`${command} exited with ${code}`))));
+  });
+}
+
+async function hydrationPass() {
+  const files = [
+    ['index.html', 'hu'],
+    ['en.html', 'en'],
+  ];
+  for (const [file, lang] of files) {
+    for (const theme of ['dark', 'light']) {
+      for (const width of [390, 1440]) {
+        const where = `hydration ${lang} ${theme} ${width}`;
+        const { page, context } = await openPage(browser, { base, origin, file, width, height: width < 768 ? 844 : 900, theme, problems });
+        await checkHydration(page, where, theme);
+        steps.push(where);
+        await context.close();
+      }
+    }
+  }
+  // The production build adopts a node whose attributes differ from the first render without a
+  // word; React's development build says so on the console, which openPage counts as a problem.
+  const folder = join(root, 'node_modules', '.cache', 'e2e-development-build');
+  await run(`npx vite build --mode development --outDir "${folder}" --emptyOutDir --logLevel error`, { NODE_ENV: 'development' });
+  const bundles = readdirSync(join(folder, 'assets')).filter((name) => name.endsWith('.js'));
+  const development = bundles.some((name) => readFileSync(join(folder, 'assets', name), 'utf8').includes('Download the React DevTools'));
+  check('hydration development build', development, 'the development build does not carry React’s development bundle');
+  const dev = await serve({ folder });
+  try {
+    for (const [file, lang] of files) {
+      for (const theme of ['dark', 'light']) {
+        const where = `hydration development ${lang} ${theme}`;
+        const { page, context } = await openPage(browser, { base: dev.base, origin: dev.origin, file, width: 1440, theme, problems });
+        await checkHydration(page, where, theme);
+        steps.push(where);
+        await context.close();
+      }
+    }
+  } finally {
+    dev.server.close();
+  }
+}
+
+// ---- The end of the page: back to top beside the footer ------------------------------------------
+
+/** Scrolled to the very end: what of the footer (links, lines of text) the back-to-top button's box covers. */
+async function coveredByBackToTop(page) {
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.locator('.back-to-top').waitFor({ state: 'visible', timeout: 3000 });
+  return page.evaluate(() => {
+    const button = document.querySelector('.back-to-top').getBoundingClientRect();
+    const hits = (r) => r.width > 0 && r.height > 0 && r.right > button.left && r.left < button.right && r.bottom > button.top && r.top < button.bottom;
+    const footer = document.querySelector('footer');
+    const covered = [];
+    for (const link of footer.querySelectorAll('a')) {
+      if ([...link.getClientRects()].some(hits)) covered.push(`link "${link.textContent.trim()}"`);
+    }
+    const walker = document.createTreeWalker(footer, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.textContent.trim() === '') continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      if ([...range.getClientRects()].some(hits)) covered.push(`text "${node.textContent.trim().slice(0, 40)}"`);
+    }
+    const end = document.documentElement.scrollHeight - window.innerHeight;
+    return { atEnd: Math.abs(window.scrollY - end) <= 2, covered };
+  });
+}
+
+async function backToTopAtTheEnd() {
+  for (const [file, lang] of [
+    ['index.html', 'hu'],
+    ['en.html', 'en'],
+  ]) {
+    for (const width of [360, 768, 1024, 1440, 1920]) {
+      const where = `back to top at the end ${lang} ${width}`;
+      const { page, context } = await openPage(browser, { base, origin, file, width, height: width < 768 ? 844 : 900, problems });
+      const at = await coveredByBackToTop(page);
+      check(where, at.atEnd, 'the page did not scroll to its end');
+      check(where, at.covered.length === 0, `the button covers ${at.covered.join(', ')}`);
+      steps.push(where);
+      await context.close();
+    }
+  }
+}
+
 // ---- How it works: the flow diagram ------------------------------------------------------------
 
 /** What the flow diagram is at this width: its stations, nodes, layout and what a reader gets. */
@@ -504,6 +615,12 @@ async function flowState(page) {
     const tops = stops.map((stop) => Math.round(stop.getBoundingClientRect().top));
     const fonts = [...(section?.querySelectorAll('.flow, .flow *, .flow__legend, .flow__legend *') ?? [])].map((el) => getComputedStyle(el).fontFamily);
     const paid = flow?.querySelector('.flow__stop--paid .flow__name');
+    // The content box of the section, inside the gutters.
+    const inner = section?.querySelector('.landing__inner');
+    const innerBox = inner?.getBoundingClientRect();
+    const innerStyle = inner ? getComputedStyle(inner) : undefined;
+    const contentRight = innerBox ? innerBox.right - Number.parseFloat(innerStyle.paddingRight) : 0;
+    const legendTops = [...(section?.querySelectorAll('.flow__legend > .flow__key') ?? [])].map((key) => Math.round(key.getBoundingClientRect().top));
     const probe = document.createElement('span');
     probe.style.color = 'var(--central-ink)';
     document.body.append(probe);
@@ -525,13 +642,32 @@ async function flowState(page) {
       paidBorder: paid ? getComputedStyle(paid).borderTopColor : '',
       centralInk,
       overflow: flow ? flow.scrollWidth - flow.clientWidth : -1,
+      contentRight: Math.round(contentRight),
+      nodeRights: [...(flow?.querySelectorAll('.flow__act') ?? [])].map((node) => Math.round(node.getBoundingClientRect().right)),
+      legendTops,
     };
   });
 }
 
+/** The legend's lines: how many keys share each line, top to bottom. */
+function legendLines(tops) {
+  const lines = new Map();
+  for (const top of tops) lines.set(top, (lines.get(top) ?? 0) + 1);
+  return [...lines.values()];
+}
+
 async function flowDiagram() {
   for (const file of ['index.html', 'en.html']) {
-    for (const [width, layout] of [[1440, 'horizontal'], [1024, 'horizontal'], [1023, 'vertical'], [390, 'vertical'], [360, 'vertical']]) {
+    for (const [width, layout] of [
+      [1920, 'horizontal'],
+      [1440, 'horizontal'],
+      [1280, 'horizontal'],
+      [1279, 'vertical'],
+      [1024, 'vertical'],
+      [768, 'vertical'],
+      [390, 'vertical'],
+      [360, 'vertical'],
+    ]) {
       const where = `flow ${file} ${width}`;
       const { page, context } = await openPage(browser, { base, origin, file, width, height: width < 768 ? 844 : 900, problems });
       for (const problem of await pageProblems(page)) fail(where, problem);
@@ -546,14 +682,18 @@ async function flowDiagram() {
       check(where, at.demoStations === 0, 'How it works uses the demo money path’s .station class');
       check(where, at.paidBorder === at.centralInk, `the paid node's border is ${at.paidBorder}, not --central-ink ${at.centralInk}`);
       check(where, at.overflow <= 0, `the diagram scrolls sideways by ${at.overflow}px`);
+      // One line for all three keys, or one key per line: never one alone under a full line.
+      const lines = legendLines(at.legendTops);
+      check(where, at.legendTops.length === 3 && (lines.length === 1 || lines.every((n) => n === 1)), `the legend's lines hold ${lines.join(', ')} keys`);
       if (layout === 'horizontal') {
-        check(where, at.horizontal, 'the stations are not in one row from 1024px');
+        check(where, at.horizontal, 'the stations are not in one row from 1280px');
         check(where, at.lanesShown === 3, `${at.lanesShown} lane names shown, not 3`);
         check(where, at.nodes.every((node) => !node.visible), 'a node shows its actor although its lane names it');
       } else {
-        check(where, at.vertical, 'the stations are not one vertical list below 1024px');
+        check(where, at.vertical, 'the stations are not one vertical list below 1280px');
         check(where, at.lanesShown === 0, `${at.lanesShown} lane names shown in the vertical list`);
         check(where, at.nodes.every((node) => node.visible), 'a node in the vertical list does not show its actor');
+        check(where, at.nodeRights.every((right) => Math.abs(right - at.contentRight) <= 1), `the nodes end at ${[...new Set(at.nodeRights)].join(', ')}px, the content at ${at.contentRight}px`);
       }
       // What a screen reader gets: the list of stations, each node with its actor's name in it.
       const tree = await page.locator('#how-it-works ol.flow__stations').ariaSnapshot();
@@ -597,7 +737,24 @@ async function sectionsState(page) {
     });
     const columns = [...document.querySelectorAll('#why-us ul.cols.cols--four > li.col')].map((col) => ({ box: box(col), meta: box(col.querySelector('.col__meta')) }));
     const contact = document.getElementById('contact');
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--soft)';
+    document.body.append(probe);
+    const soft = getComputedStyle(probe).color;
+    probe.remove();
+    const stats = document.querySelector('#problem ul.stats');
+    const problemInner = document.querySelector('#problem .landing__inner');
+    const problemBox = problemInner.getBoundingClientRect();
+    const problemStyle = getComputedStyle(problemInner);
     return {
+      figures: {
+        items: [...(stats?.querySelectorAll(':scope > li.stat') ?? [])].map((stat) => box(stat)),
+        columns: stats ? getComputedStyle(stats).gridTemplateColumns.split(' ').filter((track) => track !== '').length : 0,
+        left: Math.round(problemBox.left + Number.parseFloat(problemStyle.paddingLeft)),
+        right: Math.round(problemBox.right - Number.parseFloat(problemStyle.paddingRight)),
+        captionColours: [...document.querySelectorAll('#problem .stat__caption')].map((caption) => getComputedStyle(caption).color),
+        soft,
+      },
       content,
       cases,
       examplesLinks: [...document.querySelectorAll('#examples a')].map((a) => a.getAttribute('href')),
@@ -621,6 +778,22 @@ async function landingSections() {
       const { page, context } = await openPage(browser, { base, origin, file, width, height: width < 768 ? 844 : 900, problems });
       for (const problem of await pageProblems(page)) fail(where, problem);
       const at = await sectionsState(page);
+
+      // The problem's two figures: their captions explain, so --soft; from 768px a row of two of their own.
+      const figures = at.figures;
+      check(where, figures.items.length === 2, `${figures.items.length} figures, not 2`);
+      check(where, figures.captionColours.length === 2 && figures.captionColours.every((colour) => colour === figures.soft), `the figure captions are ${figures.captionColours.join(', ')}, not --soft ${figures.soft}`);
+      const [one, two] = figures.items;
+      if (one && two) {
+        if (width >= 768) {
+          check(where, figures.columns === 2, `the figures sit on a grid of ${figures.columns} columns, not a row of two`);
+          check(where, one.top === two.top && two.left >= one.right, 'the two figures are not side by side');
+          check(where, near(one.left, figures.left) && near(two.right, figures.right), `the figures run from ${one.left} to ${two.right}px, the content from ${figures.left} to ${figures.right}px`);
+          check(where, near(one.width, two.width), `the figures are ${one.width} and ${two.width}px wide`);
+        } else {
+          check(where, two.top >= one.bottom && one.left === two.left, 'the figures are not stacked below 768px');
+        }
+      }
 
       // Three demo cases, each the customer's words in a blockquote and a meta line with its day in mono.
       const meta = lang === 'hu' ? /^Demóadat · [0-9]+[.] nap$/ : /^Demo data, translated from Hungarian · day [0-9]+$/;
@@ -702,8 +875,18 @@ async function withoutJavaScript() {
           heroTitle: document.querySelector('h1')?.innerText ?? '',
           demo: document.querySelectorAll('.header__day-number').length,
           links: document.querySelectorAll('.site-nav__link').length,
+          // What needs JavaScript is in the static HTML (the running page's first render) but not shown.
+          needsScript: [...document.querySelectorAll('.theme-switch, .skip-link, .back-to-top')]
+            .filter((el) => el.getClientRects().length > 0)
+            .map((el) => el.className),
+          parts: ['.theme-switch', '.skip-link', '.back-to-top'].filter((selector) => document.querySelector(selector) !== null).length,
         };
       });
+      check(where, shown.parts === 3 && shown.needsScript.length === 0, `shown without JavaScript: ${shown.needsScript.join(', ') || 'none'}; ${shown.parts} of 3 in the HTML`);
+      // Tab from the top of the page lands on the brand, not on the skip link to a demo that is not there.
+      await page.keyboard.press('Tab');
+      const firstStop = await page.evaluate(() => document.activeElement?.className ?? '');
+      check(where, firstStop === 'site-header__brand', `the first Tab stop without JavaScript is "${firstStop}"`);
       // The page reads without JavaScript; in the demo's place, the one sentence.
       check(where, shown.text === sentence && shown.visible, `the demo's place says "${shown.text}"`);
       check(where, shown.inDemo, 'the sentence is not in the demo section');
@@ -753,7 +936,9 @@ try {
   await phonePass();
   await rapidClicks();
   await navigation();
+  await hydrationPass();
   await landingNavigation();
+  await backToTopAtTheEnd();
   await flowDiagram();
   await landingSections();
   await withoutJavaScript();
@@ -771,5 +956,5 @@ if (problems.length > 0) {
   for (const problem of problems) console.log(`  ${problem}`);
   process.exitCode = 1;
 } else {
-  console.log('E2E PASSED: no console errors or warnings, no outside requests, no sideways scroll, no lost values, focus kept after every action (except where a double click’s second click lands on plain text), every double click acted once.');
+  console.log('E2E PASSED: the static HTML hydrated in place, no console errors or warnings, no outside requests, no sideways scroll, no lost values, focus kept after every action (except where a double click’s second click lands on plain text), every double click acted once.');
 }

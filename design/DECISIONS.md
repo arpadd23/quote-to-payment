@@ -310,3 +310,44 @@ Lighthouse 13.6.0 (`npm run quality`, 3 runs, median by performance, no compress
 SEO, checked on the built `index.html` and `en.html` and in the running page: one `h1` each; no skipped heading level (31 headings static, 36 running); `title`, `description`, `og:title`, `og:description` and `og:image` present; `lang` is `hu` and `en`. `og:image` is still relative (`./og-image.png`), the open point of the hardening slice.
 
 `npm run quality` rewrites the eight tracked reports `design/quality/lighthouse-{index,en}-{mobile,desktop}.report.{json,html}`; git does not ignore them.
+
+# Final slice (landing redesign, 2026-11-27)
+
+The mobile load fix the quality gate proposed, and the six design fixes from its critique. This supersedes the 2026-11-26 line "the running page replaces it with the same markup", the hardening slice's "Two fonts preloaded: Plex Sans 400 and 600", and the quality gate's "The day hints are not meta lines and stay as they were".
+
+## Hydration
+
+- **The static HTML is the running page's own first render.** `Root` (`App.tsx`) is the one element both use: `prerender.tsx` renders it with `renderToString` (its markers between adjacent texts are what hydration matches; `renderToStaticMarkup` cannot be hydrated), and `main.tsx` hands it to `hydrateRoot`, so React adopts the nodes the visitor already sees instead of painting the page again. `LandingPage` lost its `interactive` switch: the static HTML now has the skip link, the theme switch and the back-to-top button (with `hidden`), like the first render.
+- **The first render reads nothing from the browser.** It renders the default theme (the switch unchecked) and, in the demo's place, the no-JavaScript sentence in a `noscript`. After mount (effects): the stored theme reaches the switch; the demo slot shows the loading line, then the demo; the measured bar height (`--nav-h`), the active section, back to top and `data-demo-view` follow as before. The theme attribute on `<html>` is still set before the first paint by `public/theme-init.js`, and the switch's knob now also follows that attribute in CSS, so a light-theme visitor sees neither a dark flash nor a knob that jumps when the page starts. `prerender.test.ts` renders the first pass again with a browser that holds a stored light theme, a section address and a scrolled page, and expects the same markup.
+- **The demo is not a separate island.** It renders after mount in the same tree. Nothing of it is in the static HTML except the `noscript`, so there is nothing of it to hydrate, and its behaviour is unchanged. A second root would have split the theme and the page position between two trees for no gain.
+- **Without JavaScript** the head hides the theme switch and the skip link (`<noscript><style>`, inline style is allowed by the policy; `!important`, since the stylesheet after it gives the switch a display of its own). Back to top keeps its `hidden`.
+- **Fixed on the way:** `demoReady` was `page !== null`, but the session's page is `undefined` until the demo starts, so it was true from the first render. With hydration, the session's updates (rendered at sync priority through `useSyncExternalStore`) came before the mount's, and a visitor arriving at `en.html#alternatives` was scrolled before the demo grew above the section. It is now "mounted and the page exists"; e2e's arrival check caught it.
+- **Checked in the browser** (`design/e2e.mjs`): the hero's `h1` is caught by a MutationObserver as the parser inserts it, before the bundle runs, and after hydration it must be the same node, owned by React, in both languages, both themes, at 390 and 1440, with layout shift under 0.001. The same four pages again on a development build (`NODE_ENV=development`), whose React reports on the console any attribute that differs between the static HTML and the first render, which the production build adopts in silence. Proved by building once with `createRoot`: the check saw a new `h1`.
+
+## Fonts
+
+- **Preloaded: Plex Sans 400 and 500** (was 400 and 600). Since block 1 the hero title, the section headings and the navigation are 500; 600 sets only the brand on the first screen. Measured: with the eyebrow gone the problem section starts at the fold of a 900px-high window, its heading wraps to two lines in the metric-matched fallback and to one in Plex 500, so the font's arrival moved the column row into view: layout shift 0.003 at 1440 by 900, 0.005 at 1280 by 900, 0.006 at 1350 by 940 (Lighthouse's desktop window). With 500 preloaded: 0 in 8 of 8 loads at each, and at 390, 412, 768, 1024 and 1920.
+
+## Design fixes
+
+1. **Day hints:** only the digits mono (`monoNumbers`), "nap:", "Day" and the punctuation in the sans at 500, the mono's one weight.
+2. **Back to top at the end of the page:** the footer keeps the button's room under its last row (its distance from the bottom, `max(44px, 2.75rem)` for its height, plus 16px). `--back-to-top-bottom` and `--back-to-top-room` in `landing.css`. Checked in e2e at 360, 768, 1024, 1440 and 1920 in both languages: scrolled to the end, the button's box meets no link and no line of text in the footer.
+3. **Flow diagram horizontal from 1280px** (80em); the e2e flow check now runs at 1920, 1440, 1280, 1279, 1024, 768, 390 and 360.
+4. **How it works below 1280px:** the vertical list's nodes run to the full content width (the 40rem cap is gone; at 768 they ended 64px short); the legend is one key per line below 1280px and one line of three from 1280px. e2e checks both: never one key alone under a full line.
+5. **Problem figures:** captions in `--soft`; from 768px a row of two of their own, split by a hairline with the column row's 32px each side.
+6. **Hero eyebrow removed:** the string, the markup, the style and the a11y label selector. The title opens the hero; the brand stays in the bar.
+
+## Measured
+
+`npm test` 52 files, 1275 tests; both typechecks clean; `npm run e2e` 227 actions, passed; `node design/a11y.mjs` 152 checks, passed.
+
+Lighthouse 13.6.0 (`npm run quality`, 3 runs, median by performance, no compression, simulated throttling; each run's value in brackets, in run order):
+
+| Page | Form factor | Performance (runs) | Accessibility | Best practices | SEO | LCP (runs) | CLS | TBT (runs) |
+|---|---|---|---|---|---|---|---|---|
+| index.html | mobile | 98 (96, 99, 98) | 100 | 100 | 100 | 1.21 s (1.20, 1.21, 1.21) | 0 | 151 ms (201, 133, 151) |
+| index.html | desktop | 100 (100, 98, 100) | 100 | 100 | 100 | 0.28 s (0.28, 0.87, 0.28) | 0 | 5 ms (5, 5, 3) |
+| en.html | mobile | 97 (97, 99, 97) | 100 | 100 | 100 | 1.20 s (1.20, 1.20, 1.20) | 0 | 185 ms (196, 122, 185) |
+| en.html | desktop | 100 (100, 98, 100) | 100 | 100 | 100 | 0.28 s (0.28, 0.87, 0.28) | 0 | 14 ms (14, 4, 4) |
+
+Mobile was 79 and 80 with LCP 5.55 and 5.24 s at the quality gate. `quality.mjs` now prints TBT and each run's LCP and TBT. Without compression, as before; the host compresses.

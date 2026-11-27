@@ -7,8 +7,9 @@
 // Each page and form factor is run N times (default 3); the run with the median performance
 // score is kept as design/quality/lighthouse-<page>-<form factor>[-<label>].report.{json,html}
 // and the others are deleted. `--gzip` serves text files compressed, as a production host
-// would. Prints a summary table; exits 1 if mobile performance is under 90, LCP is 2.5 s or
-// more, or CLS is 0.1 or more on any page.
+// would. Prints a summary table (the median run's values, each run's in brackets in the order
+// they ran); exits 1 if mobile performance is under 90, LCP is 2.5 s or more, or CLS is 0.1 or
+// more on any page.
 
 import { spawn } from 'node:child_process';
 import { mkdir, readFile, rename, rm } from 'node:fs/promises';
@@ -59,8 +60,16 @@ try {
         const runPath = `${path}-run${run}`;
         await lighthouse(base + page, formFactor, runPath);
         const report = JSON.parse(await readFile(`${runPath}.report.json`, 'utf8'));
-        measured.push({ runPath, report, performance: report.categories.performance.score });
+        measured.push({
+          runPath,
+          report,
+          performance: report.categories.performance.score,
+          lcpMs: Math.round(report.audits['largest-contentful-paint']?.numericValue ?? Number.NaN),
+          tbtMs: Math.round(report.audits['total-blocking-time']?.numericValue ?? Number.NaN),
+        });
       }
+      // The runs in the order they ran, for the table; then sorted to find the median.
+      const inOrder = [...measured];
       measured.sort((a, b) => a.performance - b.performance);
       const median = measured[Math.floor(measured.length / 2)];
       for (const { runPath } of measured) {
@@ -76,12 +85,15 @@ try {
         page,
         formFactor,
         performance: score('performance'),
-        performanceRuns: measured.map((m) => Math.round(m.performance * 100)),
+        performanceRuns: inOrder.map((m) => Math.round(m.performance * 100)),
         accessibility: score('accessibility'),
         bestPractices: score('best-practices'),
         seo: score('seo'),
         lcpMs: Math.round(audit('largest-contentful-paint')),
+        lcpRuns: inOrder.map((m) => m.lcpMs),
         cls: Number(audit('cumulative-layout-shift').toFixed(3)),
+        tbtMs: Math.round(audit('total-blocking-time')),
+        tbtRuns: inOrder.map((m) => m.tbtMs),
         transferKiB: Math.round(audit('total-byte-weight') / 1024),
         report: `design/quality/${name}.report.html`,
       };
@@ -98,10 +110,13 @@ try {
 
 console.log(`${runs} runs each, ${compress ? 'gzip' : 'no compression'}; the median run by performance score is kept.`);
 console.log('');
-console.log('| Page | Form factor | Performance | Accessibility | Best practices | SEO | LCP | CLS | Transfer |');
-console.log('|---|---|---|---|---|---|---|---|---|');
+const seconds = (ms) => (ms / 1000).toFixed(2);
+console.log('| Page | Form factor | Performance (runs) | Accessibility | Best practices | SEO | LCP (runs) | CLS | TBT (runs) | Transfer |');
+console.log('|---|---|---|---|---|---|---|---|---|---|');
 for (const r of rows) {
-  console.log(`| ${r.page} | ${r.formFactor} | ${r.performance} (runs ${r.performanceRuns.join(', ')}) | ${r.accessibility} | ${r.bestPractices} | ${r.seo} | ${(r.lcpMs / 1000).toFixed(2)} s | ${r.cls} | ${r.transferKiB} KiB |`);
+  console.log(
+    `| ${r.page} | ${r.formFactor} | ${r.performance} (${r.performanceRuns.join(', ')}) | ${r.accessibility} | ${r.bestPractices} | ${r.seo} | ${seconds(r.lcpMs)} s (${r.lcpRuns.map(seconds).join(', ')}) | ${r.cls} | ${r.tbtMs} ms (${r.tbtRuns.join(', ')}) | ${r.transferKiB} KiB |`,
+  );
 }
 console.log('');
 for (const r of rows) console.log(`${r.page} ${r.formFactor}: below 0.9: ${r.belowNinety.length ? r.belowNinety.join(', ') : 'none'}; report ${r.report}`);

@@ -143,7 +143,7 @@ function Showcase() {
         </div>
       </Block>
 
-      <Block title="Page navigation bar" note="Above the first section (nothing current); reading the alternatives; as the static HTML writes it, without the theme switch.">
+      <Block title="Page navigation bar" note="Above the first section (nothing current); reading the alternatives; without the theme switch, as a visitor without JavaScript sees it (the page's head hides it).">
         <SiteHeader lang={lang} active={null} languageHref={{ hu: '#', en: '#' }} theme={{ value: theme, onChange: changeTheme }} />
         <SiteHeader lang={lang} active="alternatives" languageHref={{ hu: '#', en: '#' }} theme={{ value: theme, onChange: changeTheme }} />
         <SiteHeader lang={lang} active="demo" languageHref={{ hu: '#', en: '#' }} />
@@ -159,11 +159,11 @@ function Showcase() {
         <Hero lang={lang} />
       </Block>
 
-      <Block title="The problem" note="A column row: three columns split by hairlines (stacked below 768px), each with its demo day; then two survey figures, each linked to its source.">
+      <Block title="The problem" note="A column row: three columns split by hairlines (stacked below 768px), each with its demo day; then two survey figures, a row of two of their own from 768px, each linked to its source.">
         <ProblemSection lang={lang} />
       </Block>
 
-      <Block title="How it works" note="The flow diagram: three lanes across the money path's five stations from 1024px, one vertical list below, every node naming its actor; then the never list.">
+      <Block title="How it works" note="The flow diagram: three lanes across the money path's five stations from 1280px, one vertical list at the full content width below, every node naming its actor; then the never list.">
         <HowSection lang={lang} />
       </Block>
 

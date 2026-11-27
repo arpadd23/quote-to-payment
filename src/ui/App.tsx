@@ -1,8 +1,14 @@
 // The demo page, wired: the session runs the engine and the driver, the adapter turns what
 // they say into props, and this component only routes the visitor's actions and keeps their
 // place on the page (focus) when the thing they pressed goes away.
+//
+// The build writes this component's first render into index.html and en.html as static HTML
+// (src/ui/prerender.tsx), and main.tsx hydrates it: React adopts those nodes instead of painting
+// the page again. So the first render reads nothing from the browser. The stored theme and the
+// demo itself come in once the page runs (the effect below); the theme attribute on <html> is
+// set before the first paint by public/theme-init.js, so nothing changes colour then.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { StrictMode, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { startDemo } from '../demo/driver';
 import type { ProposalItem } from './components/Proposals';
 import { DemoPage } from './components/DemoPage';
@@ -11,7 +17,7 @@ import { InlineError } from './components/Proposals';
 import { ALL_QUOTES } from './ledger-view';
 import type { Category, Language, Verdict } from './model';
 import { chooseModel } from './model-source';
-import { applyTheme, browserStorage, readTheme, saveTheme, type Theme } from './preferences';
+import { applyTheme, browserStorage, DEFAULT_THEME, readTheme, saveTheme, type Theme } from './preferences';
 import { createSession, type Session } from './session';
 import { LANGUAGE_HREF, PORTFOLIO_URL } from './site';
 import { strings } from './strings';
@@ -33,14 +39,30 @@ function browserSession(lang: Language): Session {
   });
 }
 
+/** The page as main.tsx hydrates it and src/ui/prerender.tsx writes it: one element, so the two cannot drift. */
+export function Root({ lang }: { lang: Language }) {
+  return (
+    <StrictMode>
+      <App lang={lang} />
+    </StrictMode>
+  );
+}
+
 export function App({ lang }: { lang: Language }) {
   const session = useMemo(() => browserSession(lang), [lang]);
   const source = useMemo(() => chooseModel(lang).source, [lang]);
   const state = useSyncExternalStore(session.subscribe, session.state, session.state);
-  const [theme, setTheme] = useState<Theme>(() => readTheme(browserStorage()));
+  // The static HTML's theme and no demo on the first render; the browser's own after mount.
+  const [theme, setTheme] = useState<Theme>(DEFAULT_THEME);
+  const [mounted, setMounted] = useState(false);
   const [filter, setFilter] = useState(ALL_QUOTES);
   const focusAfter = useRef<FocusAfter | null>(null);
   const t = strings[lang];
+
+  useEffect(() => {
+    setTheme(readTheme(browserStorage()));
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     void session.start();
@@ -75,7 +97,6 @@ export function App({ lang }: { lang: Language }) {
   const around = (demo: ReactNode) => (
     <LandingPage
       lang={lang}
-      interactive
       languageHref={LANGUAGE_HREF}
       theme={{
         value: theme,
@@ -86,11 +107,22 @@ export function App({ lang }: { lang: Language }) {
         },
       }}
       demo={demo}
-      demoReady={page !== null}
+      // The demo is in its slot only after mount and once the session has a page (undefined
+      // before that). The session's updates can render before the mount's, so both count.
+      demoReady={mounted && page !== undefined}
       source={source}
       portfolioUrl={PORTFOLIO_URL}
     />
   );
+  // What the static HTML has in the demo's place: a visitor without JavaScript reads that the
+  // demo needs it; with JavaScript a noscript shows nothing, and the demo follows after mount.
+  if (!mounted) {
+    return around(
+      <noscript>
+        <p className="noscript">{t.page.noscript}</p>
+      </noscript>,
+    );
+  }
   if (!page) {
     return around(
       <div className="wrap boot">

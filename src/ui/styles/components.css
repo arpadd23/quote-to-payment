@@ -214,7 +214,10 @@
   background: var(--soft);
 }
 
-.theme-switch[aria-checked='true'] .theme-switch__knob {
+/* By the page's theme too: public/theme-init.js sets it before the first paint, while the
+   switch's own state follows once the page runs, so the knob never jumps on load. */
+.theme-switch[aria-checked='true'] .theme-switch__knob,
+:root[data-theme='light'] .theme-switch__knob {
   left: 21px;
 }
 

@@ -15,6 +15,7 @@ export async function openPage(browser, { base, origin, file, width, height = 90
       window.localStorage.setItem('theme', value);
     } catch {}
   }, theme);
+  await context.addInitScript(watchHydration);
   const page = await context.newPage();
   const label = `${file} ${width} ${theme}`;
   page.on('console', (message) => {
@@ -31,6 +32,47 @@ export async function openPage(browser, { base, origin, file, width, height = 90
   await page.waitForSelector('.header__day-number');
   await page.evaluate(() => document.fonts.ready);
   return { page, context, label };
+}
+
+/**
+ * Runs in the page before any of its scripts: keeps the hero's h1 from the static HTML as the
+ * parser inserts it, before the bundle runs, and adds up every layout shift (as CLS does).
+ */
+function watchHydration() {
+  window.__layoutShift = 0;
+  try {
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.__layoutShift += entry.value;
+    }).observe({ type: 'layout-shift', buffered: true });
+  } catch {}
+  const observer = new MutationObserver(() => {
+    const h1 = document.querySelector('#root h1');
+    if (!h1) return;
+    window.__staticH1 = h1;
+    // React marks the nodes it owns with keys of its own; none yet, so this is the static node.
+    window.__staticH1HadReact = Object.keys(h1).some((key) => key.startsWith('__react'));
+    observer.disconnect();
+  });
+  observer.observe(document, { childList: true, subtree: true });
+}
+
+/**
+ * Whether React hydrated the static HTML instead of painting the page again: the hero's h1 is
+ * the node the static HTML had before the bundle ran, now owned by React. Also the layout
+ * shift so far and the theme switch's state against the page's theme.
+ */
+export async function hydration(page) {
+  return page.evaluate(() => {
+    const h1 = document.querySelector('#root h1');
+    return {
+      captured: window.__staticH1 !== undefined && window.__staticH1HadReact === false,
+      sameNode: h1 !== null && h1 === window.__staticH1,
+      adopted: h1 !== null && Object.keys(h1).some((key) => key.startsWith('__reactFiber')),
+      layoutShift: window.__layoutShift ?? Number.NaN,
+      theme: document.documentElement.getAttribute('data-theme'),
+      switchChecked: document.querySelector('.theme-switch')?.getAttribute('aria-checked') ?? null,
+    };
+  });
 }
 
 /** Waits until no command runs and the list has closed up after a Decision. */

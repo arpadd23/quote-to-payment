@@ -51,17 +51,17 @@ Mindegyikhez tartoznak tesztek, amelyek elbuknának, ha megtörténne, a teljes 
 
 | Mi | Érték | A mérés módja |
 |---|---|---|
-| Automatikus tesztek | 1232 teszt 52 fájlban, mind sikeres | `npm test`, PowerShellből, 2026-11-27 |
+| Automatikus tesztek | 1275 teszt 52 fájlban, mind sikeres | `npm test`, PowerShellből, 2026-11-27 |
 | Tiltott események saját tesztekkel | 7-ből 7 | a fenti táblázat |
 | Teljes lefutás | 14 ügyfél, 31 árajánlat, a 21. napig | `src/demo/driver.test.ts` a `src/demo/cast.ts` adataival |
 | Számellenőrzés generált szövegeken | 600 beszúrt tiltott elem, mind visszadobva; 400 újrakevert tiszta szöveg, mind átengedve | `src/core/wording-guard.test.ts`, „generated Wordings” |
-| Böngészős teszt | sikeres, 175 ellenőrzött művelet az oldalon, minden műveletfajta dupla kattintással is | `npm run e2e`, 2026-11-27 |
-| Lighthouse 13.6, a magyar és az angol oldalon | mobilon: teljesítmény 98, akadálymentesség 100, bevált gyakorlatok 100, SEO 100, legnagyobb tartalom megjelenése 0,9 mp, elrendezés-elmozdulás 0; asztali nézetben: teljesítmény 100 | `npm run quality`, három futás mediánja helyi szerveren, tömörítés nélkül, 2026-11-24; a jelentések a `design/quality/` mappában |
-| Akadálymentességi ellenőrzések | 110-ből 110 sikeres; a legkisebb szövegkontraszt sötét módban 6,50, világos módban 5,09 | `node design/a11y.mjs`, `node design/contrast.mjs`, 2026-11-27; a módszer és a korlátok: `design/quality/accessibility.md` |
+| Böngészős teszt | sikeres, 227 ellenőrzött művelet az oldalon, minden műveletfajta dupla kattintással is; a statikus HTML-t a böngésző újrarajzolás nélkül veszi át | `npm run e2e`, 2026-11-27 |
+| Lighthouse 13.6, a magyar és az angol oldalon | mobilon: teljesítmény 98 (magyar) és 97 (angol), akadálymentesség 100, bevált gyakorlatok 100, SEO 100, legnagyobb tartalom megjelenése 1,2 mp, elrendezés-elmozdulás 0; asztali nézetben: teljesítmény 100 | `npm run quality`, három futás mediánja helyi szerveren, tömörítés nélkül, 2026-11-27; a jelentések a `design/quality/` mappában |
+| Akadálymentességi ellenőrzések | 152-ből 152 sikeres, köztük az olvashatósági szabályok (legalább 14 px, az olvasószöveg legalább 17 px); a legkisebb szövegkontraszt sötét módban 6,50, világos módban 5,09 | `node design/a11y.mjs`, `node design/contrast.mjs`, 2026-11-27; a módszer és a korlátok: `design/quality/accessibility.md` |
 
 A teljes lefutás tesztje háromféleképpen játssza le a három hetet (a demó saját döntéseivel, egy mindent elutasító és egy semmiről nem döntő látogatóval), és azt is ellenőrzi, hogy két lefutás ugyanazt a főkönyvet adja. A böngészős teszt (`npm run e2e`) Chromiumban játssza végig az elkészült oldalt, és elbukik konzolhibán, a helyi szerveren kívülre induló kérésen, vízszintes görgetésen, eltűnő adaton, elvesző billentyűzetfókuszon, és azon is, ha egy művelet dupla kattintásra kétszer fut le.
 
-Az oldal méréseinek két korlátja van. Bekapcsolt tömörítéssel az angol oldal egyik mobilos Lighthouse-futása 2,51 mp-et mért a legnagyobb tartalom megjelenésére a 2,5 mp-es célhoz képest, mert az oldal betöltéskor a böngészőben játssza le a 0. nap előtti heteket. Az akadálymentességi ellenőrzések csak Chromiumban futottak: képernyőolvasóval senki nem hallgatta meg az oldalt, Firefoxban és Safariban pedig nem volt kipróbálva.
+Az oldal méréseinek két korlátja van. A Lighthouse tömörítés nélkül futott; tömörítéssel utoljára az oldal átépítése előtt, 2026-11-24-én mértünk. Az akadálymentességi ellenőrzések csak Chromiumban futottak: képernyőolvasóval senki nem hallgatta meg az oldalt, Firefoxban és Safariban pedig nem volt kipróbálva.
 
 ### A modell futtatása
 

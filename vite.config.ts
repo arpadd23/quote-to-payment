@@ -9,8 +9,9 @@ const EMPTY_ROOT = '<div id="root"></div>';
 
 // The page around the demo is written into index.html and en.html as static HTML, so a
 // visitor without JavaScript can read it and follow its links, and the first paint needs no
-// script. src/ui/prerender.tsx renders it with React on the build machine; the page bundle
-// never includes it. The running page replaces it with the same markup and the demo.
+// script. src/ui/prerender.tsx renders the running page's own first render with React on the
+// build machine; the page bundle never includes it. The running page hydrates that HTML
+// (React adopts its nodes) and adds the demo after mount.
 function prerenderLanding(): Plugin {
   return {
     name: 'prerender-landing',

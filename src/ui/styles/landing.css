@@ -242,15 +242,9 @@
   padding-bottom: calc(var(--section-rhythm) / 2);
 }
 
-.hero__eyebrow {
-  color: var(--muted);
-  font-size: var(--t-15);
-  font-weight: 500;
-}
-
+/* The title opens the hero: the brand is already in the bar right above it. */
 .hero__title {
   max-width: 17em;
-  margin-top: var(--s-16);
   font-size: var(--t-display);
   font-weight: 500;
   line-height: 1.04;
@@ -417,7 +411,7 @@ a.btn--primary:hover {
 }
 
 /* The two sourced figures: what companies report, large, with the source under each. From
-   768px they stand on the column row's grid, each under a column's text. */
+   768px a row of two of their own, split by a hairline like the column row above them. */
 .stats {
   display: grid;
   gap: var(--s-48);
@@ -435,9 +429,11 @@ a.btn--primary:hover {
   margin-inline: -0.17em;
 }
 
+/* It explains the figure, so --soft, like the column bodies. */
 .stat__caption {
   max-width: 36ch;
   margin-top: var(--s-16);
+  color: var(--soft);
   font-size: var(--t-17);
   line-height: 1.5;
   text-wrap: pretty;
@@ -451,20 +447,25 @@ a.btn--primary:hover {
 
 @media (min-width: 48em) {
   .stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0;
   }
 
-  /* The column row's padding, and its hairline's pixel, so each figure starts where a column's
-     text does. */
+  /* The column row's padding, 32px each side of the hairline. */
   .stat {
     padding: 0 var(--s-32);
-    border-left: 1px solid transparent;
   }
 
   .stat:first-child {
     padding-left: 0;
-    border-left: 0;
+  }
+
+  .stat:last-child {
+    padding-right: 0;
+  }
+
+  .stat + .stat {
+    border-left: var(--hairline);
   }
 }
 
@@ -474,12 +475,8 @@ a.btn--primary:hover {
   margin-top: var(--head-gap);
 }
 
-/* Below 1024px one vertical list: a line runs down past a marker per station, and every node
-   names its actor. */
-
-.flow__stations {
-  max-width: 40rem;
-}
+/* Below 1280px one vertical list at the full content width: a line runs down past a marker per
+   station, and every node names its actor. */
 
 .flow__stop {
   position: relative;
@@ -594,10 +591,11 @@ a.btn--primary:hover {
   display: none;
 }
 
-/* From 1024px three lanes across the five stations (option A). The grid's rows: the station
-   names, then for each actor a lane name on a hairline and the lane's nodes. Five columns
-   leave too little room per station below 1024px. */
-@media (min-width: 64em) {
+/* From 1280px three lanes across the five stations (option A). The grid's rows: the station
+   names, then for each actor a lane name on a hairline and the lane's nodes. Below 1280px five
+   columns leave too little room per station: at 1024 three names wrapped and the nodes ran to
+   four lines. */
+@media (min-width: 80em) {
   /* Five stations of one width with the gap between them. The gap belongs to the column before
      it, so the connector after a station runs to the next one inside its own box. */
   .flow {
@@ -617,7 +615,6 @@ a.btn--primary:hover {
     grid-row: 1 / -1;
     grid-template-columns: subgrid;
     grid-template-rows: subgrid;
-    max-width: none;
   }
 
   .flow__stop {
@@ -729,15 +726,22 @@ a.btn--primary:hover {
   }
 }
 
-/* The key, in words, under the diagram. */
+/* The key, in words, under the diagram: one key per line below 1280px, the three on one line
+   beside the lanes, so a key never stands alone under a full line. */
 .flow__legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-12) var(--s-48);
+  display: grid;
+  gap: var(--s-12);
   margin-top: var(--s-48);
   color: var(--soft);
   font-size: var(--t-17);
   line-height: 1.5;
+}
+
+@media (min-width: 80em) {
+  .flow__legend {
+    display: flex;
+    gap: var(--s-12) var(--s-48);
+  }
 }
 
 .flow__key {
@@ -948,11 +952,10 @@ a.btn--primary:hover {
   line-height: 1.6;
 }
 
-/* A Demo day, in the mono of the day counter above the demo. */
+/* A Demo day: its digits in the mono of the day counter above the demo (.num), the period, the
+   colon and the word in the sans, at the mono's one weight. */
 .hints__day {
-  font-family: var(--font-mono);
   font-weight: 500;
-  font-size: 0.93em;
   color: var(--text);
 }
 
@@ -1117,10 +1120,17 @@ a.btn--primary:hover {
 
 /* ---- Back to top -------------------------------------------------------------------------- */
 
+:root {
+  /* The button's distance from the bottom of the screen, and the room it takes there: its 44px,
+     or more where the visitor's text size makes it taller. */
+  --back-to-top-bottom: var(--s-24);
+  --back-to-top-room: calc(var(--back-to-top-bottom) + max(44px, 2.75rem));
+}
+
 .back-to-top {
   position: fixed;
   right: var(--gutter);
-  bottom: var(--s-24);
+  bottom: var(--back-to-top-bottom);
   z-index: 6;
   display: inline-flex;
   align-items: center;
@@ -1142,11 +1152,17 @@ a.btn--primary:hover {
 
 /* On a phone, above the demo's bottom bar while that shows. */
 @media (max-width: 47.999em) {
-  .back-to-top {
-    bottom: var(--s-16);
+  :root {
+    --back-to-top-bottom: var(--s-16);
   }
 
   :root[data-demo-view='in'] .back-to-top {
     bottom: calc(84px + env(safe-area-inset-bottom, 0px));
   }
+}
+
+/* At the end of the page the button stands over the footer's last row: the footer keeps the
+   button's room and 16px more under its text, so the button covers no link and no line there. */
+.footer {
+  padding-bottom: calc(var(--back-to-top-room) + var(--s-16));
 }

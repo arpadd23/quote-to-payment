@@ -1,7 +1,8 @@
 // The whole page: the sticky navigation bar, the sections around the demo, the demo in its
-// section, the footer, and the back-to-top button. The same component writes the static HTML
-// at build time (interactive: false) and runs the page; only the running page measures where
-// the visitor is and handles the in-page links.
+// section, the footer, and the back-to-top button. Its first render is also the static HTML the
+// build writes (src/ui/prerender.tsx), which the running page hydrates, so everything that
+// depends on the browser (where the visitor is, the bar's height, the back-to-top button
+// showing) is measured in effects, after mount.
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
@@ -35,14 +36,8 @@ import { BackToTop, SiteHeader } from './SiteNav';
 
 export interface LandingPageProps {
   lang: Language;
-  /**
-   * False for the static HTML written at build time, which a visitor without JavaScript reads:
-   * no skip link (its target is the running demo) and no back-to-top button (it needs the
-   * scroll position). The section links work either way.
-   */
-  interactive: boolean;
   languageHref: Readonly<Record<Language, string>>;
-  /** The theme switch, which needs JavaScript. */
+  /** The theme switch. Without JavaScript the page's head hides it (index.html, en.html). */
   theme?: { value: Theme; onChange: (theme: Theme) => void };
   /** What sits in the demo's section: the running demo, or the sentence that it needs JavaScript. */
   demo: ReactNode;
@@ -57,16 +52,15 @@ export interface LandingPageProps {
 export function LandingPage(props: LandingPageProps) {
   const { lang } = props;
   const t = strings[lang];
-  const position = usePagePosition(props.interactive);
-  useInPageLinks(props.interactive, position.request);
-  useArrivalHash(props.interactive && props.demoReady === true);
+  const position = usePagePosition();
+  useInPageLinks(position.request);
+  useArrivalHash(props.demoReady === true);
   return (
     <>
-      {props.interactive ? (
-        <a className="skip-link" href="#proposals-region">
-          {t.page.skipToProposals}
-        </a>
-      ) : null}
+      {/* Its target is the running demo; without JavaScript the page's head hides it. */}
+      <a className="skip-link" href="#proposals-region">
+        {t.page.skipToProposals}
+      </a>
       <SiteHeader lang={lang} active={position.active} languageHref={props.languageHref} {...(props.theme ? { theme: props.theme } : {})} />
       <main>
         <Hero lang={lang} />
@@ -84,7 +78,8 @@ export function LandingPage(props: LandingPageProps) {
         portfolioUrl={props.portfolioUrl}
         {...(props.repoUrl ? { repoUrl: props.repoUrl } : {})}
       />
-      {props.interactive ? <BackToTop lang={lang} shown={position.backToTop} /> : null}
+      {/* Hidden until the visitor has scrolled; without JavaScript it stays hidden. */}
+      <BackToTop lang={lang} shown={position.backToTop} />
     </>
   );
 }
@@ -102,14 +97,13 @@ interface PagePosition {
  * `data-demo-view` on <html>, which the phone's bottom bar follows). Also keeps `--nav-h`, the
  * bar's height, for the stylesheet's scroll margins.
  */
-function usePagePosition(enabled: boolean): PagePosition {
+function usePagePosition(): PagePosition {
   const [active, setActive] = useState<SectionId | null>(null);
   const [backToTop, setBackToTop] = useState(false);
   const requested = useRef<SectionId | undefined>(undefined);
   const measureRef = useRef<() => void>(() => undefined);
 
   useEffect(() => {
-    if (!enabled) return;
     const initial = window.location.hash.slice(1);
     if (isLandingTarget(initial) && initial !== TOP_ID) requested.current = initial;
     const root = document.documentElement;
@@ -164,7 +158,7 @@ function usePagePosition(enabled: boolean): PagePosition {
       resized?.disconnect();
       delete root.dataset['demoView'];
     };
-  }, [enabled]);
+  }, []);
 
   return {
     active,
@@ -187,11 +181,10 @@ function prefersReducedMotion(): boolean {
  * under reduced motion; the address shows the section; focus moves to the section's heading,
  * so the next Tab continues from there. Without JavaScript the same links jump natively.
  */
-function useInPageLinks(enabled: boolean, request: (id: SectionId | undefined) => void) {
+function useInPageLinks(request: (id: SectionId | undefined) => void) {
   const requestRef = useRef(request);
   requestRef.current = request;
   useEffect(() => {
-    if (!enabled) return;
     const onClick = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = event.target instanceof Element ? event.target.closest('a[href^="#"]') : null;
@@ -205,7 +198,7 @@ function useInPageLinks(enabled: boolean, request: (id: SectionId | undefined) =
     };
     document.addEventListener('click', onClick);
     return () => document.removeEventListener('click', onClick);
-  }, [enabled]);
+  }, []);
 }
 
 function goTo(target: HTMLElement, id: LandingTarget, behavior: ScrollBehavior) {

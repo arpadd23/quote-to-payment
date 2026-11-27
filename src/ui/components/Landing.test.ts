@@ -46,7 +46,6 @@ function page(lang: Language, extra: Record<string, unknown> = {}): string {
   return renderToStaticMarkup(
     h(LandingPage, {
       lang,
-      interactive: true,
       languageHref: HREF,
       portfolioUrl: 'https://example.test/',
       source: { kind: 'cast-labels' },
@@ -131,13 +130,32 @@ describe('the page around the demo', () => {
     });
   }
 
+  for (const lang of LANGS) {
+    it(`${lang}: opens the hero with its title, no eyebrow above it; the brand is said once, in the bar`, () => {
+      const markup = page(lang);
+      const hero = sectionOf(markup, 'top', 'problem');
+      expect(hero).toMatch(/^<section id="top" class="hero" aria-labelledby="top-heading"><div class="wrap hero__inner"><h1 id="top-heading"/);
+      expect(markup).not.toContain('eyebrow');
+      const brand = escaped(strings[lang].landing.brand);
+      expect(markup.split(brand)).toHaveLength(2);
+      expect(markup).toContain(`<a class="site-header__brand" href="#top">${brand}</a>`);
+    });
+  }
+
+  it('sets each day hint’s day with only its digits in mono, the period, the colon and the word in the sans', () => {
+    const days = (lang: Language) =>
+      [...sectionOf(page(lang), 'demo', 'alternatives').matchAll(/<strong class="hints__day">(.*?)<[/]strong>/g)].map((m) => m[1]);
+    expect(days('hu')).toEqual(['<span class="num">1</span>. nap:', '<span class="num">2</span>. nap:', '<span class="num">3</span>. nap:']);
+    expect(days('en')).toEqual(['Day <span class="num">1</span>:', 'Day <span class="num">2</span>:', 'Day <span class="num">3</span>:']);
+  });
+
   it('puts the demo inside its section, after the section’s heading, lead and hints', () => {
     const markup = page('hu');
     const section = markup.slice(markup.indexOf('<section id="demo"'), markup.indexOf('<section id="alternatives"'));
     expect(section).toContain('THE DEMO');
     expect(section.indexOf('id="demo-heading"')).toBeLessThan(section.indexOf('THE DEMO'));
     expect(textOf(section)).toContain('Próbáld ki: te vagy a cégvezető.');
-    expect(section.indexOf('3. nap:')).toBeLessThan(section.indexOf('THE DEMO'));
+    expect(textOf(section).indexOf('3. nap:')).toBeLessThan(textOf(section).indexOf('THE DEMO'));
   });
 
   for (const lang of LANGS) {
@@ -325,11 +343,10 @@ describe('the page around the demo', () => {
     );
   });
 
-  it('has the skip link and the back-to-top button only on the running page, not in the static HTML', () => {
-    expect(page('hu')).toContain('class="skip-link"');
-    const still = page('hu', { interactive: false });
-    expect(still).not.toContain('class="skip-link"');
-    expect(still).not.toContain('back-to-top');
+  it('starts with the skip link and ends with the back-to-top button, hidden until the visitor scrolls', () => {
+    const markup = page('hu');
+    expect(markup.indexOf('<a class="skip-link" href="#proposals-region">')).toBe(0);
+    expect(markup).toMatch(/<a class="back-to-top" href="#top" hidden="">[^<]*<[/]a>$/);
   });
 
   it('ends with the footer', () => {

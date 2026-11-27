@@ -333,7 +333,7 @@ async function landingReadability(page, label) {
     // Labels, meta lines and sources, a button's label, and the bar's links and switches.
     const labels = [
       '.site-header, .back-to-top, .btn',
-      '.hero__eyebrow, .hero__note, .col__meta, .stat__source, .flow__who, .flow__lane',
+      '.hero__note, .col__meta, .stat__source, .flow__who, .flow__lane',
       '.case__label, .case__meta, .hints__day',
       '.compare__table thead, .compare__kind, .compare__cells dt, .landing__small',
     ].join(', ');
