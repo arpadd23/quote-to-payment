@@ -11,6 +11,7 @@ The Owner set this method on 2026-11-24.
 - **Test first.** Builders load `mattpocock-skills:tdd` and work red, green, refactor. A slice is done when its tests pass and the brain has run them itself and read the diff. A builder's report is a claim, not proof.
 - **Grill before guessing.** If a business rule is unclear or looks wrong, ask the Owner with `mattpocock-skills:grilling` instead of picking silently. Update GLOSSARY.md the moment a term is settled.
 - **Standards.** Code follows [CODING_STANDARDS.md](CODING_STANDARDS.md); a code review checks against it.
+- **Page and design work** runs through the `webdesign-playbook` gates: brief, design system with a style tile, page plan with the full copy, building in blocks with screenshots, a measured quality gate. Each decision comes with one recommended option, and the Owner approves from screenshots.
 
 ## Boundaries
 
@@ -22,13 +23,23 @@ The Owner set this method on 2026-11-24.
 
 ## Commands
 
-- `npm test` runs every test once (Vitest). `npm run test:watch` watches.
-- `npm run typecheck` runs the TypeScript compiler with no output.
-- `npm run dev` and `npm run build` are for the demo page (slice 7).
+Run them from PowerShell. Measured 2026-11-24: under Git Bash after `cd /c/Mr_Rick/B`, Vitest 4 fails to collect any test with "Cannot read properties of undefined (reading 'config')", while the same command from PowerShell passes. That failure is the shell, not the code.
 
-Run the tests from PowerShell. Measured 2026-11-24: under Git Bash after `cd /c/Mr_Rick/B`, Vitest 4 fails to collect any test with "Cannot read properties of undefined (reading 'config')", while the same command from PowerShell passes. That failure is the shell, not the code.
+- `npm test`: every test once (Vitest; tests sit next to the code as `*.test.ts`); `npm run test:watch` watches; `npm run coverage` adds coverage.
+- `npm run typecheck` checks `src/`; `npx tsc --noEmit -p scripts/tsconfig.json` checks `scripts/`.
+- `npm run check:readme`: runs the tests, then checks that both READMEs state the measured test and file counts.
+- `npm run dev`: the demo page at `http://localhost:5173/`. `npm run build`: the static build in `dist/`.
+- `npm run e2e`: builds, then plays the demo in a real browser.
+- `node design/a11y.mjs` (after a build): accessibility and readability checks. `node design/contrast.mjs`: text contrast in both themes.
+- `npm run screenshots` and `npm run quality` (Lighthouse) build first and **rewrite tracked files** in `design/screenshots/` and `design/quality/`: commit the new ones or `git restore design/screenshots design/quality` afterwards.
+- `npm run record` is a real model run and can spend money: it runs only with the Owner's separate approval and a stated `--max-usd` cap, and the Owner starts it. `npm run record -- --dry-run` sends nothing.
 
-Tests sit next to the code as `*.test.ts`. The core's contract is [docs/core-interface.md](docs/core-interface.md).
+## Where things are
+
+- The core's contract: [docs/core-interface.md](docs/core-interface.md).
+- The landing: [design/DESIGN_SYSTEM.md](design/DESIGN_SYSTEM.md) (layout and the readability rules) and [docs/landing-copy.md](docs/landing-copy.md) (the approved copy).
+- The recorded model run's measurements: [docs/measured.md](docs/measured.md).
+- The coding rules: [CODING_STANDARDS.md](CODING_STANDARDS.md).
 
 ## Agent skills
 
