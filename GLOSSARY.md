@@ -77,8 +77,12 @@ Moving a Category from asking to going alone, after a run of approvals without e
 _Avoid_: Auto-approve, trust level, whitelisting
 
 **Number guard**:
-The check that rejects a Wording containing a number, an Amount or a discount of its own.
+The check that rejects a Wording containing a number, an Amount or a discount of its own. It is one part of the Wording check.
 _Avoid_: Validator, filter, sanitizer
+
+**Wording check**:
+The one check every Wording passes before it is filled, whoever wrote it: the Model, or the Approver through an edit. Its parts are the Number guard, the rules on which slots a Wording may and must carry, and the rules on what a Wording may not claim.
+_Avoid_: Validator, filter, number guard (the Number guard is only one part of it)
 
 **Cast**:
 The fictional customers of the demo company with their scripted Quotes, Replies and Payments.
