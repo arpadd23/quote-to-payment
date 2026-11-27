@@ -68,3 +68,77 @@ One designed moment: when the Demo day advances, new rows in the Ledger and new 
 - No third-party requests, no cookies, no analytics. The existing demo ships this policy and the new one must too: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'none'`, plus `<meta name="referrer" content="no-referrer">`.
 - All asset paths relative, so the built folder works under any path of the site.
 - Hungarian at `index.html`, English at `en.html`, like the existing demo; the in-page switch moves between them or switches in place.
+
+## The landing around the demo (2026-11-27, approved by the Owner)
+
+Approved on 2026-11-27 from the style tile (`design/style-tile/`): flow diagram option **A**, with four fixes. The fixes and the builder's measured adjustments are folded into the text below and listed under "Approved changes" at the end of this section.
+
+Decided by the Owner on 2026-11-27, from three reference screenshots of a dark product site (large headings, columns split by hairlines, a flow diagram of nodes and connector lines, two quote cards):
+
+- The colours and fonts above stay; the page stays a sibling of the portfolio. Only the layout language of the references is taken over.
+- The quote cards become **demo cases**: a real customer reply from the demo and what the system did with it, marked as demo data. No invented testimonial, logo or figure.
+- Scope: the sections around the demo. The demo itself (money path, proposals, ledger) keeps its structure and only shares the tokens.
+- The contact button goes to the portfolio site. No email address on the page.
+- **Readability first, short explanations.** The Owner's words: "magas olvashatóság, érthetőség, felhasználóbarát, nem túl hosszú magyarázatok".
+
+### Readability rules (these win over everything below)
+
+- Reading text is at least 17px; the hero lead 20px. 14px only for sources and meta lines. Nothing at 13px on the landing.
+- Explanations are in `--text` or `--soft`. `--muted` is for labels, sources and meta lines only, never for a sentence the visitor has to understand.
+- Line length: prose at most 60ch, text inside a column at most 36ch.
+- Length budget: a heading at most 8 words and it states the answer, not the topic; a section lead one sentence, at most 20 words; a column or card body at most 2 sentences, at most 30 words. Detail that does not fit goes to the demo or the repo docs.
+- Every section answers one question a business owner would ask. If two sections answer the same question, one goes.
+
+### Type (added for the landing)
+
+| Token | Size | Weight | Line height | Tracking | Use |
+|---|---|---|---|---|---|
+| `--t-display` | clamp 40 to 72px | 500 | 1.04 | -0.025em | the hero title, once |
+| `--t-h2` | clamp 32 to 48px | 500 | 1.1 | -0.02em | section headings |
+| `--t-h3` | clamp 20 to 24px | 500 | 1.25 | -0.01em | column titles, diagram station names |
+| `--t-quote` | clamp 24 to 34px | 400 | 1.3 | -0.01em | the customer's words in a demo case |
+
+Weight 500, not 600, at large sizes: 600 looks heavy above 40px, and the references use a medium weight. Body text stays 17px/1.6, the lead 20px/1.55.
+
+### Space (added)
+
+`--s-64`, `--s-96`, `--s-128`. Section rhythm `clamp(64px, 9vw, 144px)`. Heading to content 48px from 768px, 32px below.
+
+### Colour in the flow diagram
+
+No new colour. Who acts at a station is shown by a label in words and by line style, never by hue alone:
+
+- **Code** (`a program`): solid `--control-line` border.
+- **AI** (`az MI`): dashed `--control-line` border, as in the reference's dashed nodes. Dashed reads as "a draft, not final", which is what the AI's output is.
+- **You** (`te`): solid `--signal` border and a `--signal` label, since signal already means "needs a human".
+- The paid station uses the paid green (`--central-*`). Accent stays reserved for what the visitor can press.
+
+`--control-line` and `--signal` on `--bg` and `--panel` are measured at 3:1 or more in both themes before use.
+
+### Components (added)
+
+1. **Column row** (reference 1). Two to four columns, separated by vertical hairlines (a left border on every column but the first, 32px padding on each side of the line). Title in `--t-h3` and `--text`, body 17px in `--soft`, an optional meta line at the bottom in 14px `--muted`, aligned across columns. Below 768px the columns stack and the vertical lines become horizontal ones. No card, no background. Used where the content is parallel: the problem, the reasons to choose it.
+2. **Flow diagram** (reference 3), the page's one bold element. It merges what the solution and how-it-works sections now say twice: the five money-path stations, the same names as the demo, and at each one who does what. Nodes have a 1px border and a 6px radius (an exception to "nothing else is rounded", recorded in DECISIONS.md); connectors are 1px `--control-line` lines with a small arrowhead. The content is a semantic ordered list; lines and arrows are decoration with `aria-hidden`. Two layouts go to the Owner on the style tile: (A) three actor lanes across the five stations, (B) one row of stations with the actors stacked under each. Below 768px both become one vertical list.
+3. **Demo case** (replaces the reference's quote cards). `--panel` background, no border, no shadow, 6px radius, 32 to 48px padding. On top the customer's words in `--t-quote` between Hungarian quotation marks, at most 25 words, shortened with […] where needed without changing the meaning. Under it "Mit tett a rendszer:" and at most 2 sentences in 17px `--text`. At the bottom a meta line in 14px `--muted`: "Demóadat · 3. nap", and a link "Nézd meg a demóban". Two or three cases; from 1024px the first spans two thirds of the row.
+4. **Contact block** (replaces "Hogyan indulunk"). A heading in `--t-h2`, one sentence, the primary button whose label says where it goes. Nothing else.
+
+### Motion
+
+None added on the landing. The demo keeps its one designed moment.
+
+### Taken from the references and left out on purpose
+
+- The near-black background and the acid-yellow card: they would break the portfolio palette.
+- A small label above every heading: the sticky navigation already names each section.
+- An arrow on every link: the link text says where it goes.
+
+### Approved changes (2026-11-27, they override the text above)
+
+1. **Flow diagram: option A.** Three lanes ("a program", "az MI", "te") across the five stations. Each lane's name sits on a hairline above the lane; inside a node the actor label is visually hidden but kept for screen readers. Horizontal from **1024px**; below that both the lanes and the stations become one vertical list in which every node names its actor (five columns under 1024px leave under 120px per station and the words break).
+2. **No mono inside the diagram.** The reminder days and the 14-day threshold come from rules, not from the Ledger; mono stays reserved for numbers the code computes from the Ledger, and for the Demo day.
+3. **The paid node's border uses `--central-ink`.** `--central-line` measured 1.83:1 on `--bg` in the light theme.
+4. **Section rhythm is the total space between two sections:** `clamp(64px, 9vw, 144px)`, half above and half below the hairline.
+5. **Demo cases layout:** from 1024px the first case spans the full row, the customer's words in the left two thirds and "Mit tett a rendszer" in the right third; the other two cases share the next row. One link under the cases, not one per case.
+6. **Implementation notes:** heading levels on the real page are one higher than on the tile (section headings `h2`, station names `h3`). Use the class prefix `flow__`, never `.station` (the demo's money path owns it and draws its own track). The new `--t-h2` replaces the 26–36px one in `landing.css`.
+
+Measured contrast (WCAG 2, in the browser, dark / light): `--control-line` on `--bg` 3.68 / 3.55, on `--panel` 3.28 / 3.28; `--signal` on `--bg` 6.88 / 5.90, on `--panel` 6.13 / 5.44; `--soft` on `--panel` 10.05 / 8.83; `--text` on `--panel` 13.16 / 12.68.
