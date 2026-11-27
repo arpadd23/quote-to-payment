@@ -246,3 +246,36 @@ The hero, the problem and How it works, rebuilt in the layout language of design
 - **The gap between two stations belongs to the column before it** (four columns of node plus gap, then one of node): the connector after a station runs to the next one inside its own box, so the page's check for text wider than its box stays strict. The vertical connector's box is as wide as its arrowhead, the line drawn down its middle.
 - **The never list:** the sub-heading in `--t-h3`; the test line under it at 17px in `--soft`, since it explains; the items at 17px (they were 15).
 - **The section lead is 20px** (the design system's lead) in How it works only; the demo's and the alternatives' leads stay 17px until block 2.
+
+# Design decisions (landing redesign, block 2, 2026-11-27)
+
+Examples, Why this and Contact, the navigation of seven sections, and the readability rules on the whole landing. Items marked **confirm** need the brain or the Owner.
+
+## Structure
+
+- **Seven sections:** `problem`, `how-it-works`, `examples`, `demo`, `alternatives`, `why-us`, `contact`. `getting-started`, its strings, styles and tests are gone; so are the why-us cards (`TitledText`, `.points`) and the why-us link to the demo.
+- **A demo case is `li > figure`:** the customer's words a `blockquote`, then "Mit tett a rendszer:" and what the system did, and the meta line as the `figcaption`. A screen reader gets a list of three figures, each named by its meta line ("Demóadat · 3. nap"), the words read as a quote.
+- **The problem and Why this share one column row** (`ColumnRow`); four columns get `.cols--four`.
+
+## Layout
+
+- **Demo cases stacked below 1024px**, as the brief and "Approved changes" 5 say; the style tile had two cases side by side from 768px.
+- **Why this two by two from 768px:** a hairline across between the two rows and the vertical hairline through both, so they cross in the middle; each row keeps the row of three's subgrid, so its meta lines align.
+- **The opening quotation mark hangs** in the case's padding by 0.46em. Measured in the browser at the quote size: „ and “ are both 0.465em wide in Plex Sans, so one rule serves both pages.
+
+## Readability
+
+- **Every section lead is 20px** (`.landing__lead`, 60ch); this supersedes the block 1 line above, and How it works lost its own override.
+- **Day hints 17px**, their width (72ch) unchanged, since the brief asks for the size only. **confirm** (the readability rules say prose at most 60ch).
+- **Comparison:** table 16px with 14px column heads, the offer's kind 14px; cards 17px with 14px labels; the sources line 14px. Nothing on the landing is under 14px now.
+- **The a11y readability check covers the whole landing:** the bar, the seven sections, the demo's introduction and the back-to-top button (the demo and the footer are not the landing). The table's 16px is its one exception; the bar, the meta lines, the case label and the hints' "1. nap:" count as labels (the mono day sits at 0.93em of 17px, 15.8px).
+- **At 200 percent text on a 360px phone** a long word in a quote or a card pushed the page sideways. The cases' column and panel and the comparison's card grids may now shrink below their longest word, which then breaks. The a11y 200 percent check gained 360px.
+
+## Tokens
+
+- **`--t-quote` and `--radius-node`** are used by the demo cases. **`--s-96` and `--s-128` are removed:** nothing on the page used them and block 2 has no place the spec names for them; the design system still lists them, so they come back with their first use.
+
+## Copy
+
+- **"can’t" in the English Q-23 quote** has the page's typographic apostrophe; the copy doc has a straight one.
+- **The Why this meta lines name the demo's labels by their words**, two of them in lower case as the copy writes them: "a pénz útja" / "the money path" and "reggeli összefoglaló" / "morning briefing" (the demo's headings are "A pénz útja", "Reggeli összefoglaló", "The money path", "Morning briefing"); "Mi megy magától?" / "What goes alone?" keeps its capital, as the demo writes it. **confirm**

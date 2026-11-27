@@ -7,7 +7,7 @@ import { Fragment, type ReactNode } from 'react';
 import { ALTERNATIVES_DOC, FIGURE_SOURCES, headingPhrases, TOP_ID, type LandingTarget } from '../landing';
 import type { Language } from '../model';
 import { monoNumbers } from '../rich';
-import { strings, type Actor, type ComparisonRow } from '../strings';
+import { strings, type Actor, type ComparisonRow, type LandingColumn } from '../strings';
 import { Rich } from './text';
 
 /**
@@ -65,13 +65,21 @@ export function Hero({ lang }: { lang: Language }) {
   );
 }
 
-function TitledList({ items, className }: { items: readonly { title: string; body: string }[]; className: string }) {
+/**
+ * The column row (design/DESIGN_SYSTEM.md): parallel points split by hairlines, each a title, a
+ * body and a meta line that says where the visitor meets it in the demo, a Demo day in mono.
+ * Three columns side by side from 768px; four go two by two from 768px and across from 1024px.
+ */
+function ColumnRow({ columns }: { columns: readonly LandingColumn[] }) {
   return (
-    <ul className={`points ${className}`}>
-      {items.map((item) => (
-        <li key={item.title} className="point">
-          <h3 className="point__title">{item.title}</h3>
-          <p className="point__body">{item.body}</p>
+    <ul className={columns.length === 4 ? 'cols cols--four' : 'cols'}>
+      {columns.map((column) => (
+        <li key={column.title} className="col">
+          <h3 className="col__title">{column.title}</h3>
+          <p className="col__body">{column.body}</p>
+          <p className="col__meta">
+            <Rich parts={monoNumbers(column.meta)} />
+          </p>
         </li>
       ))}
     </ul>
@@ -98,17 +106,7 @@ export function ProblemSection({ lang }: { lang: Language }) {
   const t = strings[lang].landing.problem;
   return (
     <Section id="problem" heading={t.heading}>
-      <ul className="cols">
-        {t.columns.map((column) => (
-          <li key={column.title} className="col">
-            <h3 className="col__title">{column.title}</h3>
-            <p className="col__body">{column.body}</p>
-            <p className="col__meta">
-              <Rich parts={monoNumbers(column.meta)} />
-            </p>
-          </li>
-        ))}
-      </ul>
+      <ColumnRow columns={t.columns} />
       <ul className="stats">
         {t.figures.map((figure, index) => (
           <li key={figure.source} className="stat">
@@ -204,6 +202,39 @@ export function HowSection({ lang }: { lang: Language }) {
   );
 }
 
+/**
+ * Proof instead of testimonials: three Replies from the demo, each a demo case (the customer's
+ * words, what the system did, the Demo day), and one link under them to the demo. The words are
+ * the customer's, so they are a blockquote; the meta line captions the case as demo data.
+ */
+export function ExamplesSection({ lang }: { lang: Language }) {
+  const t = strings[lang].landing.examples;
+  return (
+    <Section id="examples" heading={t.heading}>
+      <p className="landing__lead">{t.lead}</p>
+      <ul className="cases">
+        {t.cases.map((item) => (
+          <li key={item.meta} className="case">
+            <figure className="case__figure">
+              <blockquote className="case__quote">
+                <p>{item.quote}</p>
+              </blockquote>
+              <p className="case__label">{t.label}</p>
+              <p className="case__did">{item.did}</p>
+              <figcaption className="case__meta">
+                <Rich parts={monoNumbers(item.meta)} />
+              </figcaption>
+            </figure>
+          </li>
+        ))}
+      </ul>
+      <p className="landing__more">
+        <a href="#demo">{t.demoLink}</a>
+      </p>
+    </Section>
+  );
+}
+
 /** The demo's section: a short orientation, then the demo itself, full width. */
 export function DemoSection({ lang, children }: { lang: Language; children: ReactNode }) {
   const t = strings[lang].landing.demo;
@@ -294,33 +325,25 @@ export function AlternativesSection({ lang, repoUrl }: { lang: Language; repoUrl
   );
 }
 
+/** Four reasons to choose this, each one the visitor can check in the demo. */
 export function WhyUsSection({ lang }: { lang: Language }) {
   const t = strings[lang].landing.whyUs;
   return (
     <Section id="why-us" heading={t.heading}>
-      <TitledList items={t.cards} className="points--two" />
-      <p className="landing__more">
-        <a href="#demo">{t.demoLink}</a>
-      </p>
+      <ColumnRow columns={t.columns} />
     </Section>
   );
 }
 
-/** PENDING the Owner's offer: provisional steps and a contact button to the portfolio. */
-export function GettingStartedSection({ lang, contactUrl }: { lang: Language; contactUrl: string }) {
-  const t = strings[lang].landing.gettingStarted;
+/** The contact block: the one next step after the demo, a sentence and a button to the portfolio site. */
+export function ContactSection({ lang, portfolioUrl }: { lang: Language; portfolioUrl: string }) {
+  const t = strings[lang].landing.contact;
   return (
-    <Section id="getting-started" heading={t.heading}>
-      <ol className="steps">
-        {t.steps.map((step) => (
-          <li key={step} className="steps__item">
-            {step}
-          </li>
-        ))}
-      </ol>
-      <p className="steps__contact">
-        <a className="btn btn--primary" href={contactUrl}>
-          {t.contact}
+    <Section id="contact" heading={t.heading}>
+      <p className="contact__text">{t.sentence}</p>
+      <p className="contact__action">
+        <a className="btn btn--primary" href={portfolioUrl}>
+          {t.button}
         </a>
       </p>
     </Section>

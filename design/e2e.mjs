@@ -7,10 +7,14 @@
 // the back button, follows every link of the page's navigation bar and the back-to-top button
 // in both languages at desktop and phone width, checks the flow diagram of How it works at five
 // widths (an ordered list of the stations, every node naming its actor for a screen reader, three
-// lanes from 1024px and one vertical list below, no mono, no sideways scroll), opens the pages
-// with JavaScript off (the page still reads and its links still jump), and serves the same
-// folder at the server root and under a second sub-path.
+// lanes from 1024px and one vertical list below, no mono, no sideways scroll), checks Examples,
+// Why this and Contact at seven widths from 360 to 1920 (three demo cases as blockquotes with
+// their meta lines and the layout of each, the four reasons' layout, the contact button to the
+// portfolio site, no sideways scroll), opens the pages with JavaScript off (the page still reads
+// and its links still jump), and serves the same folder at the server root and under a second
+// sub-path.
 
+import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { arrival, cardWith, cards, dayOf, nextDay, openPage, pageProblems, scrollSettled, SECTIONS, settle } from './browser.mjs';
 import { serve } from './serve.mjs';
@@ -385,8 +389,11 @@ async function landingPass(file, lang, width) {
   const where = (text) => `${lang} ${width} ${text}`;
   for (const problem of await pageProblems(page)) fail(where('landing'), problem);
 
+  // Exactly the seven sections, in page order: the navigation's links and the page's own sections.
   const hrefs = await page.locator('.site-nav__link').evaluateAll((links) => links.map((link) => link.getAttribute('href')));
-  check(where('nav'), JSON.stringify(hrefs) === JSON.stringify(SECTIONS.map((id) => `#${id}`)), `the links are ${hrefs.join(' ')}`);
+  check(where('nav'), SECTIONS.length === 7 && JSON.stringify(hrefs) === JSON.stringify(SECTIONS.map((id) => `#${id}`)), `the links are ${hrefs.join(' ')}`);
+  const sections = await page.locator('main > section').evaluateAll((all) => all.map((section) => section.id));
+  check(where('nav'), JSON.stringify(sections) === JSON.stringify(['top', ...SECTIONS]), `the page's sections are ${sections.join(' ')}`);
   check(where('nav'), (await page.locator('.site-nav [aria-current]').count()) === 0, 'a link is marked current above the first section');
   check(where('back to top'), await page.locator('.back-to-top').isHidden(), 'the back-to-top button shows on the first screen');
   if (width < 768) {
@@ -559,6 +566,112 @@ async function flowDiagram() {
   }
 }
 
+// ---- Examples, Why this and Contact at every width ------------------------------------------
+
+/** The portfolio site's address, read from the one place the page takes it from. */
+const PORTFOLIO_URL = /PORTFOLIO_URL = '([^']+)'/.exec(readFileSync(new URL('../src/ui/site.ts', import.meta.url), 'utf8'))?.[1];
+
+/** The demo cases, the four reasons and the contact block as laid out and marked up right now. */
+async function sectionsState(page) {
+  return page.evaluate(() => {
+    const box = (el) => {
+      const b = el.getBoundingClientRect();
+      return { top: Math.round(b.top + window.scrollY), bottom: Math.round(b.bottom + window.scrollY), left: Math.round(b.left), right: Math.round(b.right), width: Math.round(b.width) };
+    };
+    const inner = document.querySelector('#examples .landing__inner');
+    const innerStyle = inner ? getComputedStyle(inner) : undefined;
+    const content = inner ? inner.clientWidth - Number.parseFloat(innerStyle.paddingLeft) - Number.parseFloat(innerStyle.paddingRight) : 0;
+    const cases = [...document.querySelectorAll('#examples ul.cases > li.case')].map((item) => {
+      const quote = item.querySelector(':scope > figure > blockquote.case__quote');
+      const did = item.querySelector(':scope > figure > .case__did');
+      const meta = item.querySelector(':scope > figure > figcaption.case__meta');
+      return {
+        box: box(item),
+        quote: quote ? box(quote) : undefined,
+        quoteText: quote?.textContent?.trim() ?? '',
+        did: did ? box(did) : undefined,
+        meta: meta?.textContent?.trim() ?? '',
+        metaMono: [...(meta?.querySelectorAll('.num') ?? [])].map((num) => num.textContent),
+        links: item.querySelectorAll('a').length,
+      };
+    });
+    const columns = [...document.querySelectorAll('#why-us ul.cols.cols--four > li.col')].map((col) => ({ box: box(col), meta: box(col.querySelector('.col__meta')) }));
+    const contact = document.getElementById('contact');
+    return {
+      content,
+      cases,
+      examplesLinks: [...document.querySelectorAll('#examples a')].map((a) => a.getAttribute('href')),
+      columns,
+      contactLinks: [...(contact?.querySelectorAll('a') ?? [])].map((a) => ({ href: a.getAttribute('href'), primary: a.matches('.btn.btn--primary') })),
+      contactBlocks: contact ? contact.querySelector('.landing__inner').children.length : 0,
+    };
+  });
+}
+
+const near = (a, b) => Math.abs(a - b) <= 2;
+
+async function landingSections() {
+  check('portfolio url', typeof PORTFOLIO_URL === 'string' && PORTFOLIO_URL.startsWith('https://'), `PORTFOLIO_URL read as ${PORTFOLIO_URL}`);
+  for (const [file, lang] of [
+    ['index.html', 'hu'],
+    ['en.html', 'en'],
+  ]) {
+    for (const width of [360, 390, 768, 1023, 1024, 1440, 1920]) {
+      const where = `sections ${lang} ${width}`;
+      const { page, context } = await openPage(browser, { base, origin, file, width, height: width < 768 ? 844 : 900, problems });
+      for (const problem of await pageProblems(page)) fail(where, problem);
+      const at = await sectionsState(page);
+
+      // Three demo cases, each the customer's words in a blockquote and a meta line with its day in mono.
+      const meta = lang === 'hu' ? /^Demóadat · [0-9]+[.] nap$/ : /^Demo data, translated from Hungarian · day [0-9]+$/;
+      check(where, at.cases.length === 3, `${at.cases.length} demo cases, not 3`);
+      check(where, at.cases.every((c) => c.quote !== undefined && /^[„“].+”$/.test(c.quoteText)), 'a case has no blockquote with the customer’s words in quotation marks');
+      check(where, at.cases.every((c) => meta.test(c.meta) && c.metaMono.length === 1), `meta lines: ${at.cases.map((c) => `${c.meta} [${c.metaMono.join()}]`).join('; ')}`);
+      check(where, JSON.stringify(at.cases.map((c) => c.metaMono[0])) === JSON.stringify(lang === 'hu' ? ['3.', '6.', '9.'] : ['3', '6', '9']), 'the cases are not days 3, 6 and 9 in order');
+      check(where, at.cases.every((c) => c.links === 0) && JSON.stringify(at.examplesLinks) === '["#demo"]', `links in Examples: ${at.examplesLinks.join(' ')}`);
+      const [first, second, third] = at.cases;
+      if (first && second && third) {
+        if (width >= 1024) {
+          // The first case spans the row, its words left and what the system did in the right third.
+          check(where, near(first.box.width, at.content), `the first case is ${first.box.width}px wide, the row ${at.content}px`);
+          check(where, first.did.left >= first.quote.right && first.did.top < first.quote.bottom, 'the first case does not set what the system did beside the quote');
+          check(where, first.did.left - first.box.left > at.content * 0.6, 'what the system did does not start in the right third');
+          check(where, second.box.top === third.box.top && second.box.top > first.box.bottom && second.box.left < third.box.left, 'the other two cases do not share the next row');
+          check(where, near(second.box.width, third.box.width) && near(second.box.width + third.box.width + 24, at.content), 'the other two cases do not share the row evenly');
+        } else {
+          check(where, first.box.bottom <= second.box.top && second.box.bottom <= third.box.top, 'the cases are not stacked below 1024px');
+          check(where, at.cases.every((c) => near(c.box.width, at.content) && c.box.left === first.box.left), 'a stacked case does not take the full row');
+          check(where, first.did.top >= first.quote.bottom, 'in a stacked case what the system did is not under the quote');
+        }
+      }
+
+      // Why this: four columns across from 1024px, two by two from 768px, stacked below.
+      const cols = at.columns;
+      check(where, cols.length === 4, `${cols.length} columns in Why this, not 4`);
+      if (cols.length === 4) {
+        const tops = cols.map((c) => c.box.top);
+        const lefts = cols.map((c) => c.box.left);
+        if (width >= 1024) {
+          check(where, tops.every((top) => top === tops[0]) && lefts.every((left, i) => i === 0 || left > lefts[i - 1]), 'the four reasons are not one row');
+          check(where, cols.every((c) => c.meta.bottom === cols[0].meta.bottom), 'the meta lines of the four reasons do not align');
+        } else if (width >= 768) {
+          check(where, tops[0] === tops[1] && tops[2] === tops[3] && tops[2] > tops[0], 'the four reasons are not two by two');
+          check(where, lefts[0] === lefts[2] && lefts[1] === lefts[3] && lefts[1] > lefts[0], 'the two rows of reasons do not share their columns');
+          check(where, cols[0].meta.bottom === cols[1].meta.bottom && cols[2].meta.bottom === cols[3].meta.bottom, 'the meta lines in a row of reasons do not align');
+        } else {
+          check(where, tops.every((top, i) => i === 0 || top > tops[i - 1]) && lefts.every((left) => left === lefts[0]), 'the four reasons are not stacked below 768px');
+        }
+      }
+
+      // Contact: a heading, one sentence and one primary button, to the portfolio site.
+      check(where, at.contactLinks.length === 1 && at.contactLinks[0].primary && at.contactLinks[0].href === PORTFOLIO_URL, `contact links: ${JSON.stringify(at.contactLinks)}`);
+      check(where, at.contactBlocks === 3, `the contact block has ${at.contactBlocks} parts, not heading, sentence and button`);
+      steps.push(where);
+      await context.close();
+    }
+  }
+}
+
 // ---- Without JavaScript ----------------------------------------------------------------------
 
 async function withoutJavaScript() {
@@ -601,7 +714,7 @@ async function withoutJavaScript() {
       check(where, shown.links === SECTIONS.length, `${shown.links} section links`);
       for (const problem of await pageProblems(page)) fail(where, problem);
       // The section links still jump, below the bar.
-      for (const id of ['alternatives', 'problem', 'getting-started', 'demo']) {
+      for (const id of ['alternatives', 'problem', 'contact', 'examples', 'demo']) {
         await page.locator(`.site-nav__link[href="#${id}"]`).click();
         await checkArrival(page, `${where} #${id}`, id, { focus: false, current: false });
       }
@@ -641,6 +754,7 @@ try {
   await navigation();
   await landingNavigation();
   await flowDiagram();
+  await landingSections();
   await withoutJavaScript();
   await otherPaths();
 } catch (error) {

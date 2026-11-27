@@ -9,8 +9,9 @@ import { Header } from './components/Header';
 import {
   AlternativesSection,
   ComparisonTable,
+  ContactSection,
   DemoSection,
-  GettingStartedSection,
+  ExamplesSection,
   Hero,
   HowSection,
   ProblemSection,
@@ -166,6 +167,10 @@ function Showcase() {
         <HowSection lang={lang} />
       </Block>
 
+      <Block title="Examples" note="Three demo cases: the customer's words in a blockquote, what the system did, the Demo day in mono. From 1024px the first case spans the row, its words in the left two thirds; the other two share the next row. One link under the cases.">
+        <ExamplesSection lang={lang} />
+      </Block>
+
       <Block title="The demo's section" note="Heading, lead and day hints; the demo itself goes where the placeholder is.">
         <DemoSection lang={lang}>
           <p className="wrap showcase__note">(the demo)</p>
@@ -184,12 +189,12 @@ function Showcase() {
         </div>
       </Block>
 
-      <Block title="Why us">
+      <Block title="Why this" note="A column row of four: two by two from 768px, four across from 1024px, stacked below; each meta line names where to check it in the demo.">
         <WhyUsSection lang={lang} />
       </Block>
 
-      <Block title="Getting started (provisional)" note="PENDING the Owner's offer: the steps and the contact button are placeholders.">
-        <GettingStartedSection lang={lang} contactUrl={PORTFOLIO_URL} />
+      <Block title="Contact" note="A heading, one sentence and the primary button to the portfolio site. Nothing else.">
+        <ContactSection lang={lang} portfolioUrl={PORTFOLIO_URL} />
       </Block>
 
       <Block title="Header" note="Day 0 with the intro sentence; day 3; playing by itself; busy; after day 21.">

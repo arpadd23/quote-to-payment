@@ -230,6 +230,43 @@ describe('the page around the demo', () => {
       expect([...order].sort((a, b) => a - b)).toEqual(order);
     });
 
+    it(`${lang}: sets Examples as three demo cases, each the customer's words in a blockquote, what the system did, and a meta line with the Demo day in mono`, () => {
+      const t = strings[lang].landing.examples;
+      const section = sectionOf(page(lang), 'examples', 'demo');
+      expect(section).toContain(`<p class="landing__lead">${escaped(t.lead)}</p>`);
+      const list = section.slice(section.indexOf('<ul class="cases">'), section.indexOf('</ul>'));
+      const cases = [
+        ...list.matchAll(
+          /<li class="case"><figure class="case__figure"><blockquote class="case__quote"><p>([^<]*)<[/]p><[/]blockquote><p class="case__label">([^<]*)<[/]p><p class="case__did">([^<]*)<[/]p><figcaption class="case__meta">(.*?)<[/]figcaption><[/]figure><[/]li>/g,
+        ),
+      ];
+      expect(cases.map((m) => m[1])).toEqual(t.cases.map((c) => escaped(c.quote)));
+      expect(cases.map((m) => m[2])).toEqual(t.cases.map(() => escaped(t.label)));
+      expect(cases.map((m) => m[3])).toEqual(t.cases.map((c) => escaped(c.did)));
+      expect(cases.map((m) => textOf(m[4] ?? ''))).toEqual(t.cases.map((c) => escaped(c.meta)));
+      const day = lang === 'hu' ? ['3.', '6.', '9.'] : ['3', '6', '9'];
+      expect(cases.map((m) => [...(m[4] ?? '').matchAll(/<span class="num">([^<]*)<[/]span>/g)].map((n) => n[1]))).toEqual(day.map((d) => [d]));
+    });
+
+    it(`${lang}: has one link under the cases, to the demo, and none inside them`, () => {
+      const t = strings[lang].landing.examples;
+      const section = sectionOf(page(lang), 'examples', 'demo');
+      expect(count(section, /<a /)).toBe(1);
+      const link = section.indexOf(`<p class="landing__more"><a href="#demo">${escaped(t.demoLink)}</a></p>`);
+      expect(link).toBeGreaterThan(section.indexOf('</ul>'));
+    });
+
+    it(`${lang}: sets Why this as a row of four columns, each with its title, body and the meta line that says where to check it`, () => {
+      const t = strings[lang].landing.whyUs;
+      const section = sectionOf(page(lang), 'why-us', 'contact');
+      const row = section.slice(section.indexOf('<ul class="cols cols--four">'), section.indexOf('</ul>'));
+      const columns = [...row.matchAll(/<li class="col"><h3 class="col__title">([^<]*)<[/]h3><p class="col__body">([^<]*)<[/]p><p class="col__meta">([^<]*)<[/]p><[/]li>/g)];
+      expect(columns.map((m) => m[1])).toEqual(t.columns.map((c) => escaped(c.title)));
+      expect(columns.map((m) => m[2])).toEqual(t.columns.map((c) => escaped(c.body)));
+      expect(columns.map((m) => m[3])).toEqual(t.columns.map((c) => escaped(c.meta)));
+      expect(section).not.toMatch(/point|<a /);
+    });
+
     it(`${lang}: shows all seven never-events in the never list, the approval of a won quote last`, () => {
       const section = sectionOf(page(lang), 'how-it-works', 'demo');
       const list = section.slice(section.indexOf('<ul class="never__list">'), section.indexOf('</ul>', section.indexOf('<ul class="never__list">')));
@@ -247,13 +284,27 @@ describe('the page around the demo', () => {
     expect(problem.split(String.fromCharCode(160)).join('_')).toBe('<span class="phrase">The_quote goes out.</span> <span class="phrase">Then silence.</span>');
   });
 
-  it('links the hero buttons, the why-us link and the contact button where the copy says', () => {
+  it('links the hero buttons, the Examples link and the contact button where the copy says', () => {
     const markup = page('en');
     expect(markup).toMatch(/<a class="btn btn--primary" href="#demo">Try the demo<[/]a>/);
     expect(markup).toMatch(/<a class="hero__secondary" href="#how-it-works">How does it work[?]<[/]a>/);
-    expect(markup).toMatch(/<a [^>]*href="#demo"[^>]*>See it in the demo<[/]a>/);
-    expect(markup).toMatch(/<a class="btn btn--primary" href="https:[/][/]example.test[/]">Get in touch on the portfolio site<[/]a>/);
+    expect(markup).toMatch(/<a href="#demo">See all three in the demo<[/]a>/);
+    expect(markup).toMatch(/<a class="btn btn--primary" href="https:[/][/]example.test[/]">Write on the portfolio site<[/]a>/);
   });
+
+  for (const lang of LANGS) {
+    it(`${lang}: sets Contact as its heading, one sentence and the primary button to the portfolio site, nothing else`, () => {
+      const t = strings[lang].landing.contact;
+      const markup = page(lang);
+      const section = markup.slice(markup.indexOf('<section id="contact"'), markup.indexOf('</section>', markup.indexOf('<section id="contact"')));
+      const inner = section.slice(section.indexOf('</h2>') + '</h2>'.length, section.lastIndexOf('</div>'));
+      expect(inner).toBe(
+        `<p class="contact__text">${escaped(t.sentence)}</p><p class="contact__action"><a class="btn btn--primary" href="https://example.test/">${escaped(t.button)}</a></p>`,
+      );
+      expect(textOf(section)).toContain(escaped(t.heading));
+      expect(markup).not.toMatch(/mailto:|getting-started|steps/);
+    });
+  }
 
   it('links each problem figure to its source as a plain link, so nothing loads until it is clicked', () => {
     const markup = page('hu');
@@ -281,7 +332,8 @@ describe('the page around the demo', () => {
 
   it('ends with the footer', () => {
     const markup = page('en');
-    expect(markup.indexOf('<footer')).toBeGreaterThan(markup.indexOf('<section id="getting-started"'));
+    expect(markup.indexOf('<section id="contact"')).toBeGreaterThan(0);
+    expect(markup.indexOf('<footer')).toBeGreaterThan(markup.indexOf('<section id="contact"'));
   });
 });
 

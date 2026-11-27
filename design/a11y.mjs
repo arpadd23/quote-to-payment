@@ -3,8 +3,8 @@
 // and its visible focus, operating every kind of action by keyboard (the edit state included),
 // the live region, status dots beside words, and text at 200 percent; for the page around the
 // demo, in both themes: the computed contrast of every text, the readability rules (sizes, and
-// --muted only for labels) in the hero, the problem and How it works, the flow diagram as a
-// screen reader gets it, the comparison table's headers and its phone cards, and the keyboard
+// --muted only for labels) on the whole landing, the flow diagram as a screen reader gets it,
+// the demo cases as quotes, the comparison table's headers and its phone cards, and the keyboard
 // through the navigation and back to top. Run after a build:
 // node design/a11y.mjs. Prints one line per check; exits 1 if any fails.
 // What it cannot judge (how a screen reader voices the page) is listed in
@@ -203,7 +203,7 @@ async function resize(page, label) {
   // The visitor's own default text size at 200 percent (32px instead of 16px), as a browser's
   // text-size setting or text-only zoom sets it: every rem and em on the page doubles.
   const cdp = await page.context().newCDPSession(page);
-  for (const width of [1280, 390]) {
+  for (const width of [1280, 390, 360]) {
     await page.setViewportSize({ width, height: 900 });
     await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
     await page.waitForTimeout(300);
@@ -317,9 +317,11 @@ async function landingSemantics(page, label) {
 }
 
 /**
- * The readability rules of the landing (design/DESIGN_SYSTEM.md) in the hero, the problem and
- * How it works: nothing under 14px; reading text at least 17px; --muted only for labels, meta
- * lines and sources, never for a sentence the visitor has to understand.
+ * The readability rules of the landing (design/DESIGN_SYSTEM.md) on the whole page around the
+ * demo: the bar, every section, the demo's own introduction and the back-to-top button (the
+ * demo itself and the footer are not the landing): nothing under 14px; reading text at least
+ * 17px, the comparison table's 16px the one exception; --muted only for labels, meta lines and
+ * sources, never for a sentence the visitor has to understand.
  */
 async function landingReadability(page, label) {
   const found = await page.evaluate(() => {
@@ -328,14 +330,21 @@ async function landingReadability(page, label) {
     document.body.append(probe);
     const muted = getComputedStyle(probe).color;
     probe.remove();
-    // Labels, meta lines and sources, and a button's label.
-    const labels = '.hero__eyebrow, .hero__note, .col__meta, .stat__source, .flow__who, .flow__lane, .btn';
+    // Labels, meta lines and sources, a button's label, and the bar's links and switches.
+    const labels = [
+      '.site-header, .back-to-top, .btn',
+      '.hero__eyebrow, .hero__note, .col__meta, .stat__source, .flow__who, .flow__lane',
+      '.case__label, .case__meta, .hints__day',
+      '.compare__table thead, .compare__kind, .compare__cells dt, .landing__small',
+    ].join(', ');
+    // Five columns of short phrases: 16px, the one exception to the 17px reading rule.
+    const table = '.compare__table';
     const small = [];
     const under17 = [];
     const inMuted = [];
     let checked = 0;
-    for (const root of document.querySelectorAll('#top, #problem, #how-it-works')) {
-      for (const el of root.querySelectorAll('*')) {
+    for (const root of document.querySelectorAll('.site-header, main > section:not(#demo), #demo > .landing__inner, .back-to-top:not([hidden])')) {
+      for (const el of [root, ...root.querySelectorAll('*')]) {
         const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim() !== '');
         if (!own) continue;
         const box = el.getBoundingClientRect();
@@ -344,18 +353,48 @@ async function landingReadability(page, label) {
         const style = getComputedStyle(el);
         const size = Number.parseFloat(style.fontSize);
         const isLabel = el.closest(labels) !== null;
+        const floor = isLabel ? 14 : el.closest(table) ? 16 : 17;
         const name = `${el.tagName.toLowerCase()}.${el.className} "${el.textContent.trim().slice(0, 30)}"`;
         checked++;
         if (size < 14) small.push(`${name} ${size}px`);
-        else if (size < 17 && !isLabel) under17.push(`${name} ${size}px`);
+        else if (size < floor) under17.push(`${name} ${size}px`);
         if (style.color === muted && !isLabel) inMuted.push(name);
       }
     }
-    return { checked, small, under17, inMuted };
+    const sections = [...document.querySelectorAll('main > section:not(#demo)')].length;
+    return { checked, small, under17, inMuted, sections };
   });
-  record(`${label}: hero, problem and How it works have no text under 14px (${found.checked} texts)`, found.checked > 40 && found.small.length === 0, found.small.slice(0, 5).join('; '));
-  record(`${label}: their reading text is at least 17px; only labels, meta lines and sources are smaller`, found.under17.length === 0, found.under17.slice(0, 5).join('; '));
-  record(`${label}: no explanation in --muted there; only labels, meta lines and sources`, found.inMuted.length === 0, found.inMuted.slice(0, 5).join('; '));
+  record(
+    `${label}: the whole landing (bar, ${found.sections} sections, the demo's introduction) has no text under 14px (${found.checked} texts)`,
+    found.sections === 7 && found.checked > 150 && found.small.length === 0,
+    found.small.slice(0, 5).join('; '),
+  );
+  record(`${label}: its reading text is at least 17px (the comparison table 16px); only labels, meta lines and sources are smaller`, found.under17.length === 0, found.under17.slice(0, 5).join('; '));
+  record(`${label}: no explanation in --muted on the landing; only labels, meta lines and sources`, found.inMuted.length === 0, found.inMuted.slice(0, 5).join('; '));
+}
+
+/**
+ * The demo cases as a screen reader gets them: a list of three, each a figure whose customer's
+ * words are a blockquote, and whose caption (the meta line) marks it as demo data with its day.
+ */
+async function casesSemantics(page, label) {
+  const found = await page.evaluate(() => {
+    const list = document.querySelector('#examples ul.cases');
+    const items = list ? [...list.children] : [];
+    return {
+      items: items.filter((item) => item.tagName === 'LI').length,
+      figures: items.filter((item) => item.querySelector(':scope > figure > blockquote') && item.querySelector(':scope > figure > figcaption')).length,
+      captions: items.map((item) => item.querySelector('figcaption')?.textContent?.trim() ?? ''),
+    };
+  });
+  const tree = await page.locator('#examples ul.cases').ariaSnapshot();
+  const quotes = (tree.match(/- blockquote/g) ?? []).length;
+  const named = found.captions.filter((caption) => caption !== '' && tree.includes(`- figure "${caption}"`)).length;
+  record(
+    `${label}: the demo cases are a list of three figures, each the customer's words as a blockquote, named by its meta line`,
+    tree.trimStart().startsWith('- list') && found.items === 3 && found.figures === 3 && quotes === 3 && named === 3,
+    JSON.stringify({ items: found.items, figures: found.figures, quotes, named, captions: found.captions }),
+  );
 }
 
 /**
@@ -415,16 +454,13 @@ async function landingKeyboard(page, label) {
   record(`${label}: "back to top" by keyboard returns to the top with focus on the page's title`, top.id === 'top-heading' && top.y === 0, JSON.stringify(top));
   // The first stops after the skip link are the brand and the section links, in page order.
   await page.locator('.skip-link').focus();
+  const expected = ['#top', '#problem', '#how-it-works', '#examples', '#demo', '#alternatives', '#why-us', '#contact'];
   const order = [];
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < expected.length; i++) {
     await page.keyboard.press('Tab');
     order.push(await page.evaluate(() => document.activeElement?.getAttribute('href')));
   }
-  record(
-    `${label}: Tab goes brand, then the six section links in page order`,
-    JSON.stringify(order) === JSON.stringify(['#top', '#problem', '#how-it-works', '#demo', '#alternatives', '#why-us', '#getting-started']),
-    order.join(' '),
-  );
+  record(`${label}: Tab goes brand, then the seven section links in page order`, JSON.stringify(order) === JSON.stringify(expected), order.join(' '));
 }
 
 try {
@@ -438,6 +474,7 @@ try {
       await landingContrast(page, `${lang} 1440`, theme);
       await landingReadability(page, `${lang} 1440 ${theme}`);
       if (theme === 'dark') await flowSemantics(page, `${lang} 1440`);
+      if (theme === 'dark') await casesSemantics(page, `${lang} 1440`);
       const semantics = await landingSemantics(page, `${lang} 1440 ${theme}`);
       record(`${lang} 1440 ${theme}: at desktop width the table shows and the cards do not`, semantics.table && !semantics.cards);
       if (theme === 'dark') await landingKeyboard(page, `${lang} 1440`);
@@ -448,6 +485,7 @@ try {
       await landingContrast(page, `${lang} 390`, 'light');
       await landingReadability(page, `${lang} 390 light`);
       await flowSemantics(page, `${lang} 390`);
+      await casesSemantics(page, `${lang} 390`);
       const semantics = await landingSemantics(page, `${lang} 390 light`);
       record(`${lang} 390: on a phone the rows are cards, each cell labelled with its column`, semantics.cards && !semantics.table && semantics.labels === 30, JSON.stringify({ cards: semantics.cards, labels: semantics.labels }));
       await context.close();

@@ -23,8 +23,9 @@ import { strings } from '../strings';
 import { Footer } from './Closing';
 import {
   AlternativesSection,
+  ContactSection,
   DemoSection,
-  GettingStartedSection,
+  ExamplesSection,
   Hero,
   HowSection,
   ProblemSection,
@@ -71,10 +72,11 @@ export function LandingPage(props: LandingPageProps) {
         <Hero lang={lang} />
         <ProblemSection lang={lang} />
         <HowSection lang={lang} />
+        <ExamplesSection lang={lang} />
         <DemoSection lang={lang}>{props.demo}</DemoSection>
         <AlternativesSection lang={lang} {...(props.repoUrl ? { repoUrl: props.repoUrl } : {})} />
         <WhyUsSection lang={lang} />
-        <GettingStartedSection lang={lang} contactUrl={props.portfolioUrl} />
+        <ContactSection lang={lang} portfolioUrl={props.portfolioUrl} />
       </main>
       <Footer
         locale={{ lang }}

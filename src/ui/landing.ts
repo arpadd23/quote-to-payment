@@ -3,7 +3,7 @@
 // a test and in the browser.
 
 /** The page's sections, in page order. One id set for both languages (docs/landing-copy.md). */
-export const SECTION_IDS = ['problem', 'how-it-works', 'demo', 'alternatives', 'why-us', 'getting-started'] as const;
+export const SECTION_IDS = ['problem', 'how-it-works', 'examples', 'demo', 'alternatives', 'why-us', 'contact'] as const;
 
 export type SectionId = (typeof SECTION_IDS)[number];
 

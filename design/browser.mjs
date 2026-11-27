@@ -75,7 +75,7 @@ export async function cardWith(page, pattern) {
 }
 
 /** The page's sections in page order: the navigation's targets, one id set for both languages. */
-export const SECTIONS = ['problem', 'how-it-works', 'demo', 'alternatives', 'why-us', 'getting-started'];
+export const SECTIONS = ['problem', 'how-it-works', 'examples', 'demo', 'alternatives', 'why-us', 'contact'];
 
 /**
  * Where a section's heading is after a jump to it: on screen and below the sticky bar, not

@@ -1,7 +1,29 @@
+/// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
+import enHtml from '../../en.html?raw';
+import indexHtml from '../../index.html?raw';
 import { SECTION_IDS } from './landing';
 import { renderStaticPage } from './prerender';
 import { strings } from './strings';
+
+describe('the head of each page', () => {
+  // docs/landing-copy.md, "Page head: description": it follows the hero, not "by itself".
+  const DESCRIPTION = {
+    hu: 'Három hét egy kitalált klímaszerelő cégnél: a rendszer rákérdez az árajánlatokra és emlékezteti a késve fizetőket. Emlékeztető csak akkor megy ki a nevedben, ha engeded.',
+    en: 'Three weeks at an invented air-conditioning installer: the system follows up quotes and reminds late payers. No reminder goes out in your name unless you let it.',
+  };
+  const PAGES = { hu: indexHtml, en: enHtml };
+
+  for (const lang of ['hu', 'en'] as const) {
+    it(`${lang}: describes the page the same way for search and for link previews`, () => {
+      const html = PAGES[lang];
+      const content = (attribute: string) =>
+        [...html.matchAll(new RegExp(`<meta[^>]*?${attribute}[^>]*?content="([^"]*)"`, 'g'))].map((m) => m[1]);
+      expect(content('name="description"')).toEqual([DESCRIPTION[lang]]);
+      expect(content('property="og:description"')).toEqual([DESCRIPTION[lang]]);
+    });
+  }
+});
 
 describe('the static HTML the build writes into each page', () => {
   for (const lang of ['hu', 'en'] as const) {
