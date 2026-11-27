@@ -65,6 +65,8 @@ export interface LandingStrings {
   how: {
     heading: string;
     columns: readonly [TitledText, TitledText, TitledText];
+    /** What happens to a customer's reply: likely orders shown, the yes always confirmed by the owner. */
+    replies: TitledText;
     neverHeading: string;
     never: readonly [string, string, string, string, string, string];
     tests: string;
@@ -492,6 +494,10 @@ const hu: Strings = {
           body: 'Minden üzenettípus jóváhagyással indul. Ha ötször egymás után változtatás nélkül jóváhagyod, a rendszer felajánlja, hogy mostantól magától menjen. Kedvezmény, visszautalás és behajtás mindig hozzád kerül.',
         },
       ],
+      replies: {
+        title: 'Az ügyfél válasza.',
+        body: 'Az MI átnézi a beérkező válaszokat, és eléd teszi a valószínű megrendeléseket. Megnyertnek egyiket sem jelöli magától: egy „Rendben.” lehet igen, de az is, hogy az ügyfél csak tudomásul vette az ajánlatot, ezért az igent mindig te erősíted meg. Az elutasítás magától lezárja az ajánlatot, a kérdés, az ellenajánlat és a bizonytalan válasz pedig hozzád kerül. Így egy helyen látod, melyik ajánlatról kell döntened.',
+      },
       neverHeading: 'Amit a rendszer soha nem tesz – mindegyiket automatikus teszt védi.',
       never: [
         'Nem küld kétszer ugyanazt az emlékeztetőt, akkor sem, ha napok maradtak ki.',
@@ -1067,6 +1073,10 @@ const english: Strings = {
           body: 'Every kind of message starts by asking you. After five approvals in a row without an edit, the system offers to let it go by itself. Discounts, refunds and collection always come to you.',
         },
       ],
+      replies: {
+        title: 'The customer’s reply.',
+        body: 'The AI reads incoming replies and puts the likely orders in front of you. It never marks one as won by itself: an “OK.” can mean yes, or only that the customer has seen the quote, so you always confirm the yes. A decline closes the quote by itself; a question, a counter-offer or an unclear reply comes to you. So you see in one place which quotes need your decision.',
+      },
       neverHeading: 'What the system never does – each one guarded by an automated test.',
       never: [
         'It never sends the same reminder twice, even when days were skipped.',

@@ -412,6 +412,18 @@ a.btn--primary:hover {
   }
 }
 
+/* ---- The customer's reply: one point under the columns, wider since it stands alone --------- */
+
+.replies {
+  margin-top: var(--s-48);
+  padding-top: var(--s-16);
+  border-top: var(--hairline);
+}
+
+.replies .point__body {
+  max-width: 62ch;
+}
+
 /* ---- What the system never does ----------------------------------------------------------- */
 
 .never {

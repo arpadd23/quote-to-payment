@@ -111,6 +111,7 @@ describe('the landing copy', () => {
     expect(strings.hu.landing.problem.heading).toBe('Az ajánlat elmegy, aztán csend.');
     expect(strings.en.landing.solution.heading).toBe('One system that follows the money all the way.');
     expect(strings.hu.landing.how.heading).toBe('Ki mit csinál.');
+    expect(strings.hu.landing.how.replies.title).toBe('Az ügyfél válasza.');
     expect(strings.en.landing.demo.heading).toBe('Try it: you are the owner.');
     expect(strings.hu.landing.alternatives.heading).toBe('Mit kínálnak mások?');
     expect(strings.en.landing.whyUs.heading).toBe('Why choose this?');
@@ -151,6 +152,13 @@ describe('the landing copy', () => {
     expect(r.cleanApprovalsToPromote).toBe(5);
     expect(strings.hu.landing.how.columns[2].body).toContain('ötször egymás után');
     expect(strings.en.landing.how.columns[2].body).toContain('five approvals in a row');
+  });
+
+  it('says on the page that a reply is never marked won by the AI alone, as the demo does', () => {
+    expect(strings.hu.landing.how.replies.body).toContain('„Rendben.”');
+    expect(strings.hu.landing.how.replies.body).toContain('hozzád kerül');
+    expect(strings.en.landing.how.replies.body).toContain('closes the quote by itself');
+    expect(strings.en.landing.how.replies.body).toContain('you always confirm the yes');
   });
 
   it('keeps the provisional Getting started text in one group, ready to be replaced', () => {

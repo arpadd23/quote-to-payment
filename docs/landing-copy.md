@@ -85,6 +85,12 @@ Three columns:
 | **A program dönt a számokról.** Összeg, határidő, számlaszám és küldés: mind a főkönyvből jön. Ha a szövegben saját szám áll, a levél nem mehet ki. | **The program owns the numbers.** Amounts, due dates, invoice numbers and sending all come from the ledger. If the wording contains a number of its own, the message cannot go out. |
 | **Te döntesz a kockázatos lépésekről.** Minden üzenettípus jóváhagyással indul. Ha ötször egymás után változtatás nélkül jóváhagyod, a rendszer felajánlja, hogy mostantól magától menjen. Kedvezmény, visszautalás és behajtás mindig hozzád kerül. | **You decide the risky steps.** Every kind of message starts by asking you. After five approvals in a row without an edit, the system offers to let it go by itself. Discounts, refunds and collection always come to you. |
 
+Under the columns, before the never list, one block with a small title and one paragraph on what happens to a customer's reply (the AI never marks a quote won by itself; the owner confirms every yes):
+
+Title HU: "Az ügyfél válasza." EN: "The customer’s reply."
+
+Body HU: "Az MI átnézi a beérkező válaszokat, és eléd teszi a valószínű megrendeléseket. Megnyertnek egyiket sem jelöli magától: egy „Rendben.” lehet igen, de az is, hogy az ügyfél csak tudomásul vette az ajánlatot, ezért az igent mindig te erősíted meg. Az elutasítás magától lezárja az ajánlatot, a kérdés, az ellenajánlat és a bizonytalan válasz pedig hozzád kerül. Így egy helyen látod, melyik ajánlatról kell döntened." EN: "The AI reads incoming replies and puts the likely orders in front of you. It never marks one as won by itself: an “OK.” can mean yes, or only that the customer has seen the quote, so you always confirm the yes. A decline closes the quote by itself; a question, a counter-offer or an unclear reply comes to you. So you see in one place which quotes need your decision."
+
 Sub-heading HU: "Amit a rendszer soha nem tesz – mindegyiket automatikus teszt védi." EN: "What the system never does – each one guarded by an automated test."
 
 A list of six (from the never-events in [BRIEF.md](BRIEF.md)):

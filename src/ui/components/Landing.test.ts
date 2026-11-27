@@ -126,6 +126,20 @@ describe('the page around the demo', () => {
     expect(section.indexOf('3. nap:')).toBeLessThan(section.indexOf('THE DEMO'));
   });
 
+  for (const lang of LANGS) {
+    it(`${lang}: puts the customer-reply block in How it works, after the three columns and before the never list`, () => {
+      const t = strings[lang].landing.how;
+      const markup = page(lang);
+      const section = markup.slice(markup.indexOf('<section id="how-it-works"'), markup.indexOf('<section id="demo"'));
+      const title = section.indexOf(`<h3 class="point__title">${escaped(t.replies.title)}</h3>`);
+      const body = section.indexOf(escaped(t.replies.body));
+      expect(title).toBeGreaterThan(-1);
+      expect(body).toBeGreaterThan(title);
+      expect(title).toBeGreaterThan(section.indexOf(escaped(t.columns[2].body)));
+      expect(body).toBeLessThan(section.indexOf(`<h3 class="never__heading">${escaped(t.neverHeading)}</h3>`));
+    });
+  }
+
   it('links the hero buttons, the why-us link and the contact button where the copy says', () => {
     const markup = page('en');
     expect(markup).toMatch(/<a class="btn btn--primary" href="#demo">Try the demo<[/]a>/);

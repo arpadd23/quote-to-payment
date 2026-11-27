@@ -113,6 +113,10 @@ export function HowSection({ lang }: { lang: Language }) {
   return (
     <Section id="how-it-works" heading={t.heading}>
       <TitledList items={t.columns} className="points--three" />
+      <div className="replies">
+        <h3 className="point__title">{t.replies.title}</h3>
+        <p className="point__body">{t.replies.body}</p>
+      </div>
       <div className="never">
         <h3 className="never__heading">{t.neverHeading}</h3>
         <ul className="never__list">
