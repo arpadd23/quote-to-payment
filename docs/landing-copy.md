@@ -103,17 +103,19 @@ Lane names HU: "a program", "az MI", "te". EN: "the program", "the AI", "you".
 |---|---|---|---|
 | Nyitott árajánlat | emlékeztet a 2., 5. és 10. napon | megírja a szövegét | jóváhagyod, vagy hagyod magától menni |
 | Megnyert munka | lezárja az ajánlatot, ha az ügyfél elutasította | besorolja az ügyfél válaszát | megerősíted az igent |
-| Kiállított számla | számla a munka végén, a főkönyv összegével | | |
+| Kiállított számla | kiállítja a számlát a munka végén, a főkönyv összegével | | |
 | Lejárt számla | emlékeztet a határidő után 3 és 7 nappal | megírja a szövegét | jóváhagyod az emlékeztetőt; 14 nap után döntesz a behajtásról |
 | Befizetve | könyveli a befizetést | | |
 
 | Station EN | the program | the AI | you |
 |---|---|---|---|
-| Open quote | follows up on day 2, 5 and 10 | writes the wording | approve it, or let it go by itself |
-| Job won | closes the quote if the customer declined | reads what kind of reply it is | confirm the yes |
-| Invoice issued | an invoice when the job is done, with the ledger's amount | | |
-| Overdue invoice | reminds 3 and 7 days after the due date | writes the wording | approve the reminder; after 14 days you decide on collection |
+| Open quotes | follows up on day 2, 5 and 10 | writes the wording | approve it, or let it go by itself |
+| Jobs won | closes the quote if the customer declined | reads what kind of reply it is | confirm the yes |
+| Invoices issued | issues the invoice when the job is done, with the ledger’s amount | | |
+| Overdue invoices | reminds 3 and 7 days after the due date | writes the wording | approve the reminder; after 14 days you decide on collection |
 | Paid | records the payment | | |
+
+The English station names are the demo money path's own labels (plural), so "the same as in the demo" holds in both languages (Owner, 2026-11-27).
 
 Legend HU: "a program: szabály szerint, mindig ugyanúgy" · "az MI: csak olvas és fogalmaz" · "te: döntesz". EN: "the program: by rule, the same every time" · "the AI: only reads and writes" · "you: decide".
 
@@ -217,7 +219,7 @@ Heading HU: "Miért ezt válaszd?" EN: "Why choose this?"
 |---|---|---|
 | One system, quote to payment. | The same system follows the quote, the invoice and the payment. No three programs to wire together. | In the demo: the money path |
 | A wrong amount cannot get into a message. | Amounts, due dates and invoice numbers come only from the ledger. If the wording has a number of its own, the message does not go out. | Try it: edit a number in |
-| Autonomy is earned. | Every kind of message starts by asking you, and goes by itself only after five approvals in a row without an edit. You can take it back at any time. | In the demo: What goes by itself? |
+| Autonomy is earned. | Every kind of message starts by asking you, and goes by itself only after five approvals in a row without an edit. You can take it back at any time. | In the demo: What goes alone? |
 | The morning at a glance. | What went out yesterday, what came in, and what needs your decision. The program computes it from the ledger, not the AI. | In the demo: morning briefing |
 
 The meta lines name the demo's own labels; the builder checks each one against `strings.ts` and uses the demo's exact wording.
@@ -239,3 +241,15 @@ Goal: the one next step after the demo, without an offer (Owner, 2026-11-27: the
 | Primary button | Írok a portfólióoldalon (→ `PORTFOLIO_URL`) | Write on the portfolio site (→ `PORTFOLIO_URL`) |
 
 No email address on the page (Owner, 2026-11-27).
+
+## Page head: description
+
+The `description` and `og:description` in `index.html` and `en.html` follow the new hero (the old text said the system follows up "by itself", which is no longer the message). Title, image and alt text stay.
+
+| HU | EN |
+|---|---|
+| Három hét egy kitalált klímaszerelő cégnél: a rendszer rákérdez az árajánlatokra és emlékezteti a késve fizetőket. Emlékeztető csak akkor megy ki a nevedben, ha engeded. | Three weeks at an invented air-conditioning installer: the system follows up quotes and reminds late payers. No reminder goes out in your name unless you let it. |
+
+## Readability outside the new sections (Owner, 2026-11-27)
+
+The rules of the design system also apply to what block 1 left untouched: the demo section's day hints go to 17px; the comparison table to 16px with 14px column heads, its cards to 17px; the sources line to 14px. Nothing on the landing stays under 14px, and no explanation stays in `--muted`.
