@@ -129,7 +129,7 @@ describe('the committed Recording, run through the Wording check', () => {
     expect(committed.wordings).toHaveLength(155);
   });
 
-  it('rejects none of its 155 Wordings: the run of 2026-11-28 kept none that claims an earlier message, leaves out a required slot or mentions debt collection', () => {
+  it('rejects none of its 155 Wordings: none claims an earlier message, leaves out a required slot or mentions debt collection', () => {
     expect(failures).toEqual([]);
   });
 });

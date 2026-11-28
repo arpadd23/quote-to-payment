@@ -70,12 +70,10 @@ describe('the model the page runs on', () => {
     expect(footer).not.toContain(strings.hu.footer.sourceCastLabels);
   });
 
-  it('with today’s committed recording, the page asks the recording for nothing it lacks over the three weeks, and the Wording check rejects none of the recorded Wordings it replays, however the visitor decides', async () => {
+  it('with today’s committed recording, the page asks the recording for nothing it lacks over the three weeks, however the visitor decides', async () => {
     for (const decide of [true, false]) {
-      const label = `deciding as the Cast: ${decide}`;
-      const ledger = await playedOn(chooseModel('hu').model, decide);
-      expect(ledger.filter((e) => e.type === 'reading-failed' || e.type === 'model-failed'), label).toEqual([]);
-      expect(ledger.filter((e) => e.type === 'wording-rejected'), label).toEqual([]);
+      const failed = (await playedOn(chooseModel('hu').model, decide)).filter((e) => e.type === 'reading-failed' || e.type === 'model-failed');
+      expect(failed, `deciding as the Cast: ${decide}`).toEqual([]);
     }
   });
 

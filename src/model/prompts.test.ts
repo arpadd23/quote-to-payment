@@ -115,34 +115,38 @@ describe('the Wording prompt', () => {
     expect(retry.system).toBe(wordingPrompt(nudge).system);
   });
 
+  it('ends a second attempt with one line that starts with the rejection and ends with the request to fix it, in both languages', () => {
+    const missing = { code: 'missing-slot', found: '{outstandingAmount}' } as const;
+    for (const [language, rejection, fix] of [
+      [
+        'hu',
+        'Az előző változatot az ellenőrző program elutasította.',
+        'Írd meg újra a levelet, és javítsd ki ezt a hibát: ami tiltott, az maradjon ki belőle, ami kötelező, az kerüljön bele.',
+      ],
+      ['en', 'The checking program rejected the previous version.', 'Write the email again and fix this: leave out anything that is not allowed, and include everything that is required.'],
+    ] as const) {
+      const line = wordingPrompt({ ...reminder, language }, missing).user.split(NL).at(-1) ?? '';
+      expect(line.slice(0, rejection.length), language).toBe(rejection);
+      expect(line.slice(-fix.length), language).toBe(fix);
+    }
+  });
+
   it('names a missing required slot on the second attempt, in both languages', () => {
     const missing = { code: 'missing-slot', found: '{outstandingAmount}' } as const;
-    expect(wordingPrompt(reminder, missing).user.split(NL).at(-1)).toBe(
-      'Az előző változatot az ellenőrző program elutasította. Amit talált: hiányzó kötelező helyőrző, "{outstandingAmount}". Írd meg újra a levelet, és javítsd ki ezt a hibát: ami tiltott, az maradjon ki belőle, ami kötelező, az kerüljön bele.',
-    );
-    expect(wordingPrompt({ ...reminder, language: 'en' }, missing).user.split(NL).at(-1)).toBe(
-      'The checking program rejected the previous version. What it found: a missing required placeholder, "{outstandingAmount}". Write the email again and fix this: leave out anything that is not allowed, and include everything that is required.',
-    );
+    expect(wordingPrompt(reminder, missing).user.split(NL).at(-1)).toContain('Amit talált: hiányzó kötelező helyőrző, "{outstandingAmount}".');
+    expect(wordingPrompt({ ...reminder, language: 'en' }, missing).user.split(NL).at(-1)).toContain('What it found: a missing required placeholder, "{outstandingAmount}".');
   });
 
   it('names a claimed earlier message on the second attempt, in both languages', () => {
     const claim = { code: 'earlier-message', found: 'ismét' } as const;
-    expect(wordingPrompt(nudge, claim).user.split(NL).at(-1)).toBe(
-      'Az előző változatot az ellenőrző program elutasította. Amit talált: korábbi levélre utaló szó, "ismét". Írd meg újra a levelet, és javítsd ki ezt a hibát: ami tiltott, az maradjon ki belőle, ami kötelező, az kerüljön bele.',
-    );
-    expect(wordingPrompt({ ...nudge, language: 'en' }, claim).user.split(NL).at(-1)).toBe(
-      'The checking program rejected the previous version. What it found: a word that refers to an earlier message, "ismét". Write the email again and fix this: leave out anything that is not allowed, and include everything that is required.',
-    );
+    expect(wordingPrompt(nudge, claim).user.split(NL).at(-1)).toContain('Amit talált: korábbi levélre utaló szó, "ismét".');
+    expect(wordingPrompt({ ...nudge, language: 'en' }, claim).user.split(NL).at(-1)).toContain('What it found: a word that refers to an earlier message, "ismét".');
   });
 
   it('names a word for debt collection on the second attempt, in both languages', () => {
     const claim = { code: 'collection', found: 'ügyvédünk' } as const;
-    expect(wordingPrompt(reminder, claim).user.split(NL).at(-1)).toBe(
-      'Az előző változatot az ellenőrző program elutasította. Amit talált: késedelmi kamatra, jogi lépésre vagy behajtásra utaló szó, "ügyvédünk". Írd meg újra a levelet, és javítsd ki ezt a hibát: ami tiltott, az maradjon ki belőle, ami kötelező, az kerüljön bele.',
-    );
-    expect(wordingPrompt({ ...reminder, language: 'en' }, claim).user.split(NL).at(-1)).toBe(
-      'The checking program rejected the previous version. What it found: a word for late interest, legal steps or debt collection, "ügyvédünk". Write the email again and fix this: leave out anything that is not allowed, and include everything that is required.',
-    );
+    expect(wordingPrompt(reminder, claim).user.split(NL).at(-1)).toContain('Amit talált: késedelmi kamatra, jogi lépésre vagy behajtásra utaló szó, "ügyvédünk".');
+    expect(wordingPrompt({ ...reminder, language: 'en' }, claim).user.split(NL).at(-1)).toContain('What it found: a word for late interest, legal steps or debt collection, "ügyvédünk".');
   });
 
   it.each(['hu', 'en'] as const)('marks as required exactly the slots the core requires (%s)', (language) => {
