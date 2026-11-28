@@ -37,3 +37,7 @@ git grep -n -F -e "while (" -e "for (;;)" -- "*.test.ts" "*.test.tsx" "src/*/tes
 ## 8. Paths in scripts and docs use forward slashes
 
 *Why:* on this project's Windows machines a backslash followed by a letter can turn into a control character on the way into a file. *Source:* [CLAUDE.md](CLAUDE.md), "Boundaries". *Not yet enforced* in the repo.
+
+## 9. A test states what our own code does, once; nothing is written that nobody reads
+
+A test asserts observable behaviour of this repo's code through its highest public seam (what the engine records, shows and sends, what replay does, what the page renders, what a script prints), not that a mock was called on the way. Shared, generic code is tested once, not again for each case that uses it: `boundedWait` has its own tests, and the tests that wait through it do not test it again. No file or section is written unless the next session or the reviewer will read it. *Why:* tests of mocks and repeated tests cost review time and prove nothing. *Source:* the Owner's decision of 2026-11-28. *Checked by:* code review, as a judgement call; no mechanical check can tell a test that proves something from one that repeats.
