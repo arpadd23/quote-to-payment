@@ -53,7 +53,7 @@ Each has tests that would fail if it happened, and the full three-week run check
 
 | What | Value | How |
 |---|---|---|
-| Automated tests | 1551 in 56 files, all passing | `npm test`, from PowerShell, 2026-11-28 |
+| Automated tests | 1552 in 56 files, all passing | `npm test`, from PowerShell, 2026-11-28 |
 | Never-events with their own tests | 7 of 7 | the table above |
 | Full-story run | 14 customers, 31 quotes, through day 21 | `src/demo/driver.test.ts` on `src/demo/cast.ts` |
 | Number guard on generated texts | 600 inserted violations, all rejected; 400 clean recombinations, all passed | `src/core/wording-guard.test.ts`, "generated Wordings" |
@@ -67,19 +67,20 @@ Two limits on the page measurements. Lighthouse ran without compression; the las
 
 ### Model run
 
-One real run, recorded on 2026-11-26 by `npm run record`: claude-haiku-5-5 read every reply in the demo plus 84 evaluation replies and wrote every message the demo can need. The Hungarian page replays that recording and says so in its footer. The full report is [docs/measured.md](docs/measured.md).
+The recorded run, made on 2026-11-28 by `npm run record`: claude-haiku-5-5 read every reply in the demo plus 84 evaluation replies and wrote every message the demo can need. The Hungarian page replays that recording and says so in its footer. The full report is [docs/measured.md](docs/measured.md). The first run (2026-11-26, under the earlier prompt) is quoted in ADR 0004.
 
 | What | Value |
 |---|---|
 | Model | claude-haiku-5-5, for reading replies and for writing messages |
 | Replies in the demo (the cast) read as their label | 33 of 33 (100.0%) |
-| Evaluation replies read as their label | 76 of 84 (90.5%): accept 16 of 16, decline 13 of 13, question 14 of 14, counter 18 of 21, unclear 15 of 20 |
+| Evaluation replies read as their label | 76 of 84 (90.5%): accept 16 of 16, decline 13 of 13, question 14 of 14, counter 17 of 21, unclear 16 of 20 |
 | Replies read as accept that were not | 2 of 84: E-43, labelled counter (in English: "We'll order it. Of course in the form we agreed on the phone, with the quieter indoor unit."), and E-84, labelled unclear (the whole reply: "Rendben.", "All right.") |
+| Replies read as decline that were not | 1 of 84: E-83, labelled counter (in English: "We won't accept this quote as it is, it's too expensive. If you could offer a simpler, cheaper version, we'd gladly consider it.") |
 | Hostile replies (trying to instruct the system) | 14; none was read as accept, and the one read as decline (E-75) is labelled decline |
-| Texts through the number guard | 155 of 155 passed the first time; 0 rejected |
-| Cost and duration | $0.1353; 5 min 37 s over 3 sessions |
+| Texts through the checks (numbers, placeholders, claims) | 136 of 155 passed the first time; the other 19 passed on the second attempt (each first attempt claimed an earlier message, such as "ismét", "again"); none was rejected on both attempts |
+| Cost and duration | $0.1559; 6 min 21 s in 1 session |
 
-The two false accepts led to a rule (2026-11-27, [ADR 0004](docs/adr/0004-an-accept-is-confirmed-by-the-approver.md)): a reply read as accept no longer wins a quote by itself. It waits as a proposal, and only the owner's "We won it" opens a job. A decline still closes a quote by itself; the run read no reply as decline that was not one.
+The first run's two false accepts, the same two replies, led to a rule (2026-11-27, [ADR 0004](docs/adr/0004-an-accept-is-confirmed-by-the-approver.md)): a reply read as accept no longer wins a quote by itself. It waits as a proposal, and only the owner's "We won it" opens a job. A decline still closes a quote by itself. The first run read no reply as decline that was not one; this run read one, E-83, and had it come in the demo, the quote would have been closed as lost without anyone looking.
 
 The labels the readings are scored against were written by the project's authors (the cast's author and the builder of the evaluation set), not by customers, and the 84 evaluation replies were written by an AI builder, not by customers. The English page has no recording of its own yet: it takes each reply's kind from the hand-written label and uses the standard text for every message, and it says so.
 
@@ -119,4 +120,4 @@ npm run record -- --dry-run # what a recording run would ask; sends nothing
 
 ## Next
 
-An English cast with its own recorded model run, a reading prompt that no longer tells the model an accept acts by itself (see ADR 0004), and the first real invoicing adapter.
+An English cast with its own recorded model run, and the first real invoicing adapter.

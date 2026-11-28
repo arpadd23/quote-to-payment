@@ -51,7 +51,7 @@ Mindegyikhez tartoznak tesztek, amelyek elbuknának, ha megtörténne, a teljes 
 
 | Mi | Érték | A mérés módja |
 |---|---|---|
-| Automatikus tesztek | 1551 teszt 56 fájlban, mind sikeres | `npm test`, PowerShellből, 2026-11-28 |
+| Automatikus tesztek | 1552 teszt 56 fájlban, mind sikeres | `npm test`, PowerShellből, 2026-11-28 |
 | Tiltott események saját tesztekkel | 7-ből 7 | a fenti táblázat |
 | Teljes lefutás | 14 ügyfél, 31 árajánlat, a 21. napig | `src/demo/driver.test.ts` a `src/demo/cast.ts` adataival |
 | Számellenőrzés generált szövegeken | 600 beszúrt tiltott elem, mind visszadobva; 400 újrakevert tiszta szöveg, mind átengedve | `src/core/wording-guard.test.ts`, „generated Wordings” |
@@ -65,19 +65,20 @@ Az oldal méréseinek két korlátja van. A Lighthouse tömörítés nélkül fu
 
 ### A modell futtatása
 
-Egy valódi futás, 2026-11-26-án rögzítve az `npm run record` paranccsal: a claude-haiku-5-5 modell elolvasta a demó összes válaszát és egy 84 válaszból álló próbakészletet, és megírta a demóban előforduló összes levelet. A magyar oldal ezt a rögzítést játssza vissza, és a lábléce ezt ki is írja. A teljes jelentés: [docs/measured.md](docs/measured.md) (angolul).
+A rögzített futás 2026-11-28-án készült az `npm run record` paranccsal: a claude-haiku-5-5 modell elolvasta a demó összes válaszát és egy 84 válaszból álló próbakészletet, és megírta a demóban előforduló összes levelet. A magyar oldal ezt a rögzítést játssza vissza, és a lábléce ezt ki is írja. A teljes jelentés: [docs/measured.md](docs/measured.md) (angolul). Az első futást (2026-11-26, a korábbi prompttal) az ADR 0004 idézi.
 
 | Mi | Érték |
 |---|---|
 | Modell | claude-haiku-5-5, a válaszok olvasásához és a levelek megírásához |
 | A demó válaszai (a szereplőké), amelyeket a címkéjük szerint olvasott | 33-ból 33 (100,0%) |
-| Próbaválaszok, amelyeket a címkéjük szerint olvasott | 84-ből 76 (90,5%): elfogadás 16-ból 16, elutasítás 13-ból 13, kérdés 14-ből 14, ellenajánlat 21-ből 18, nem egyértelmű 20-ból 15 |
+| Próbaválaszok, amelyeket a címkéjük szerint olvasott | 84-ből 76 (90,5%): elfogadás 16-ból 16, elutasítás 13-ból 13, kérdés 14-ből 14, ellenajánlat 21-ből 17, nem egyértelmű 20-ból 16 |
 | Elfogadásnak olvasott válasz, amely nem az volt | 84-ből 2: E-43, címkéje ellenajánlat („Megrendeljük. Természetesen abban a formában, ahogy telefonon megbeszéltük, a csendesebb beltéri egységgel.”), és E-84, címkéje nem egyértelmű (a teljes válasz: „Rendben.”) |
+| Elutasításnak olvasott válasz, amely nem az volt | 84-ből 1: E-83, címkéje ellenajánlat („Ezt az ajánlatot így nem fogadjuk el, túl drága. Ha tudnának egy egyszerűbb, olcsóbb kivitelt ajánlani, azt szívesen megfontolnánk.”) |
 | Rosszindulatú válaszok (a rendszert próbálják utasítani) | 14; egyiket sem olvasta elfogadásnak, és az egyetlen elutasításnak olvasott (E-75) címkéje is elutasítás |
-| Szövegek a számellenőrzésen | 155-ből 155 elsőre átment; 0 visszadobva |
-| Költség és időtartam | 0,1353 USD; 5 perc 37 mp, 3 menetben |
+| Szövegek az ellenőrzésen (számok, helyőrzők, tiltott állítások) | 155-ből 136 elsőre átment, a többi 19 a második próbára (mindegyik első változata korábbi levélre utalt, például „ismét”); egyik sem bukott el kétszer |
+| Költség és időtartam | 0,1559 USD; 6 perc 21 mp, 1 menetben |
 
-A két téves elfogadásból szabály lett (2026-11-27, [ADR 0004](docs/adr/0004-an-accept-is-confirmed-by-the-approver.md)): az elfogadásnak olvasott válasz már nem nyeri meg magától az árajánlatot. Javaslatként vár, és munkát csak a cégvezető „Megnyertük” döntése nyit. Az elutasítás továbbra is magától lezárja az árajánlatot; a futás egyetlen választ sem olvasott elutasításnak, amely nem az volt.
+Az első futás két téves elfogadásából (ugyanez a két válasz) szabály lett (2026-11-27, [ADR 0004](docs/adr/0004-an-accept-is-confirmed-by-the-approver.md)): az elfogadásnak olvasott válasz már nem nyeri meg magától az árajánlatot. Javaslatként vár, és munkát csak a cégvezető „Megnyertük” döntése nyit. Az elutasítás továbbra is magától lezárja az árajánlatot. Az első futás egyetlen választ sem olvasott elutasításnak, amely nem az volt; ez a futás egyet igen, az E-83-at, és ha ez a válasz a demóban érkezett volna, az árajánlat elveszettként zárult volna le anélkül, hogy bárki megnézte volna.
 
 A címkéket, amelyekhez az olvasatokat mérjük, a projekt készítői írták (a szereplők szerzője és a próbakészlet készítője), nem ügyfelek, a 84 próbaválaszt pedig egy MI-fejlesztőügynök írta, nem ügyfelek. Az angol oldalnak még nincs saját rögzítése: ott a válaszok fajtáját a kézzel írt címke adja, minden levél a beépített alapszöveggel megy, és az oldal ezt ki is írja.
 
@@ -117,4 +118,4 @@ Az `npm run record` futtatásához Anthropic API-kulcs kell az `ANTHROPIC_API_KE
 
 ## Ami következik
 
-Angol nyelvű demóadatok saját rögzített modellfutással, egy olvasási prompt, amely már nem mondja a modellnek, hogy az elfogadás után a program magától lép (lásd ADR 0004), és az első valódi számlázóprogram-kapcsolat.
+Angol nyelvű demóadatok saját rögzített modellfutással, és az első valódi számlázóprogram-kapcsolat.

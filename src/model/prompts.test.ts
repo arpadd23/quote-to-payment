@@ -118,30 +118,30 @@ describe('the Wording prompt', () => {
   it('names a missing required slot on the second attempt, in both languages', () => {
     const missing = { code: 'missing-slot', found: '{outstandingAmount}' } as const;
     expect(wordingPrompt(reminder, missing).user.split(NL).at(-1)).toBe(
-      'Az előző változatot az ellenőrző program elutasította. Amit talált: hiányzó kötelező helyőrző, "{outstandingAmount}". Írd meg újra a levelet úgy, hogy ilyen ne legyen benne.',
+      'Az előző változatot az ellenőrző program elutasította. Amit talált: hiányzó kötelező helyőrző, "{outstandingAmount}". Írd meg újra a levelet, és javítsd ki ezt a hibát: ami tiltott, az maradjon ki belőle, ami kötelező, az kerüljön bele.',
     );
     expect(wordingPrompt({ ...reminder, language: 'en' }, missing).user.split(NL).at(-1)).toBe(
-      'The checking program rejected the previous version. What it found: a missing required placeholder, "{outstandingAmount}". Write the email again without anything like it.',
+      'The checking program rejected the previous version. What it found: a missing required placeholder, "{outstandingAmount}". Write the email again and fix this: leave out anything that is not allowed, and include everything that is required.',
     );
   });
 
   it('names a claimed earlier message on the second attempt, in both languages', () => {
     const claim = { code: 'earlier-message', found: 'ismét' } as const;
     expect(wordingPrompt(nudge, claim).user.split(NL).at(-1)).toBe(
-      'Az előző változatot az ellenőrző program elutasította. Amit talált: korábbi levélre utaló szó, "ismét". Írd meg újra a levelet úgy, hogy ilyen ne legyen benne.',
+      'Az előző változatot az ellenőrző program elutasította. Amit talált: korábbi levélre utaló szó, "ismét". Írd meg újra a levelet, és javítsd ki ezt a hibát: ami tiltott, az maradjon ki belőle, ami kötelező, az kerüljön bele.',
     );
     expect(wordingPrompt({ ...nudge, language: 'en' }, claim).user.split(NL).at(-1)).toBe(
-      'The checking program rejected the previous version. What it found: a word that refers to an earlier message, "ismét". Write the email again without anything like it.',
+      'The checking program rejected the previous version. What it found: a word that refers to an earlier message, "ismét". Write the email again and fix this: leave out anything that is not allowed, and include everything that is required.',
     );
   });
 
   it('names a word for debt collection on the second attempt, in both languages', () => {
     const claim = { code: 'collection', found: 'ügyvédünk' } as const;
     expect(wordingPrompt(reminder, claim).user.split(NL).at(-1)).toBe(
-      'Az előző változatot az ellenőrző program elutasította. Amit talált: késedelmi kamatra, jogi lépésre vagy behajtásra utaló szó, "ügyvédünk". Írd meg újra a levelet úgy, hogy ilyen ne legyen benne.',
+      'Az előző változatot az ellenőrző program elutasította. Amit talált: késedelmi kamatra, jogi lépésre vagy behajtásra utaló szó, "ügyvédünk". Írd meg újra a levelet, és javítsd ki ezt a hibát: ami tiltott, az maradjon ki belőle, ami kötelező, az kerüljön bele.',
     );
     expect(wordingPrompt({ ...reminder, language: 'en' }, claim).user.split(NL).at(-1)).toBe(
-      'The checking program rejected the previous version. What it found: a word for late interest, legal steps or debt collection, "ügyvédünk". Write the email again without anything like it.',
+      'The checking program rejected the previous version. What it found: a word for late interest, legal steps or debt collection, "ügyvédünk". Write the email again and fix this: leave out anything that is not allowed, and include everything that is required.',
     );
   });
 
@@ -173,7 +173,7 @@ describe('the slot list agrees with the Wording check', () => {
 
 describe('the prompt version', () => {
   it('is pinned: the committed Recording was made under it, so a change to a hashed prompt text fails here first', () => {
-    expect(PROMPT_VERSION).toBe('067b8c33c4c183');
+    expect(PROMPT_VERSION).toBe('1acb4a2b6c7328');
   });
 
   it('is a short stable hash of the prompt texts', () => {
