@@ -11,6 +11,16 @@ const SLOTS_ALLOWED: Record<MessagePurpose, readonly SlotName[]> = {
   reminder: ['outstandingAmount', 'grossAmount', 'dueDate', 'daysOverdue', 'invoiceNumber'],
 };
 
+/**
+ * The slots a Wording of each purpose must carry, in the subject or the body, so the customer
+ * always gets the facts that matter: a Reminder names what is still to pay, never only the
+ * gross. When several are missing, checkWording names the first in this order.
+ */
+export const REQUIRED_SLOTS: Readonly<Record<MessagePurpose, readonly SlotName[]>> = {
+  nudge: ['quoteDate', 'grossAmount'],
+  reminder: ['invoiceNumber', 'outstandingAmount', 'dueDate', 'daysOverdue'],
+};
+
 export type SlotValues = Readonly<Partial<Record<SlotName, string>>>;
 
 const SLOT_PATTERN = /[{]([^{}]*)[}]/g;
@@ -20,8 +30,9 @@ const SLOT_PATTERN = /[{]([^{}]*)[}]/g;
  * or the Approver through an edit. A failure is never fatal for a due message; the caller
  * falls back to the standard Wording and asks the Approver.
  *
- * The request says which slots the purpose allows, and which words the core itself puts
- * into a message (the customer name and the job title), which the Number guard lets through.
+ * The request says which slots the purpose allows and requires, and which words the core
+ * itself puts into a message (the customer name and the job title), which the Number guard
+ * lets through.
  */
 export function checkWording(wording: Wording, request: WordingRequest): WordingCheck {
   const texts = [wording.subject, wording.body];
@@ -45,6 +56,11 @@ export function checkWording(wording: Wording, request: WordingRequest): Wording
     const problem = findNumberOfItsOwn(text.replace(SLOT_PATTERN, ' '), allowed);
     if (problem !== undefined) return { ok: false, problem };
   }
+
+  // Last, so a Wording that breaks an earlier rule is still named by that rule.
+  const used = new Set(texts.flatMap((text) => [...text.matchAll(SLOT_PATTERN)].map((match) => match[1] ?? '')));
+  const missing = REQUIRED_SLOTS[request.purpose].find((name) => !used.has(name));
+  if (missing !== undefined) return { ok: false, problem: { code: 'missing-slot', found: `{${missing}}` } };
   return { ok: true };
 }
 

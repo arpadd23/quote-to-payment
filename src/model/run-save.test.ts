@@ -23,7 +23,10 @@ function args(extra: Partial<RunArgs> = {}): RunArgs {
 }
 
 const nudge = { subject: 'Ajánlatunk', body: `Tisztelt Ügyfelünk!${NL}${NL}Ajánlat kelte: {quoteDate}${NL}Bruttó összeg: {grossAmount}` };
-const reminder = { subject: 'Fizetési emlékeztető', body: `Tisztelt Ügyfelünk!${NL}${NL}Számlaszám: {invoiceNumber}${NL}Még fizetendő: {outstandingAmount}` };
+const reminder = {
+  subject: 'Fizetési emlékeztető',
+  body: `Tisztelt Ügyfelünk!${NL}${NL}Számlaszám: {invoiceNumber}${NL}Fizetési határidő: {dueDate}${NL}Késedelmes napok száma: {daysOverdue}${NL}Még fizetendő: {outstandingAmount}`,
+};
 
 function answerOf(call: TransportCall): unknown {
   if ('kind' in (call.schema['properties'] as object)) return { kind: 'accept', asks: 'Az ügyfél elfogadta.' };

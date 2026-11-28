@@ -248,7 +248,8 @@ export interface Strings {
       editCancel: string;
       /** {problem} is a phrase from `problems`, {advice} one from `refusalAdvice`. */
       refusal: string;
-      refusalAdvice: Record<'numbers' | 'slots' | 'empty', string>;
+      /** `missingSlot`: a slot cannot be typed back into the editor, so the advice is to start the edit again. */
+      refusalAdvice: Record<'numbers' | 'slots' | 'missingSlot' | 'empty', string>;
     };
     /** What a failed check found, as a clause; {found} is the text it objected to. */
     problems: Record<WordingProblemCode, string>;
@@ -797,6 +798,7 @@ const hu: Strings = {
         numbers:
           'Összeg, dátum és számlaszám csak a főkönyvből kerülhet a levélbe, kedvezményről pedig csak külön döntés lehet. Fogalmazd át, vagy töröld, és küldd újra.',
         slots: 'A jelölt adatokat a kód illeszti be, kapcsos zárójelet ne írj a szövegbe. Töröld, és küldd újra.',
+        missingSlot: 'Ez az adat nem maradhat ki a levélből. Nyomd meg a Mégse gombot, és kezdd újra a szerkesztést.',
         empty: 'Írj tárgyat és szöveget is, és küldd újra.',
       },
     },
@@ -810,6 +812,7 @@ const hu: Strings = {
       'unknown-slot': 'a szövegben ismeretlen adatmező áll („{found}”)',
       'slot-not-allowed': 'a szövegben olyan adatmező áll, amely ebbe a levélbe nem kerülhet („{found}”)',
       'unmatched-brace': 'a szövegben pár nélküli kapcsos zárójel áll („{found}”)',
+      'missing-slot': 'a szövegből kimaradt egy kötelező adatmező („{found}”)',
       empty: 'a tárgy vagy a szöveg üres',
     },
     reply: {
@@ -1387,6 +1390,7 @@ const english: Strings = {
         numbers:
           'Amounts, dates and invoice numbers can only come from the ledger, and a discount needs a decision of its own. Reword it or remove it, then send again.',
         slots: 'Code inserts the marked details; do not type curly braces into the text. Remove it, then send again.',
+        missingSlot: 'This detail must stay in the message. Press Cancel and start the edit again.',
         empty: 'Write both a subject and a text, then send again.',
       },
     },
@@ -1400,6 +1404,7 @@ const english: Strings = {
       'unknown-slot': 'the text contains an unknown data field (“{found}”)',
       'slot-not-allowed': 'the text contains a data field this message may not carry (“{found}”)',
       'unmatched-brace': 'the text contains a curly brace without its pair (“{found}”)',
+      'missing-slot': 'the text leaves out a required data field (“{found}”)',
       empty: 'the subject or the text is empty',
     },
     reply: {

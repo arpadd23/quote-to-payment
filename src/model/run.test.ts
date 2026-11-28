@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkWording } from '../core/index';
 import type { WordingRequest } from '../core/index';
+import { without } from '../core/test-fakes';
 import { cast } from '../demo/cast';
 import { EVAL_REPLIES_HU } from './eval-replies.hu';
 import { PRICES, PRICES_SOURCE, costOf, totalCost } from './pricing';
@@ -150,6 +151,28 @@ describe('the retry-once rule for a Wording', () => {
     });
     expect(entry).toMatchObject({ status: 'failed', attempts: [{ error: 'overloaded' }] });
   });
+
+  it.each([
+    ['hu', 'Amit talált: hiányzó kötelező helyőrző, "{quoteDate}".'],
+    ['en', 'What it found: a missing required placeholder, "{quoteDate}".'],
+  ] as const)('a run tells the model which required slot its first attempt left out (%s), and keeps the second', async (language, said) => {
+    const job = castJobs(cast, language).wordings.find((candidate) => candidate.request.purpose === 'nudge')!;
+    const withoutDate = without(goodNudge, 'quoteDate');
+    const transport = scriptedTransport((call) => (call.user.includes('"{quoteDate}"') ? goodNudge : withoutDate));
+    const journal = await runJobs({
+      jobs: { readings: [], wordings: [job] },
+      journal: newJournal({ ...settings, language }, '2026-12-01T09:00:00.000Z'),
+      transport,
+      options: { readingModel: 'claude-opus-5-5', wordingModel: 'claude-opus-5-5', effort: 'medium' },
+      save: () => undefined,
+      elapsedMs: () => 1000,
+    });
+
+    expect(transport.calls).toHaveLength(2);
+    expect(transport.calls[0]?.user).not.toContain(said);
+    expect(transport.calls[1]?.user).toContain(said);
+    expect(journal.wordings[job.key]).toMatchObject({ status: 'ok', attempts: [{ problem: { code: 'missing-slot', found: '{quoteDate}' } }, { wording: goodNudge }] });
+  });
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -163,7 +186,10 @@ function labelling(jobs: Jobs, fail: (user: string) => boolean = () => false) {
       return { kind: job?.label ?? 'unclear', asks: 'Az ügyfél válaszolt.' };
     }
     return call.user.includes('{invoiceNumber}')
-      ? { subject: 'Fizetési emlékeztető', body: `Tisztelt Ügyfelünk!${NL}${NL}Számlaszám: {invoiceNumber}${NL}Még fizetendő: {outstandingAmount}` }
+      ? {
+          subject: 'Fizetési emlékeztető',
+          body: `Tisztelt Ügyfelünk!${NL}${NL}Számlaszám: {invoiceNumber}${NL}Fizetési határidő: {dueDate}${NL}Késedelmes napok száma: {daysOverdue}${NL}Még fizetendő: {outstandingAmount}`,
+        }
       : goodNudge;
   });
 }

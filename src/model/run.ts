@@ -829,7 +829,7 @@ export function formatEstimate(guess: Estimate, settings: Pick<RunSettings, 'rea
   ].join(NL);
 }
 
-/** Every finding the Number guard can report, so the bound can take the longest second-attempt prompt. */
+/** Every finding the Wording check can report, so the bound can take the longest second-attempt prompt. */
 const PROBLEM_CODES = Object.keys({
   digit: 0,
   percent: 0,
@@ -840,6 +840,7 @@ const PROBLEM_CODES = Object.keys({
   'unknown-slot': 0,
   'slot-not-allowed': 0,
   'unmatched-brace': 0,
+  'missing-slot': 0,
   empty: 0,
 } satisfies Record<WordingProblemCode, 0>) as WordingProblemCode[];
 

@@ -2,9 +2,12 @@
 // says after each, and that nothing they do leaves the page stuck.
 
 import { describe, expect, it } from 'vitest';
+import { REQUIRED_DETAILS, without } from '../core/test-fakes';
 import { boundedWait } from '../core/test-wait';
 import { castLabels } from '../demo/cast-labels';
 import { startDemo, type Demo } from '../demo/driver';
+import { refusalSentence } from './ledger-sentences';
+import { plainText } from './rich';
 import { createSession, type Session, type SessionOptions } from './session';
 import { strings } from './strings';
 
@@ -103,9 +106,26 @@ describe('the demo session', () => {
     expect(waitingIds(session)).toContain(send.id);
     expect(session.state().refusals[send.id]).toEqual({ problem: { code: 'digit', found: '3' }, onSubmit: true });
 
-    await session.decide(send.id, { kind: 'send', verdict: 'approve', edited: { subject, body: 'Kérjük, fizessen mihamarabb. {outstandingAmount}' } });
+    await session.decide(send.id, { kind: 'send', verdict: 'approve', edited: { subject, body: 'Kérjük, fizessen mihamarabb. {outstandingAmount}' + REQUIRED_DETAILS.reminder } });
     expect(waitingIds(session)).not.toContain(send.id);
     expect(session.state().refusals[send.id]).toBeUndefined();
+  });
+
+  it('refuses an edit that leaves out a required slot, keeps the Proposal and the Ledger, and says which slot in both languages', async () => {
+    const session = await started();
+    await session.nextDay();
+    const send = page(session).proposals.find((p) => p.kind === 'send' && p.category.startsWith('reminder'));
+    if (send?.kind !== 'send') throw new Error('day 1 has a Reminder to send');
+    const before = page(session).ledger.length;
+    const edited = without({ subject: 'Emlékeztető', body: 'Kérjük, rendezze.' + REQUIRED_DETAILS.reminder }, 'outstandingAmount');
+
+    await session.decide(send.id, { kind: 'send', verdict: 'approve', edited });
+    expect(waitingIds(session)).toContain(send.id);
+    expect(page(session).ledger.length).toBe(before);
+    const refusal = session.state().refusals[send.id];
+    expect(refusal).toEqual({ problem: { code: 'missing-slot', found: '{outstandingAmount}' }, onSubmit: true });
+    expect(plainText(refusalSentence(refusal!.problem, { lang: 'hu', startDate: '2026-06-01' }))).toContain('kimaradt egy kötelező adatmező („{outstandingAmount}”)');
+    expect(plainText(refusalSentence(refusal!.problem, { lang: 'en', startDate: '2026-06-01' }))).toContain('leaves out a required data field (“{outstandingAmount}”)');
   });
 
   it('checks an edit as it is typed, without deciding anything', async () => {
@@ -117,7 +137,7 @@ describe('the demo session', () => {
 
     session.checkEdit(send.id, { subject: 'Emlékeztető', body: 'Csak tíz napja késik. {outstandingAmount}' });
     expect(session.state().refusals[send.id]).toEqual({ problem: { code: 'number-word', found: 'tíz' }, onSubmit: false });
-    session.checkEdit(send.id, { subject: 'Emlékeztető', body: 'Kérjük, rendezze. {outstandingAmount}' });
+    session.checkEdit(send.id, { subject: 'Emlékeztető', body: 'Kérjük, rendezze. {outstandingAmount}' + REQUIRED_DETAILS.reminder });
     expect(session.state().refusals[send.id]).toBeUndefined();
     expect(page(session).ledger.length).toBe(before);
   });

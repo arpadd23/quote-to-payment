@@ -2,7 +2,7 @@
 // numbers are inserted as mono parts, because they are numbers the code owns.
 
 import { formatAmount, formatDate } from './format';
-import type { InvoiceRef, LedgerItem, Locale, ProposalRef, QuoteRef, Verdict, WordingProblem } from './model';
+import type { InvoiceRef, LedgerItem, Locale, ProposalRef, QuoteRef, Verdict, WordingProblem, WordingProblemCode } from './model';
 import { fill, mono, type Part } from './rich';
 import { strings } from './strings';
 
@@ -104,16 +104,28 @@ export function problemPhrase(problem: WordingProblem, locale: Locale): Part[] {
   return fill(strings[locale.lang].proposals.problems[problem.code], { found: problem.found });
 }
 
+/**
+ * For each problem the Wording check can report, the advice an Approver gets when it refuses
+ * an edit. A new problem code does not compile until it is given its advice here.
+ */
+const WORDING_CHECK_ADVICE: Record<WordingProblemCode, 'numbers' | 'slots' | 'missingSlot' | 'empty'> = {
+  digit: 'numbers',
+  percent: 'numbers',
+  currency: 'numbers',
+  discount: 'numbers',
+  'number-word': 'numbers',
+  'date-word': 'numbers',
+  'unknown-slot': 'slots',
+  'slot-not-allowed': 'slots',
+  'unmatched-brace': 'slots',
+  'missing-slot': 'missingSlot',
+  empty: 'empty',
+};
+
 /** The refusal of an Approver's edit: what was found, and what to do about it. */
 export function refusalSentence(problem: WordingProblem, locale: Locale): Part[] {
   const t = strings[locale.lang].proposals.send;
-  const group =
-    problem.code === 'empty'
-      ? 'empty'
-      : problem.code === 'unknown-slot' || problem.code === 'slot-not-allowed' || problem.code === 'unmatched-brace'
-        ? 'slots'
-        : 'numbers';
-  return fill(t.refusal, { problem: problemPhrase(problem, locale), advice: t.refusalAdvice[group] });
+  return fill(t.refusal, { problem: problemPhrase(problem, locale), advice: t.refusalAdvice[WORDING_CHECK_ADVICE[problem.code]] });
 }
 
 function categoryInSentence(category: keyof (typeof strings)['hu']['categories'], locale: Locale): string {

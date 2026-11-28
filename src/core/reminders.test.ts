@@ -90,12 +90,15 @@ describe('Reminders', () => {
         raisedOn: 11,
         status: 'waiting',
         reason: 'category-asks',
-        wording: { subject: 'About Split klíma telepítése', body: 'This is the first reminder. Outstanding {outstandingAmount}.' },
-        slots: { outstandingAmount: nb('1_334_Ft') },
+        wording: {
+          subject: 'About Split klíma telepítése: invoice {invoiceNumber}, due {dueDate}, {daysOverdue} days overdue',
+          body: 'This is the first reminder. Outstanding {outstandingAmount}.',
+        },
+        slots: { outstandingAmount: nb('1_334_Ft'), invoiceNumber: invoiceId, dueDate: '2026. június 9.', daysOverdue: '3' },
         message: {
           key: `reminder:${invoiceId}:1`,
           to: 'kovacs.peter@example.hu',
-          subject: 'About Split klíma telepítése',
+          subject: `About Split klíma telepítése: invoice ${invoiceId}, due 2026. június 9., 3 days overdue`,
           body: signed(nb('This is the first reminder. Outstanding 1_334_Ft.')),
         },
       }),
@@ -140,7 +143,7 @@ describe('Reminders', () => {
   });
 
   it('{daysOverdue} in a Proposal approved later is the day it is sent, not the day it was raised', async () => {
-    const { engine, mail } = await invoicedOnDayZero({ model: acceptingModel(() => ({ subject: 'S', body: '{daysOverdue}' })) });
+    const { engine, mail } = await invoicedOnDayZero({ model: acceptingModel(() => ({ subject: 'S {invoiceNumber} {dueDate} {outstandingAmount}', body: '{daysOverdue}' })) });
     await advanceTo(engine, 13);
     await engine.decide('P-2', { kind: 'send', verdict: 'approve' });
 
@@ -367,8 +370,13 @@ describe('Payments and Reminders', () => {
         status: 'waiting',
         reason: 'category-asks',
         wording: first.kind === 'send' ? first.wording : {},
-        slots: { outstandingAmount: nb('334_Ft') },
-        message: { key: `reminder:${invoiceId}:1`, to: 'kovacs.peter@example.hu', subject: 'About Split klíma telepítése', body: signed(nb('This is the first reminder. Outstanding 334_Ft.')) },
+        slots: { outstandingAmount: nb('334_Ft'), invoiceNumber: invoiceId, dueDate: '2026. június 9.', daysOverdue: '4' },
+        message: {
+          key: `reminder:${invoiceId}:1`,
+          to: 'kovacs.peter@example.hu',
+          subject: `About Split klíma telepítése: invoice ${invoiceId}, due 2026. június 9., 4 days overdue`,
+          body: signed(nb('This is the first reminder. Outstanding 334_Ft.')),
+        },
       }),
     ]);
     expect(engine.ledger().filter((e) => e.type === 'proposal-withdrawn')).toEqual([]);
@@ -381,12 +389,18 @@ describe('Payments and Reminders', () => {
     expect(engine.view().approvalLine['reminder-1'].cleanRun).toBe(1);
   });
 
-  it('a part Payment leaves a waiting Reminder Proposal waiting when its Wording does not print the outstanding Amount', async () => {
-    const { engine, invoiceId } = await invoicedOnDayZero({ model: acceptingModel(() => ({ subject: 'S', body: 'Total {grossAmount}.' })) });
+  it("a part Payment leaves a waiting Reminder Proposal waiting, also one raised because the Model's Wording left out the outstanding Amount", async () => {
+    // Every other slot a Reminder requires is there, so the outstanding Amount is the one thing the check misses.
+    const model = acceptingModel(() => ({ subject: 'S {invoiceNumber}', body: 'Total {grossAmount}, due {dueDate}, {daysOverdue} days late.' }));
+    const { engine, invoiceId } = await invoicedOnDayZero({ model }, 1050);
     await advanceTo(engine, 11);
+    expect(engine.ledger().find((e) => e.type === 'wording-rejected')).toMatchObject({ problem: { code: 'missing-slot', found: '{outstandingAmount}' } });
     await engine.receivePayment(invoiceId, 1000);
 
-    expect(afterTheWins(engine).map((p) => p.status)).toEqual(['waiting']);
+    const proposals = afterTheWins(engine);
+    expect(proposals.map((p) => p.status)).toEqual(['waiting']);
+    expect(proposals[0]).toMatchObject({ kind: 'send', reason: 'wording-rejected' });
+    expect(proposals[0]?.kind === 'send' && proposals[0].message.body).toContain(nb('Még fizetendő: 334_Ft'));
   });
 
   it('an edited Reminder is filled with the outstanding Amount and days overdue of the day it is sent', async () => {
@@ -395,7 +409,7 @@ describe('Payments and Reminders', () => {
     await engine.receivePayment(invoiceId, 1000);
     await advanceTo(engine, 13);
     const waiting = engine.view().proposals.find((p) => p.status === 'waiting')!;
-    await engine.decide(waiting.id, { kind: 'send', verdict: 'approve', edited: { subject: 'S', body: '{outstandingAmount}, {daysOverdue}' } });
+    await engine.decide(waiting.id, { kind: 'send', verdict: 'approve', edited: { subject: 'S {invoiceNumber} {dueDate}', body: '{outstandingAmount}, {daysOverdue}' } });
 
     expect(mail.sent[0]?.body).toBe(signed(nb('334_Ft, 5')));
     expect(engine.ledger().find((e) => e.type === 'reminder-sent')).toMatchObject({ slots: { outstandingAmount: nb('334_Ft'), daysOverdue: '5' } });
@@ -531,7 +545,7 @@ describe('Promotion for Reminders', () => {
     await advanceTo(s.engine, 11);
     const [a, b] = afterTheWins(s.engine);
     await s.engine.decide(a!.id, { kind: 'send', verdict: 'approve' });
-    await s.engine.decide(b!.id, { kind: 'send', verdict: 'approve', edited: { subject: 'S', body: '{outstandingAmount}' } });
+    await s.engine.decide(b!.id, { kind: 'send', verdict: 'approve', edited: { subject: 'S {invoiceNumber} {dueDate} {daysOverdue}', body: '{outstandingAmount}' } });
 
     expect(s.engine.view().proposals.filter((p) => p.kind === 'promote').map((p) => p.status)).toEqual(['withdrawn']);
   });

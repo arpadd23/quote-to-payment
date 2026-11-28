@@ -5,6 +5,7 @@
 //
 // Nothing here calls a model. A transport sends what these builders return.
 
+import { REQUIRED_SLOTS } from '../core/index';
 import type { Language, MessagePurpose, ReadingInputLike, SlotName, WordingProblem, WordingRequest } from './types';
 
 const NL = String.fromCharCode(10);
@@ -43,18 +44,13 @@ export const WORDING_SCHEMA: JsonSchema = {
 
 /**
  * The slots each purpose may use, in the order the prompt lists them. This mirrors the
- * core's own list in src/core/wording.ts (not exported from the core); prompts.test.ts and
- * live.test.ts check it against checkWording, so the two cannot drift apart unnoticed.
+ * core's own list of allowed slots in src/core/wording.ts (not exported from the core);
+ * prompts.test.ts checks it against checkWording, so the two cannot drift apart unnoticed.
+ * Which of them are required comes from the core (REQUIRED_SLOTS).
  */
 export const SLOTS_FOR_PURPOSE: Readonly<Record<MessagePurpose, readonly SlotName[]>> = {
   nudge: ['quoteDate', 'grossAmount'],
   reminder: ['invoiceNumber', 'outstandingAmount', 'dueDate', 'daysOverdue', 'grossAmount'],
-};
-
-/** The slots a message of the purpose must carry, so the customer gets the facts that matter. */
-export const REQUIRED_SLOTS: Readonly<Record<MessagePurpose, readonly SlotName[]>> = {
-  nudge: ['quoteDate', 'grossAmount'],
-  reminder: ['invoiceNumber', 'outstandingAmount', 'dueDate', 'daysOverdue'],
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -295,6 +291,7 @@ const PROBLEM_TEXT: Record<Language, Record<WordingProblem['code'], string>> = {
     'unknown-slot': 'ismeretlen helyőrző',
     'slot-not-allowed': 'ehhez a levélhez nem megengedett helyőrző',
     'unmatched-brace': 'pár nélküli kapcsos zárójel',
+    'missing-slot': 'hiányzó kötelező helyőrző',
     empty: 'üres tárgy vagy törzs',
   },
   en: {
@@ -307,6 +304,7 @@ const PROBLEM_TEXT: Record<Language, Record<WordingProblem['code'], string>> = {
     'unknown-slot': 'an unknown placeholder',
     'slot-not-allowed': 'a placeholder this email may not use',
     'unmatched-brace': 'an unmatched curly brace',
+    'missing-slot': 'a missing required placeholder',
     empty: 'an empty subject or body',
   },
 };

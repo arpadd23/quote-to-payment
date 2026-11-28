@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkWording } from './index';
 import type { WordingProblemCode, WordingRequest } from './index';
+import { REQUIRED_DETAILS } from './test-fakes';
 
 const LF = String.fromCharCode(10);
 const SOFT_HYPHEN = String.fromCharCode(0xad);
@@ -264,12 +265,13 @@ describe('the Number guard lets words through', () => {
   });
 
   it.each(MUST_PASS)('%s', (_label, subject, body, overrides) => {
-    expect(checkWording({ subject, body }, request(overrides))).toEqual({ ok: true });
+    const checked = request(overrides);
+    expect(checkWording({ subject, body: body + REQUIRED_DETAILS[checked.purpose] }, checked)).toEqual({ ok: true });
   });
 
   it('known limit: relative-day words are out of scope and pass', () => {
     for (const body of ['Holnap jelentkezünk.', 'Tomorrow we will call.', 'A jövő hónapban keressük.', 'Next month suits us.']) {
-      expect(checkWording({ subject: 'S', body }, request()), body).toEqual({ ok: true });
+      expect(checkWording({ subject: 'S', body: body + REQUIRED_DETAILS.nudge }, request()), body).toEqual({ ok: true });
     }
   });
 

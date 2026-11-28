@@ -14,6 +14,7 @@ import {
   invoiceFor,
   quote,
   recordingInvoicing,
+  REQUIRED_DETAILS,
   setup,
   wordingModel,
 } from './test-fakes';
@@ -130,8 +131,8 @@ describe('checkEdit: the guard for an Approver edit, before it is submitted', ()
   }
 
   const edits: [label: string, edited: Wording, expected: ReturnType<typeof checkWording>][] = [
-    ['a plain edit', { subject: 'Rövid kérdés', body: 'Kedves Péter! Megkapta az ajánlatot? Bruttó: {grossAmount}.' }, { ok: true }],
-    ['words from the Quote title', { subject: 'A két split klíma', body: 'A két split klíma ajánlatáról írunk.' }, { ok: true }],
+    ['a plain edit', { subject: 'Rövid kérdés', body: 'Kedves Péter! Megkapta az ajánlatot? Bruttó: {grossAmount}, kelte: {quoteDate}.' }, { ok: true }],
+    ['words from the Quote title', { subject: 'A két split klíma', body: 'A két split klíma ajánlatáról írunk.' + REQUIRED_DETAILS.nudge }, { ok: true }],
     ['a digit', { subject: 'Rövid kérdés', body: 'Szerelés 3 napon belül.' }, { ok: false, problem: { code: 'digit', found: '3' } }],
     ['a discount', { subject: 'Ajánlat', body: 'Most kedvezménnyel!' }, { ok: false, problem: { code: 'discount', found: 'kedvezménnyel' } }],
     ['a Reminder slot', { subject: 'Ajánlat', body: 'Határidő: {dueDate}' }, { ok: false, problem: { code: 'slot-not-allowed', found: '{dueDate}' } }],
@@ -161,7 +162,7 @@ describe('checkEdit: the guard for an Approver edit, before it is submitted', ()
     await advanceTo(s.engine, 11);
     const id = sendProposals(s.engine)[0]!.id;
 
-    expect(s.engine.checkEdit(id, { subject: 'Klíma 2000 Kft.', body: 'Még fizetendő: {outstandingAmount}.' })).toEqual({ ok: true });
+    expect(s.engine.checkEdit(id, { subject: 'Klíma 2000 Kft.', body: 'Még fizetendő: {outstandingAmount}.' + REQUIRED_DETAILS.reminder })).toEqual({ ok: true });
     expect(s.engine.checkEdit(id, { subject: 'Klíma 2001', body: 'Még fizetendő: {outstandingAmount}.' })).toEqual({ ok: false, problem: { code: 'digit', found: '2001' } });
     expect(s.engine.checkEdit(id, { subject: 'S', body: 'Kelte: {quoteDate}' })).toEqual({ ok: false, problem: { code: 'slot-not-allowed', found: '{quoteDate}' } });
   });
@@ -263,7 +264,7 @@ describe('generated Wordings', () => {
 
   it('every passing sentence passes on its own', () => {
     for (const sentence of PASSING_SENTENCES) {
-      expect(checkWording({ subject: 'Ajánlatunk', body: sentence }, request), sentence).toEqual({ ok: true });
+      expect(checkWording({ subject: 'Ajánlatunk', body: sentence + REQUIRED_DETAILS.nudge }, request), sentence).toEqual({ ok: true });
     }
   });
 
@@ -296,7 +297,7 @@ describe('generated Wordings', () => {
       for (let j = 0; j < count; j++) lines.push(pickFrom(random, PASSING_SENTENCES));
       const body = lines.join(random() < 0.5 ? ' ' : LF);
       const subject = pickFrom(random, PASSING_SENTENCES);
-      expect(checkWording({ subject, body }, request), body).toEqual({ ok: true });
+      expect(checkWording({ subject, body: body + REQUIRED_DETAILS.nudge }, request), body).toEqual({ ok: true });
     }
   });
 });

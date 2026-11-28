@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { checkWording } from '../core/index';
+import { checkWording, REQUIRED_SLOTS } from '../core/index';
 import type { WordingRequest } from '../core/index';
+import { REQUIRED_DETAILS } from '../core/test-fakes';
 import { PROMPT_VERSION, READING_SCHEMA, SLOTS_FOR_PURPOSE, WORDING_SCHEMA, promptVersion, readingPrompt, wordingPrompt } from './prompts';
 
 const NL = String.fromCharCode(10);
@@ -114,6 +115,25 @@ describe('the Wording prompt', () => {
     expect(retry.system).toBe(wordingPrompt(nudge).system);
   });
 
+  it('names a missing required slot on the second attempt, in both languages', () => {
+    const missing = { code: 'missing-slot', found: '{outstandingAmount}' } as const;
+    expect(wordingPrompt(reminder, missing).user.split(NL).at(-1)).toBe(
+      'Az előző változatot az ellenőrző program elutasította. Amit talált: hiányzó kötelező helyőrző, "{outstandingAmount}". Írd meg újra a levelet úgy, hogy ilyen ne legyen benne.',
+    );
+    expect(wordingPrompt({ ...reminder, language: 'en' }, missing).user.split(NL).at(-1)).toBe(
+      'The checking program rejected the previous version. What it found: a missing required placeholder, "{outstandingAmount}". Write the email again without anything like it.',
+    );
+  });
+
+  it.each(['hu', 'en'] as const)('marks as required exactly the slots the core requires (%s)', (language) => {
+    const marker = language === 'hu' ? '(kötelező)' : '(required)';
+    for (const request of [nudge, reminder]) {
+      const { user } = wordingPrompt({ ...request, language });
+      const marked = user.split(NL).filter((line) => line.startsWith('- {') && line.endsWith(marker)).flatMap(slotNames);
+      expect(marked.sort(), request.purpose).toEqual([...REQUIRED_SLOTS[request.purpose]].sort());
+    }
+  });
+
   it('writes the English prompt in English', () => {
     const prompt = wordingPrompt({ ...nudge, language: 'en' });
     expect(prompt.system).toMatch(/Number guard|number/);
@@ -121,17 +141,21 @@ describe('the Wording prompt', () => {
   });
 });
 
-describe('the slot list agrees with the Number guard', () => {
+describe('the slot list agrees with the Wording check', () => {
   const ALL = ['grossAmount', 'outstandingAmount', 'quoteDate', 'dueDate', 'daysOverdue', 'invoiceNumber'] as const;
   it.each([nudge, reminder])('allows in a $purpose exactly what checkWording allows', (request) => {
     for (const slot of ALL) {
-      const check = checkWording({ subject: 'Tárgy', body: `Adat: {${slot}}` }, request);
+      const check = checkWording({ subject: 'Tárgy', body: `Adat: {${slot}}` + REQUIRED_DETAILS[request.purpose] }, request);
       expect(check.ok, slot).toBe(SLOTS_FOR_PURPOSE[request.purpose].includes(slot));
     }
   });
 });
 
 describe('the prompt version', () => {
+  it('is pinned: the committed Recording was made under it, so a change to a hashed prompt text fails here first', () => {
+    expect(PROMPT_VERSION).toBe('067b8c33c4c183');
+  });
+
   it('is a short stable hash of the prompt texts', () => {
     expect(PROMPT_VERSION).toMatch(/^[0-9a-f]{14}$/);
     expect(promptVersion()).toBe(PROMPT_VERSION);

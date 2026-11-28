@@ -70,7 +70,7 @@ describe('Amounts in messages', () => {
 
   it('a mail client cannot split an Amount: its only spaces are non-breaking, in both languages', async () => {
     for (const language of ['hu', 'en'] as const) {
-      const { engine, mail } = setup({ model: wordingModel(() => ({ subject: 'S', body: '{grossAmount}' })), alone: allNudgesAlone, language });
+      const { engine, mail } = setup({ model: wordingModel(() => ({ subject: 'S {quoteDate}', body: '{grossAmount}' })), alone: allNudgesAlone, language });
       await engine.sendQuote(quote('Q-1', { netAmount: 999999 }));
       await advanceTo(engine, 2);
 
@@ -106,34 +106,52 @@ describe('slot values travel with the message', () => {
     });
   });
 
-  it('the Entry of a Nudge sent alone carries its slots; a Wording without slots carries none', async () => {
-    const model = wordingModel((request) =>
-      request.step === 1 ? { subject: 'Hello', body: 'Total {grossAmount}.' } : { subject: 'Hello again', body: 'No slots here.' },
-    );
-    const { engine } = setup({ model, alone: allNudgesAlone });
-    await engine.sendQuote(quote('Q-1', { netAmount: 1050 }));
-    await advanceTo(engine, 5);
+  it('the Entry of a message sent alone carries exactly the slots its Wording uses', async () => {
+    // A Nudge: its Wording carries both slots a Nudge has.
+    const nudging = setup({ model: wordingModel(() => ({ subject: 'Hello', body: 'Total {grossAmount}, dated {quoteDate}.' })), alone: allNudgesAlone });
+    await nudging.engine.sendQuote(quote('Q-1', { netAmount: 1050 }));
+    await advanceTo(nudging.engine, 2);
 
-    const sent = engine.ledger().filter((e) => e.type === 'nudge-sent');
-    expect(sent.map((e) => (e.type === 'nudge-sent' ? e.slots : undefined))).toEqual([{ grossAmount: nb('1_334_Ft') }, {}]);
+    const nudges = nudging.engine.ledger().flatMap((e) => (e.type === 'nudge-sent' ? [e.slots] : []));
+    expect(nudges).toEqual([{ grossAmount: nb('1_334_Ft'), quoteDate: '2026. június 1.' }]);
+
+    // A Reminder whose Wording leaves out the optional gross Amount: the Entry has no grossAmount.
+    const reminderWording = { subject: 'Számla {invoiceNumber}', body: 'Még nyitott: {outstandingAmount}, lejárt {dueDate}, {daysOverdue} napja.' };
+    const reminding = setup({ model: acceptingModel(() => reminderWording), invoicing: recordingInvoicing(), alone: ['reminder-1'] });
+    // Issued on day 0 for net 100000 (127000 gross), due on day 8; the first Reminder goes out on day 11.
+    const invoiceId = await invoiceFor(reminding.engine, 'Q-1');
+    await advanceTo(reminding.engine, 11);
+
+    const reminders = reminding.engine.ledger().flatMap((e) => (e.type === 'reminder-sent' ? [e.slots] : []));
+    expect(reminders).toEqual([{ invoiceNumber: invoiceId, outstandingAmount: nb('127_000_Ft'), dueDate: '2026. június 9.', daysOverdue: '3' }]);
   });
 
-  it('an edited Wording gets its own slots when sent, and the decided Proposal shows the message and slots as sent', async () => {
-    const { engine } = setup({ model: amountAndDate });
-    await engine.sendQuote(quote('Q-1'));
-    await advanceTo(engine, 2);
-    await engine.decide('P-1', { kind: 'send', verdict: 'approve', edited: { subject: 'Kelte: {quoteDate}', body: 'Szia!' } });
+  it('an edited Reminder Wording gets its own slots when sent, and the decided Proposal shows the message and slots as sent', async () => {
+    // The Proposal's Wording carries the optional gross Amount; the edit leaves it out.
+    const proposed = { subject: 'Számla: {invoiceNumber}', body: 'Bruttó {grossAmount}, még fizetendő {outstandingAmount}. Határidő: {dueDate}, {daysOverdue} napja lejárt.' };
+    const edited = { subject: 'Számla: {invoiceNumber}', body: 'Még fizetendő: {outstandingAmount}. Határidő: {dueDate}, {daysOverdue} napja lejárt.' };
+    const { engine, mail } = setup({ model: acceptingModel(() => proposed), invoicing: recordingInvoicing() });
+    // Issued on day 0 for net 100000 (127000 gross), due on day 8: raised on day 11, approved on day 13.
+    const invoiceId = await invoiceFor(engine, 'Q-1');
+    await advanceTo(engine, 11);
+    const waiting = engine.view().proposals.find((p) => p.kind === 'send' && p.status === 'waiting')!;
+    await advanceTo(engine, 13);
+    await engine.decide(waiting.id, { kind: 'send', verdict: 'approve', edited });
 
-    expect(engine.ledger().find((e) => e.type === 'nudge-sent')).toMatchObject({
-      message: { subject: 'Kelte: 2026. június 1.' },
-      slots: { quoteDate: '2026. június 1.' },
+    const sent = engine.ledger().find((e) => e.type === 'reminder-sent');
+    expect(sent).toMatchObject({
+      message: { subject: `Számla: ${invoiceId}`, body: signed(nb('Még fizetendő: 127_000_Ft. Határidő: 2026. június 9., 5 napja lejárt.')) },
+      slots: { invoiceNumber: invoiceId, outstandingAmount: nb('127_000_Ft'), dueDate: '2026. június 9.', daysOverdue: '5' },
     });
-    const sent = engine.ledger().find((e) => e.type === 'nudge-sent');
-    expect(sent?.type === 'nudge-sent' && Object.keys(sent.slots)).toEqual(['quoteDate']);
-    expect(engine.view().proposals[0]).toMatchObject({ message: { subject: 'Kelte: 2026. június 1.' }, slots: { quoteDate: '2026. június 1.' } });
+    expect(sent?.type === 'reminder-sent' && Object.keys(sent.slots).sort()).toEqual(['daysOverdue', 'dueDate', 'invoiceNumber', 'outstandingAmount']);
+    const decided = engine.view().proposals.find((p) => p.id === waiting.id);
+    expect(decided).toMatchObject({ status: 'decided', wording: edited });
+    expect(decided?.kind === 'send' && decided.message).toEqual(sent?.type === 'reminder-sent' && sent.message);
+    expect(decided?.kind === 'send' && decided.slots).toEqual(sent?.type === 'reminder-sent' && sent.slots);
+    expect(mail.sent).toEqual([sent?.type === 'reminder-sent' && sent.message]);
     // The audit record of what was first proposed keeps the rendering of the day it was raised.
-    expect(engine.ledger().find((e) => e.type === 'proposal-raised')).toMatchObject({
-      proposal: { slots: { grossAmount: nb('127_000_Ft'), quoteDate: '2026. június 1.' } },
+    expect(engine.ledger().find((e) => e.type === 'proposal-raised' && e.proposal.kind === 'send')).toMatchObject({
+      proposal: { slots: { grossAmount: nb('127_000_Ft'), outstandingAmount: nb('127_000_Ft'), invoiceNumber: invoiceId, dueDate: '2026. június 9.', daysOverdue: '3' } },
     });
   });
 });
@@ -188,7 +206,7 @@ describe('a sent message records its Wording', () => {
   });
 
   it('a Reminder, alone or approved, carries its Wording too', async () => {
-    const reminderWording = { subject: 'Számla {invoiceNumber}', body: 'Még nyitott: {outstandingAmount}.' };
+    const reminderWording = { subject: 'Számla {invoiceNumber}', body: 'Még nyitott: {outstandingAmount}, lejárt {dueDate}, {daysOverdue} napja.' };
     const model = acceptingModel((request) =>
       request.purpose === 'reminder' ? reminderWording : { subject: 'S', body: 'Total {grossAmount}.' },
     );
@@ -207,7 +225,7 @@ describe('a sent message records its Wording', () => {
     const built = setup({ model: amountAndDate });
     await built.engine.sendQuote(quote('Q-1'));
     await advanceTo(built.engine, 2);
-    await built.engine.decide('P-1', { kind: 'send', verdict: 'approve', edited: { subject: 'Szia', body: 'Összesen {grossAmount}.' } });
+    await built.engine.decide('P-1', { kind: 'send', verdict: 'approve', edited: { subject: 'Szia', body: 'Összesen {grossAmount}, kelte {quoteDate}.' } });
 
     expect(rebuilt(built).view()).toEqual(built.engine.view());
   });
@@ -280,7 +298,7 @@ describe('when the Mail port fails', () => {
 
     await expect(engine.decide('P-1', { kind: 'send', verdict: 'approve' })).rejects.toThrow(/refused/);
     await expect(
-      engine.decide('P-1', { kind: 'send', verdict: 'approve', edited: { subject: 'S', body: '{grossAmount}' } }),
+      engine.decide('P-1', { kind: 'send', verdict: 'approve', edited: { subject: 'S', body: '{grossAmount} {quoteDate}' } }),
     ).rejects.toThrow(/refused/);
     expect(engine.ledger()).toEqual(before);
     expect(engine.view().proposals[0]?.status).toBe('waiting');
@@ -433,7 +451,7 @@ describe('the guard on Wordings', () => {
   });
 
   it('a slot in the subject is filled like one in the body', async () => {
-    const model = wordingModel(() => ({ subject: 'Our quote of {quoteDate}', body: 'Hello' }));
+    const model = wordingModel(() => ({ subject: 'Our quote of {quoteDate}', body: 'Hello {grossAmount}' }));
     const { engine, mail } = setup({ model, alone: allNudgesAlone });
     await engine.sendQuote(quote('Q-1'));
     await advanceTo(engine, 2);
@@ -446,7 +464,7 @@ describe('the signature', () => {
   const LF = String.fromCharCode(10);
 
   it('goes under the body of a Model Wording after one blank line, in the Proposal and in the sent message', async () => {
-    const model = wordingModel(() => ({ subject: 'S', body: 'Total {grossAmount}.' }));
+    const model = wordingModel(() => ({ subject: 'S {quoteDate}', body: 'Total {grossAmount}.' }));
     const { engine, mail } = setup({ model, signature: 'Hideg Béla' + LF + 'Példa Klíma Kft.' });
     await engine.sendQuote(quote('Q-1'));
     await advanceTo(engine, 2);
@@ -476,13 +494,13 @@ describe('the signature', () => {
     const { engine, mail } = setup({ signature: 'Hideg Béla' });
     await engine.sendQuote(quote('Q-1'));
     await advanceTo(engine, 2);
-    await engine.decide('P-1', { kind: 'send', verdict: 'approve', edited: { subject: 'S', body: 'Kedves Péter!' } });
+    await engine.decide('P-1', { kind: 'send', verdict: 'approve', edited: { subject: 'S {quoteDate} {grossAmount}', body: 'Kedves Péter!' } });
 
     expect(mail.sent[0]?.body).toBe('Kedves Péter!' + LF + LF + 'Hideg Béla');
   });
 
   it('keeps exactly one blank line above it when a Wording ends in blank lines of its own', async () => {
-    const model = wordingModel(() => ({ subject: 'S', body: 'Hello.' + LF + LF + '  ' + LF }));
+    const model = wordingModel(() => ({ subject: 'S {quoteDate} {grossAmount}', body: 'Hello.' + LF + LF + '  ' + LF }));
     const { engine, mail } = setup({ model, alone: allNudgesAlone, signature: 'Hideg Béla' });
     await engine.sendQuote(quote('Q-1'));
     await advanceTo(engine, 2);

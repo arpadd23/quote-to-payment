@@ -324,7 +324,7 @@ async function roughRun(): Promise<Engine> {
       }
       return {
         subject: 'Jó napot',
-        body: request.purpose === 'nudge' ? 'Kedves szavak {grossAmount}' : 'Kedves szavak {outstandingAmount}',
+        body: request.purpose === 'nudge' ? 'Kedves szavak {grossAmount}, {quoteDate}' : 'Kedves szavak {outstandingAmount}, {invoiceNumber}, {dueDate}, {daysOverdue}',
       };
     },
   };
@@ -368,7 +368,7 @@ async function roughRun(): Promise<Engine> {
   await engine.decide(sendAbout('Q-D'), {
     kind: 'send',
     verdict: 'approve',
-    edited: { subject: 'Jó napot', body: 'Más kedves szavak {grossAmount}' },
+    edited: { subject: 'Jó napot', body: 'Más kedves szavak {grossAmount}, {quoteDate}' },
   });
   await engine.demote('nudge-1');
   await engine.receiveReply('Q-E', 'talán');
@@ -425,7 +425,7 @@ const RECORDED: ModelOutputSource = { kind: 'recorded', recordedOn: '2026-11-01'
 describe('a sent message on the timeline', () => {
   it('is drawn from its Wording and slots, even when a slot’s value also appears in the words', async () => {
     // The job title supplies a digit the Number guard allows, and it equals the days overdue.
-    const wording = { subject: 'Számla: {invoiceNumber}', body: 'A 3 db split klíma számlája {daysOverdue} napja lejárt, nyitott: {outstandingAmount}.' };
+    const wording = { subject: 'Számla: {invoiceNumber}, határidő: {dueDate}', body: 'A 3 db split klíma számlája {daysOverdue} napja lejárt, nyitott: {outstandingAmount}.' };
     const model: Model = {
       read: async () => ({ kind: 'accept', asks: '' }),
       word: async (request) => (request.purpose === 'reminder' ? wording : { subject: 'Ajánlat', body: 'Összesen {grossAmount}.' }),

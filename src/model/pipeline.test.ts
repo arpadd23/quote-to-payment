@@ -27,7 +27,7 @@ function fakeModel(jobs: Jobs) {
     if (call.user.includes('{invoiceNumber}')) {
       return {
         subject: 'Fizetési emlékeztető',
-        body: ['Tisztelt Ügyfelünk!', '', 'Az alábbi számlánk fizetési határideje lejárt.', '', 'Számlaszám: {invoiceNumber}', 'Fizetési határidő: {dueDate}', 'Még fizetendő: {outstandingAmount}', '', 'Köszönjük!'].join(NL),
+        body: ['Tisztelt Ügyfelünk!', '', 'Az alábbi számlánk fizetési határideje {daysOverdue} napja lejárt.', '', 'Számlaszám: {invoiceNumber}', 'Fizetési határidő: {dueDate}', 'Még fizetendő: {outstandingAmount}', '', 'Köszönjük!'].join(NL),
       };
     }
     const retried = call.user.includes('elutasította');

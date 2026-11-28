@@ -30,7 +30,10 @@ function args(extra: Partial<RunArgs> = {}): RunArgs {
 }
 
 const nudge = { subject: 'Ajánlatunk', body: `Tisztelt Ügyfelünk!${NL}${NL}Ajánlat kelte: {quoteDate}${NL}Bruttó összeg: {grossAmount}` };
-const reminder = { subject: 'Fizetési emlékeztető', body: `Tisztelt Ügyfelünk!${NL}${NL}Számlaszám: {invoiceNumber}${NL}Még fizetendő: {outstandingAmount}` };
+const reminder = {
+  subject: 'Fizetési emlékeztető',
+  body: `Tisztelt Ügyfelünk!${NL}${NL}Számlaszám: {invoiceNumber}${NL}Fizetési határidő: {dueDate}${NL}Késedelmes napok száma: {daysOverdue}${NL}Még fizetendő: {outstandingAmount}`,
+};
 
 /** Answers every call with a valid answer; `wording` can be replaced to make the guard reject. */
 function answerOf(call: TransportCall, wording?: { subject: string; body: string }): unknown {

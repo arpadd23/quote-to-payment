@@ -98,7 +98,7 @@ describe('never-event 5: no Amount changes without an approved Decision', () => 
     await advanceTo(engine, 2);
     all();
     await refused(engine.decide(waiting(engine, 'send', 'Q-1'), { kind: 'send', verdict: 'approve', edited: { subject: 'S', body: 'Most csak {discount}!' } }));
-    await decide(waiting(engine, 'send', 'Q-1'), { kind: 'send', verdict: 'approve', edited: { subject: 'S', body: 'Összeg: {grossAmount}' } });
+    await decide(waiting(engine, 'send', 'Q-1'), { kind: 'send', verdict: 'approve', edited: { subject: 'S', body: 'Összeg: {grossAmount}, kelte: {quoteDate}' } });
     await decide(waiting(engine, 'send', 'Q-2'), { kind: 'send', verdict: 'approve' });
     await decide(waiting(engine, 'promote'), { kind: 'promote', verdict: 'reject' });
     await decide(waiting(engine, 'send', 'Q-3'), { kind: 'send', verdict: 'reject' });
@@ -271,7 +271,7 @@ describe('never-event 5 for Invoices: only receivePayment and a write-off change
     await advanceTo(engine, 11);
     all();
     await refused(engine.decide(waiting('send', i1), { kind: 'send', verdict: 'approve', edited: { subject: 'S', body: 'Csak {discount}!' } }));
-    await unchanged(engine.decide(waiting('send', i1), { kind: 'send', verdict: 'approve', edited: { subject: 'S', body: '{outstandingAmount}' } }));
+    await unchanged(engine.decide(waiting('send', i1), { kind: 'send', verdict: 'approve', edited: { subject: 'S', body: '{outstandingAmount} {invoiceNumber} {dueDate} {daysOverdue}' } }));
     await unchanged(engine.decide(waiting('send', i2), { kind: 'send', verdict: 'approve' }));
     await unchanged(engine.decide(waiting('promote'), { kind: 'promote', verdict: 'approve' }));
     await unchanged(engine.decide(waiting('send', i3), { kind: 'send', verdict: 'reject' }));

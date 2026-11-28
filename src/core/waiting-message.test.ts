@@ -16,7 +16,7 @@ function sendProposal(engine: Engine, id: string): SendProposal {
 }
 
 const overdueWording = acceptingModel(() => ({
-  subject: 'Számla {invoiceNumber}',
+  subject: 'Számla {invoiceNumber}, határidő {dueDate}',
   body: '{daysOverdue} napja lejárt, még fizetendő {outstandingAmount}.',
 }));
 
@@ -42,7 +42,7 @@ describe('a waiting Reminder Proposal is filled on the day it is looked at', () 
     expect(onTheDay.message).toEqual({
       key: `reminder:${invoiceId}:1`,
       to: 'kovacs.peter@example.hu',
-      subject: `Számla ${invoiceId}`,
+      subject: `Számla ${invoiceId}, határidő 2026. június 9.`,
       body: signed(nb('5 napja lejárt, még fizetendő 1_334_Ft.')),
     });
 
@@ -119,15 +119,16 @@ describe('a decided or withdrawn Proposal shows what became of it', () => {
   });
 
   it('one approved with an edit shows the edited message as sent, with its slots', async () => {
-    const { engine, mail } = await invoicedOnDayZero();
+    const { engine, mail, invoiceId } = await invoicedOnDayZero();
     await advanceTo(engine, 13);
-    await engine.decide('P-2', { kind: 'send', verdict: 'approve', edited: { subject: 'Emlékeztető', body: 'Késés: {daysOverdue} nap.' } });
+    const edited = { subject: 'Emlékeztető {invoiceNumber}, {dueDate}, {outstandingAmount}', body: 'Késés: {daysOverdue} nap.' };
+    await engine.decide('P-2', { kind: 'send', verdict: 'approve', edited });
     await advanceTo(engine, 14);
 
     const decided = sendProposal(engine, 'P-2');
     expect(decided.message).toEqual(mail.sent[0]);
     expect(decided.message.body).toBe(signed('Késés: 5 nap.'));
-    expect(decided.slots).toEqual({ daysOverdue: '5' });
+    expect(decided.slots).toEqual({ daysOverdue: '5', invoiceNumber: invoiceId, dueDate: '2026. június 9.', outstandingAmount: nb('1_334_Ft') });
   });
 
   it('a rejected one shows the rendering stored when it was raised', async () => {

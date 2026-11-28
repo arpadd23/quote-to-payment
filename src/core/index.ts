@@ -1,7 +1,7 @@
 // The core's public entry. Everything outside src/core uses the core through this file only.
 
 export { createEngine } from './engine';
-export { checkWording } from './wording';
+export { checkWording, REQUIRED_SLOTS } from './wording';
 export type { Entry } from './ledger';
 export type {
   Amount,

@@ -11,10 +11,12 @@ import type {
   Invoicing,
   Language,
   Mail,
+  MessagePurpose,
   Model,
   OutgoingMessage,
   Reading,
   ReplyKind,
+  SlotName,
   Wording,
   WordingRequest,
 } from './index';
@@ -62,16 +64,44 @@ export function flakyMail(which: (message: OutgoingMessage) => boolean): FlakyMa
 
 const stepWords = ['first', 'second', 'third'];
 
+const LF = String.fromCharCode(10);
+
+/**
+ * Detail lines with every slot a purpose requires, written out here rather than taken from the
+ * core's list, to append to a test Wording that must pass the Wording check whatever else it
+ * is about. They start with a blank line, as the details of a standard Wording do.
+ */
+export const REQUIRED_DETAILS: Readonly<Record<MessagePurpose, string>> = {
+  nudge: [LF, 'Ajánlat kelte: {quoteDate}', 'Bruttó összeg: {grossAmount}'].join(LF),
+  reminder: [
+    LF,
+    'Számlaszám: {invoiceNumber}',
+    'Fizetési határidő: {dueDate}',
+    'Késedelmes napok száma: {daysOverdue}',
+    'Még fizetendő: {outstandingAmount}',
+  ].join(LF),
+};
+
+/** The Wording with every line of its body that carries `slot` taken out; the subject stays as it is. */
+export function without(wording: Wording, slot: SlotName): Wording {
+  return { subject: wording.subject, body: wording.body.split(LF).filter((line) => !line.includes(`{${slot}}`)).join(LF) };
+}
+
 /**
  * A Model whose Wording names the step and purpose in words, so tests can tell steps apart
- * without digits. A Reminder names what is outstanding.
+ * without digits. A Reminder names what is outstanding in its body. Each carries every slot
+ * its purpose requires, so it passes the Wording check: a Reminder's other required slots sit
+ * in its subject.
  */
 export function wordingModel(
   word: (request: WordingRequest) => Wording = (request) => ({
-    subject: `About ${request.jobTitle}`,
+    subject:
+      request.purpose === 'nudge'
+        ? `About ${request.jobTitle}`
+        : `About ${request.jobTitle}: invoice {invoiceNumber}, due {dueDate}, {daysOverdue} days overdue`,
     body:
       request.purpose === 'nudge'
-        ? `This is the ${stepWords[request.step - 1] ?? 'later'} nudge. Total {grossAmount}.`
+        ? `This is the ${stepWords[request.step - 1] ?? 'later'} nudge. Total {grossAmount}, quoted {quoteDate}.`
         : `This is the ${stepWords[request.step - 1] ?? 'later'} reminder. Outstanding {outstandingAmount}.`,
   }),
 ): Model {
@@ -208,7 +238,6 @@ export const SIGNATURE = 'Hideg Béla, Példa Klíma Kft.';
 
 /** A sent body as the core builds it: the filled Wording, one blank line, the signature. */
 export function signed(body: string, signature: string = SIGNATURE): string {
-  const LF = String.fromCharCode(10);
   return body + LF + LF + signature;
 }
 

@@ -41,7 +41,7 @@ describe('Promotion', () => {
   it('an edit in between restarts the count', async () => {
     const { engine } = setup({ rules: { cleanApprovalsToPromote: 3 } });
     const [a, b, c, d, e, f] = await stepOneProposals(engine, 6);
-    const edited = { subject: 'Rövid kérdés', body: 'Összeg: {grossAmount}' };
+    const edited = { subject: 'Rövid kérdés', body: 'Összeg: {grossAmount}, kelte: {quoteDate}' };
 
     await engine.decide(a!, { kind: 'send', verdict: 'approve' });
     await engine.decide(b!, { kind: 'send', verdict: 'approve' });
@@ -71,7 +71,7 @@ describe('Promotion', () => {
   });
 
   it.each([
-    ['an edit', { kind: 'send', verdict: 'approve', edited: { subject: 'Rövid kérdés', body: 'Összeg: {grossAmount}' } }],
+    ['an edit', { kind: 'send', verdict: 'approve', edited: { subject: 'Rövid kérdés', body: 'Összeg: {grossAmount}, kelte: {quoteDate}' } }],
     ['a rejection', { kind: 'send', verdict: 'reject' }],
   ] as [string, Decision][])('%s while a promote Proposal waits withdraws it, since the run it rested on is gone', async (_label, breaking) => {
     const { engine } = setup({ rules: { cleanApprovalsToPromote: 2 } });
@@ -154,7 +154,7 @@ describe('Promotion and demotion survive a rebuild', () => {
     check();
 
     await decide(waitingStepOne('Q-1'), { kind: 'send', verdict: 'approve' });
-    await decide(waitingStepOne('Q-2'), { kind: 'send', verdict: 'approve', edited: { subject: 'S', body: '{grossAmount}' } });
+    await decide(waitingStepOne('Q-2'), { kind: 'send', verdict: 'approve', edited: { subject: 'S', body: '{grossAmount} {quoteDate}' } });
     await decide(waitingStepOne('Q-3'), { kind: 'send', verdict: 'approve' });
     await decide(waitingStepOne('Q-4'), { kind: 'send', verdict: 'approve' });
     expect(promoteProposals(engine)).toEqual([]);
@@ -294,7 +294,7 @@ describe('the Approval line', () => {
     await engine.decide(a!, { kind: 'send', verdict: 'approve' });
     await engine.decide(b!, { kind: 'send', verdict: 'approve' });
     expect(run()).toBe(2);
-    await engine.decide(c!, { kind: 'send', verdict: 'approve', edited: { subject: 'Hello', body: 'Total {grossAmount}' } });
+    await engine.decide(c!, { kind: 'send', verdict: 'approve', edited: { subject: 'Hello', body: 'Total {grossAmount}, dated {quoteDate}' } });
     expect(run()).toBe(0);
     await engine.decide(d!, { kind: 'send', verdict: 'approve' });
     expect(run()).toBe(1);

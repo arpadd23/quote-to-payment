@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { checkWording } from '../core/index';
 import type { WordingRequest } from '../core/index';
+import { COMMITTED_RECORDINGS } from './index';
 import { PROMPT_VERSION } from './prompts';
 import { canonicalJson, emptyRecording, parseRecording, readingKey, recordedModel, wordingKey } from './recorded';
 import type { Recording } from './recorded';
@@ -100,5 +102,26 @@ describe('the recording format', () => {
     expect(() => parseRecording({ format: 1 })).toThrow(/recording/);
     expect(() => parseRecording({ ...made, readings: [{ request: replyInput, reading: { kind: 'yes', asks: '' } }] })).toThrow(/recording/);
     expect(() => parseRecording({ ...made, format: 2 })).toThrow(/recording/);
+  });
+});
+
+describe('the committed Recording, run through the Wording check', () => {
+  const committed = parseRecording(COMMITTED_RECORDINGS['./recorded/hu.json']);
+  /** Every recorded Wording the check rejects today, named by its request, with what the check found. */
+  const failures = committed.wordings.flatMap((entry) => {
+    const check = checkWording(entry.wording, entry.request);
+    const { purpose, step, customer, jobTitle } = entry.request;
+    return check.ok ? [] : [{ request: `${purpose} ${step}, ${customer.name}: ${jobTitle}`, problem: check.problem }];
+  });
+  const byCode = (list: typeof failures) => list.reduce<Record<string, number>>((counts, f) => ({ ...counts, [f.problem.code]: (counts[f.problem.code] ?? 0) + 1 }), {});
+
+  it('holds all 155 Wordings the demo can ask for, made under the current Prompt version', () => {
+    expect(committed.meta.promptVersion).toBe(PROMPT_VERSION);
+    expect(committed.wordings).toHaveLength(155);
+  });
+
+  it('has no Wording the check rejects, so none of them leaves out a required slot', () => {
+    expect(byCode(failures)).toEqual({});
+    expect(failures).toEqual([]);
   });
 });

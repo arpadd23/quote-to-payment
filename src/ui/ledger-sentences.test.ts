@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ledgerSentence } from './ledger-sentences';
+import { ledgerSentence, refusalSentence } from './ledger-sentences';
 import type { InvoiceRef, LedgerItem, LedgerItemType, Locale, MessageContent, QuoteRef } from './model';
 import { plainText, type Part } from './rich';
 
@@ -405,6 +405,32 @@ describe('ledgerSentence', () => {
       it(`${c.item.type === 'proposal-decided' ? c.item.verdict.verdict : 'raised'} in English`, () =>
         expect(say(c.item, en)).toBe(c.en));
     }
+  });
+
+  it('says a Model Wording that left out a required slot was turned down, naming the slot', () => {
+    const rejected: LedgerItem = { ...base, type: 'wording-rejected', category: 'reminder-1', about: invoice, problem: { code: 'missing-slot', found: '{outstandingAmount}' } };
+    expect(say(rejected, hu)).toBe(
+      'A modell szövegét a rendszer visszadobta, mert a szövegből kimaradt egy kötelező adatmező („{outstandingAmount}”), és az alapszöveggel kér jóváhagyást: első fizetési emlékeztető, Kakukkfű Bisztró Kft.',
+    );
+    expect(say(rejected, en)).toBe(
+      'The system turned down the model’s text because the text leaves out a required data field (“{outstandingAmount}”), and asks first with the standard text: first payment reminder, Kakukkfű Bisztró Kft.',
+    );
+  });
+
+  it('refuses an edit that left out a required slot with its own advice: start the edit again, not "type no braces"', () => {
+    const problem = { code: 'missing-slot', found: '{outstandingAmount}' } as const;
+    expect(plainText(refusalSentence(problem, hu))).toBe(
+      'Így nem mehet ki: a szövegből kimaradt egy kötelező adatmező („{outstandingAmount}”). Ez az adat nem maradhat ki a levélből. Nyomd meg a Mégse gombot, és kezdd újra a szerkesztést.',
+    );
+    expect(plainText(refusalSentence(problem, en))).toBe(
+      'This cannot go out: the text leaves out a required data field (“{outstandingAmount}”). This detail must stay in the message. Press Cancel and start the edit again.',
+    );
+  });
+
+  it('refuses a mistyped slot with the advice about braces, as before', () => {
+    expect(plainText(refusalSentence({ code: 'slot-not-allowed', found: '{dueDate}' }, en))).toBe(
+      'This cannot go out: the text contains a data field this message may not carry (“{dueDate}”). Code inserts the marked details; do not type curly braces into the text. Remove it, then send again.',
+    );
   });
 
   it('refuses a verdict that does not fit the Proposal', () => {

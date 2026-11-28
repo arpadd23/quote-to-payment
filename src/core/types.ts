@@ -48,11 +48,15 @@ export type WordingProblemCode =
   | 'unknown-slot'
   | 'slot-not-allowed'
   | 'unmatched-brace'
+  | 'missing-slot'
   | 'empty';
 
 export interface WordingProblem {
   code: WordingProblemCode;
-  /** The text that failed, as written in the Wording; empty for `empty`. */
+  /**
+   * The text that failed, as written in the Wording; empty for `empty`. For `missing-slot`,
+   * the slot the Wording leaves out, written as it would appear, for example `{dueDate}`.
+   */
   found: string;
 }
 

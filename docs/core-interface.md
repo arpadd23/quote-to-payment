@@ -276,13 +276,25 @@ Every number in the View, the Briefing and `totals` is a sum over Entries; no sc
 **A due message** is handled the same way for a Nudge and a Reminder:
 
 1. Ask the Model for a Wording. If the Model fails, use the standard Wording that ships with the core for that purpose, step and language.
-2. Check the Wording with the number guard (slice 5). If it fails, record that in the Ledger, switch to the standard Wording, and treat the message as a Proposal whatever its Category says.
-3. Fill the slots. The core fills them from the Ledger and formats them itself: `{grossAmount}`, `{outstandingAmount}`, `{quoteDate}`, `{dueDate}`, `{daysOverdue}`, `{invoiceNumber}`. A slot the purpose does not allow fails the guard. Formatting is the core's own code, not `Intl`, so output is identical in every runtime.
+2. Run the Wording check on the Wording. If it fails, record that in the Ledger, switch to the standard Wording, and treat the message as a Proposal whatever its Category says.
+3. Fill the slots. The core fills them from the Ledger and formats them itself: `{grossAmount}`, `{outstandingAmount}`, `{quoteDate}`, `{dueDate}`, `{daysOverdue}`, `{invoiceNumber}`. Which slots a purpose allows and requires is part of the Wording check. Formatting is the core's own code, not `Intl`, so output is identical in every runtime.
 4. If the Category is `alone`, send it. Otherwise raise a `send` Proposal.
 
 **A waiting message is always current.** A waiting `send` Proposal holds a Wording, not a finished message. Its `message` and `slots` in the view are filled from the Ledger as it stands at that moment, and approving it sends exactly that. So a Reminder approved two days late says the right number of days and the right outstanding Amount, and no Proposal has to be replaced when a part Payment arrives. A decided Proposal shows the message as it was sent.
 
-**The number guard.** `checkWording(wording, request)` is the one check every Wording passes, whoever wrote it. Outside its slots a Wording may not contain a digit, a percent, a currency, a word for a discount or a free service, a spelled-out number, or the name of a weekday or month. Words that appear in the request's customer name or job title are allowed, since the core put them there. A failure names what was found. `engine.checkEdit(proposalId, edited)` runs the same check for an Approver's edit before it is submitted.
+**The Wording check.** `checkWording(wording, request)` is the one check every Wording passes, whoever wrote it. Its rules run in this order, and the first one that fails is reported:
+
+1. **The text and the slots it may carry.** The subject and the body must not be empty. Every slot must be one of the six above, written with both braces, and allowed for the purpose:
+   - a Nudge allows `{quoteDate}` and `{grossAmount}`;
+   - a Reminder allows `{invoiceNumber}`, `{outstandingAmount}`, `{dueDate}`, `{daysOverdue}` and `{grossAmount}`.
+2. **The Number guard.** Outside its slots a Wording may not contain a digit, a percent, a currency, a word for a discount or a free service, a spelled-out number, or the name of a weekday or month. Words that appear in the request's customer name or job title are allowed, since the core put them there.
+3. **The slots a Wording must carry.** Each of these must appear at least once, in the subject or the body:
+   - a Nudge: `{quoteDate}` and `{grossAmount}`;
+   - a Reminder: every slot it allows except `{grossAmount}`.
+
+   So a customer who paid part of an Invoice is always told the outstanding Amount. The core exports this list as `REQUIRED_SLOTS`. The model layer marks the required slots in its prompt from that list and keeps no copy of its own.
+
+A failure is a `WordingProblem`: a code and the text that was found. For `missing-slot`, the text is the first missing slot, in the order listed above, written as it would appear (`{dueDate}`). `engine.checkEdit(proposalId, edited)` runs the same check for an Approver's edit before it is submitted.
 
 **Once only.** A message's key is built from what it is about, its purpose and its step. Before sending or proposing, the core checks the Ledger for that key. Approving a `send` Proposal sends that message; rejecting it means that step is not sent and not proposed again.
 
@@ -290,7 +302,7 @@ Every number in the View, the Briefing and `totals` is a sum over Entries; no sc
 
 **Stale Proposals.** When a Quote stops being open, or an Invoice is paid, every waiting `send` Proposal about it is withdrawn. `decide` re-checks the state before sending.
 
-**Edits.** The Approver edits the Wording, not the filled message, so an edit cannot change an Amount or a date. An edited Wording goes through the same number guard; if it fails, `decide` throws, nothing is recorded and the Proposal keeps waiting.
+**Edits.** The Approver edits the Wording, not the filled message, so an edit cannot change an Amount or a date. An edited Wording goes through the same Wording check, so an edit that drops a required slot is refused like one with a number of its own. If it fails, `decide` throws, nothing is recorded and the Proposal keeps waiting.
 
 **Signature and spacing.** The core adds the signature under every message; a Wording never contains it. Inside an Amount the thousands separator and the gap before the currency are non-breaking spaces, so a mail client cannot split a sum across lines.
 
@@ -300,7 +312,7 @@ Every number in the View, the Briefing and `totals` is a sum over Entries; no sc
 
 **Invoices.** `completeJob` issues an Invoice through the Invoicing port: the Amounts the Quote was won at, due after the payment term. The Invoice's id is the invoice number the port returns. If the port fails, the command fails and nothing is recorded.
 
-**Reminders.** Due `reminderDaysPastDue` days after the due day while the Invoice has an outstanding Amount and has not been handed over or written off. They follow "A due message", once only and catch-up exactly like Nudges, in the Categories `reminder-1` and `reminder-2`. Their slots: `{outstandingAmount}`, `{grossAmount}`, `{dueDate}`, `{daysOverdue}`, `{invoiceNumber}`.
+**Reminders.** Due `reminderDaysPastDue` days after the due day while the Invoice has an outstanding Amount and has not been handed over or written off. They follow "A due message", once only and catch-up exactly like Nudges, in the Categories `reminder-1` and `reminder-2`. Their slots: `{outstandingAmount}`, `{grossAmount}`, `{dueDate}`, `{daysOverdue}`, `{invoiceNumber}`. Every slot except `{grossAmount}` is required (see "The Wording check").
 
 **Escalation.** When an Invoice is `escalateDaysPastDue` days past due and still has an outstanding Amount, the core raises one `escalate` Proposal and from then on sends and proposes no Reminder for it. `hand-over` and `write-off` set the Invoice's status; `write-off` records the Amount written off. `wait` leaves the Invoice as it is and nothing more is raised.
 
