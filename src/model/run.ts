@@ -117,7 +117,7 @@ export type ReadingEntry =
 
 export interface WordingAttempt {
   wording?: Wording;
-  /** What the Number guard found, when it rejected this attempt. */
+  /** What the Wording check found, when it rejected this attempt. */
   problem?: WordingProblem;
   /** Why the call gave no usable Wording. */
   error?: string;
@@ -127,8 +127,8 @@ export interface WordingAttempt {
 
 export interface WordingEntry {
   /**
-   * ok: the last attempt passed the guard. rejected-twice: the guard rejected both attempts;
-   * the recording keeps the last one. failed: a call gave no usable answer.
+   * ok: the last attempt passed the Wording check. rejected-twice: the Wording check rejected
+   * both attempts; the recording keeps the last one. failed: a call gave no usable answer.
    */
   status: 'ok' | 'rejected-twice' | 'failed';
   attempts: WordingAttempt[];
@@ -448,8 +448,8 @@ const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * The recording the page replays: the answers to the Cast's requests, sorted by request so
  * that a diff of the file is reviewable. The meta covers the whole run, evaluation set included.
  * A Wording rejected twice is kept with its last attempt, so that replay rejects it again as
- * live would; only a Wording whose call gave no usable answer is left out, and replays as a
- * Model failure.
+ * live would; only a Wording whose call gave no usable answer, or that has no answer yet, is
+ * left out, and replays as a Model failure.
  */
 export function buildRecording(journal: Journal, cast: Jobs): Recording {
   const byModel = usageByModel(journal);
@@ -489,7 +489,8 @@ export function buildRecording(journal: Journal, cast: Jobs): Recording {
       counts: {
         readings: readings.length,
         wordings: wordings.length,
-        wordingsLeftOut: cast.wordings.filter((job) => journal.wordings[job.key]?.status === 'failed').length,
+        // The Cast jobs are unique by key, so every one not in the recording was left out.
+        wordingsLeftOut: cast.wordings.length - wordings.length,
         wordingsRejectedTwice: cast.wordings.filter((job) => journal.wordings[job.key]?.status === 'rejected-twice').length,
       },
     },

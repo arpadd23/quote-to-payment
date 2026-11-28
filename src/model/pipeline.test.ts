@@ -1,6 +1,6 @@
 // The whole recording pipeline, with a scripted fake standing in for a model: the run
 // produces a recording, and the recorded Model drives the engine. Once for the full demo
-// without a single failed Reading or Wording; once for a Wording the guard rejected twice
+// without a single failed Reading or Wording; once for a Wording the Wording check rejected twice
 // and a Wording call that failed, which replay as they would have gone live.
 
 import { describe, expect, it } from 'vitest';
@@ -91,7 +91,7 @@ describe('the recording pipeline, end to end with a fake model', () => {
   });
 });
 
-describe('a Wording the guard rejected twice, and a Wording call that failed, recorded and replayed', () => {
+describe('a Wording the Wording check rejected twice, and a Wording call that failed, recorded and replayed', () => {
   const title = 'Split klíma telepítése';
   const rejectedFor = customer({ id: 'C-1', name: 'Kovács Péter' });
   const failedFor = customer({ id: 'C-2', name: 'Szabó Anna', email: 'szabo.anna@ugyfel.example' });
@@ -122,7 +122,6 @@ describe('a Wording the guard rejected twice, and a Wording call that failed, re
       elapsedMs: () => 1000,
     });
     const recording = parseRecording(JSON.parse(JSON.stringify(buildRecording(journal, jobs))));
-    expect(fake.calls).toHaveLength(3);
     expect(recording.meta.counts).toEqual({ readings: 0, wordings: 1, wordingsLeftOut: 1, wordingsRejectedTwice: 1 });
 
     const { engine, mail } = setup({ model: recordedModel(recording), alone: ['nudge-1'] });

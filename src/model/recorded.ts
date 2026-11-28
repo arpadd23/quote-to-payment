@@ -32,7 +32,7 @@ export interface RecordingMeta {
   counts: {
     readings: number;
     wordings: number;
-    /** Cast Wordings left out of the recording: their call gave no usable answer. Replayed, the engine records a Model failure. */
+    /** Cast Wordings left out of the recording: their call gave no usable answer, or they were not answered yet. Replayed, the engine records a Model failure. */
     wordingsLeftOut: number;
     /**
      * Cast Wordings in the recording that the Wording check rejected on both attempts; each
