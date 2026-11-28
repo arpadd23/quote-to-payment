@@ -120,8 +120,42 @@ describe('the committed Recording, run through the Wording check', () => {
     expect(committed.wordings).toHaveLength(155);
   });
 
-  it('has no Wording the check rejects, so none of them leaves out a required slot', () => {
-    expect(byCode(failures)).toEqual({});
-    expect(failures).toEqual([]);
+  /**
+   * The Wordings this Recording holds that claim an earlier message, with the word the claim
+   * rules found. They were recorded before the rule existed; on replay each becomes a
+   * wording-rejected Proposal with the standard Wording, until the new Recording (ticket 12).
+   */
+  const CLAIM_AN_EARLIER_MESSAGE: [request: string, found: string][] = [
+    ['nudge 2, Bogáncs Fodrászat Bt.: egy második split klíma telepítése a szalon vendégterébe', 'ismét'],
+    ['nudge 3, Bogáncs Fodrászat Bt.: egy második split klíma telepítése a szalon vendégterébe', 'ismét'],
+    ['reminder 2, Bogáncs Fodrászat Bt.: egy második split klíma telepítése a szalon vendégterébe', 'újra'],
+    ['nudge 2, Ezüstfenyő Ügyvédi Iroda: a három irodahelyiség klímáinak éves karbantartása', 'Ismételten'],
+    ['reminder 2, Ezüstfenyő Ügyvédi Iroda: a három irodahelyiség klímáinak éves karbantartása', 'ismét'],
+    ['nudge 3, Hársmező Panzió Kft.: egy multi split rendszer telepítése egy kültéri és négy beltéri egységgel a vendégszobákba', 'ismét'],
+    ['reminder 2, Hársmező Panzió Kft.: egy multi split rendszer telepítése egy kültéri és négy beltéri egységgel a vendégszobákba', 'ismét'],
+    ['reminder 2, Kakukkfű Bisztró Kft.: a vendégtér két régi klímájának cseréje két új, csendesebb egységre', 'Ismételten'],
+    ['reminder 2, Mosolyív Fogászat Kft.: a két kezelőhelyiség klímájának éves karbantartása és fertőtlenítő tisztítása', 'ismét'],
+    ['reminder 2, Mosolyív Fogászat Kft.: a váróterem és a recepció klímájának cseréje egy csendesebb, nagyobb teljesítményű egységre', 'ismét'],
+    ['reminder 2, Rézkapu Könyvelőiroda Bt.: az iroda három klímájának tisztítása és fertőtlenítése', 'ismételt'],
+    ['reminder 2, Rézkapu Könyvelőiroda Bt.: egy folyamatos üzemre tervezett klíma telepítése a szerverszobába', 'ismételten'],
+    ['reminder 2, Rézkapu Könyvelőiroda Bt.: egy tartalék klíma telepítése a szerverszobába', 'ismét'],
+    ['nudge 3, Tavirózsa Rendezvényház Kft.: a büfé klímájának cseréje egy nagyobb teljesítményű egységre', 'ismét'],
+    ['reminder 2, Tavirózsa Rendezvényház Kft.: a büfé klímájának cseréje egy nagyobb teljesítményű egységre', 'ismét'],
+    ['reminder 2, Tölgyliget Társasházkezelő Kft.: a földszinti közös helyiség klímájának tisztítása', 'Ismételt'],
+    ['reminder 2, Tölgyliget Társasházkezelő Kft.: a mélygarázsban lévő kapcsolóhelyiség klímájának javítása', 'ismételten'],
+    ['nudge 3, Tölgyliget Társasházkezelő Kft.: a társasház közös irodájához tartozó, meghibásodott kültéri egység cseréje', 'ismét'],
+    ['nudge 3, Bagaméri Zsolt: egy split klíma telepítése a garázs feletti műhelybe', 'ismét'],
+    ['reminder 2, Bagaméri Zsolt: két split klíma telepítése a nappaliba és a hálóba', 'ismételten'],
+    ['reminder 2, Fehérvári Noémi: egy fali split klíma telepítése a dolgozószobába a mobilklíma helyett', 'Ismételten'],
+    ['nudge 3, Fehérvári Noémi: egy split klíma telepítése a hálószobába, a dolgozószobaival azonos típusból', 'ismét'],
+    ['reminder 2, Pálfi Gedeon: levegő-víz hőszivattyú telepítése a családi ház fűtésére és hűtésére', 'ismételten'],
+    ['reminder 2, Sárközi Levente: egy split klíma telepítése a gyerekszobába', 'ismét'],
+    ['nudge 3, Ördögh Tamás: a nappaliban lévő, más által szerelt klíma tisztítása és átvizsgálása', 'ismét'],
+    ['reminder 2, Ördögh Tamás: egy split klíma telepítése a hálószobába', 'ismét'],
+  ];
+
+  it('rejects exactly the 26 Wordings that claim an earlier message, until the new Recording: none leaves out a required slot or mentions debt collection', () => {
+    expect(byCode(failures)).toEqual({ 'earlier-message': 26 });
+    expect(failures).toEqual(CLAIM_AN_EARLIER_MESSAGE.map(([request, found]) => ({ request, problem: { code: 'earlier-message', found } })));
   });
 });

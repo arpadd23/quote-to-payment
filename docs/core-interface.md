@@ -288,13 +288,18 @@ Every number in the View, the Briefing and `totals` is a sum over Entries; no sc
    - a Nudge allows `{quoteDate}` and `{grossAmount}`;
    - a Reminder allows `{invoiceNumber}`, `{outstandingAmount}`, `{dueDate}`, `{daysOverdue}` and `{grossAmount}`.
 2. **The Number guard.** Outside its slots a Wording may not contain a digit, a percent, a currency, a word for a discount or a free service, a spelled-out number, or the name of a weekday or month. Words that appear in the request's customer name or job title are allowed, since the core put them there.
-3. **The slots a Wording must carry.** Each of these must appear at least once, in the subject or the body:
+3. **The claims a Wording may not make.** Two word lists, each in Hungarian and English:
+   - **Collection words, in a Reminder** (`collection`): late interest, other charges for paying late and the flat recovery cost, legal steps, lawyers, courts, enforcement and debt collection. Version 1 charges no interest and no recovery cost and takes no legal step; handing an Invoice over is the Approver's `escalate` Decision (`hand-over`), not a Reminder's threat.
+   - **Earlier-message words, in every Nudge and Reminder** (`earlier-message`): "ismét" and the words built on it, "újra", "újból", "újfent", "megint", "again", "once more", and a word for resending. A word for "earlier" ("korábbi", "előző", "legutóbbi", "previous", "earlier", "prior", "last") counts only near a word for a message (levél, emlékeztető, megkeresés, felszólítás, üzenet; email, reminder, message, letter). Catch-up or a rejected Proposal may have skipped the step before, so no message may say that an earlier one went out. "A korábban küldött árajánlatunk" passes: it says that the Quote was sent, which is true.
+
+   As for the Number guard, words from the customer name or the job title are allowed, and most entries are caught with or without their accents. A false rejection is safe, since the standard Wording then goes out as a Proposal. The lists and every deliberate exclusion are in `src/core/claim-rules.ts`, each with a test.
+4. **The slots a Wording must carry.** Each of these must appear at least once, in the subject or the body:
    - a Nudge: `{quoteDate}` and `{grossAmount}`;
    - a Reminder: every slot it allows except `{grossAmount}`.
 
    So a customer who paid part of an Invoice is always told the outstanding Amount. The core exports this list as `REQUIRED_SLOTS`. The model layer marks the required slots in its prompt from that list and keeps no copy of its own.
 
-A failure is a `WordingProblem`: a code and the text that was found. For `missing-slot`, the text is the first missing slot, in the order listed above, written as it would appear (`{dueDate}`). `engine.checkEdit(proposalId, edited)` runs the same check for an Approver's edit before it is submitted.
+A failure is a `WordingProblem`: a code and the text that was found. For `missing-slot`, the text is the first missing slot, in the order listed above, written as it would appear (`{dueDate}`). For a claim made of two words, it is the stretch from the first to the second ("korábbi levelünkben"). `engine.checkEdit(proposalId, edited)` runs the same check for an Approver's edit before it is submitted.
 
 **Once only.** A message's key is built from what it is about, its purpose and its step. Before sending or proposing, the core checks the Ledger for that key. Approving a `send` Proposal sends that message; rejecting it means that step is not sent and not proposed again.
 
@@ -302,7 +307,7 @@ A failure is a `WordingProblem`: a code and the text that was found. For `missin
 
 **Stale Proposals.** When a Quote stops being open, or an Invoice is paid, every waiting `send` Proposal about it is withdrawn. `decide` re-checks the state before sending.
 
-**Edits.** The Approver edits the Wording, not the filled message, so an edit cannot change an Amount or a date. An edited Wording goes through the same Wording check, so an edit that drops a required slot is refused like one with a number of its own. If it fails, `decide` throws, nothing is recorded and the Proposal keeps waiting.
+**Edits.** The Approver edits the Wording, not the filled message, so an edit cannot change an Amount or a date. An edited Wording goes through the same Wording check, so an edit that drops a required slot or claims an earlier message is refused like one with a number of its own. If it fails, `decide` throws, nothing is recorded and the Proposal keeps waiting.
 
 **Signature and spacing.** The core adds the signature under every message; a Wording never contains it. Inside an Amount the thousands separator and the gap before the currency are non-breaking spaces, so a mail client cannot split a sum across lines.
 

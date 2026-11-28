@@ -1,7 +1,8 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import type { Model } from '../core/index';
+import { checkWording } from '../core/index';
+import type { Model, Wording, WordingRequest } from '../core/index';
 import { cast } from '../demo/cast';
 import { castLabels } from '../demo/cast-labels';
 import { startDemo } from '../demo/driver';
@@ -74,6 +75,59 @@ describe('the model the page runs on', () => {
     for (const decide of [true, false]) {
       const failed = (await playedOn(chooseModel('hu').model, decide)).filter((e) => e.type === 'reading-failed' || e.type === 'model-failed');
       expect(failed, `deciding as the Cast: ${decide}`).toEqual([]);
+    }
+  });
+
+  it('with today’s committed recording, every recorded Wording the Wording check rejects is replayed as wording-rejected, and its step goes out only through a Proposal with the standard Wording, however the visitor decides', async () => {
+    // The standard Wording's subject per step, before " – " and the job title.
+    const standardSubject: Record<string, string> = {
+      'nudge 1': 'Megérkezett az ajánlatunk?',
+      'nudge 2': 'Érdeklődés ajánlatunkkal kapcsolatban',
+      'nudge 3': 'Aktuális még az ajánlatunk?',
+      'reminder 1': 'Fizetési emlékeztető: {invoiceNumber}',
+      'reminder 2': 'Lejárt számla: {invoiceNumber}',
+    };
+    for (const decide of [true, false]) {
+      const label = `deciding as the Cast: ${decide}`;
+      // The recording, and a note of every Wording it handed out with the request it answered.
+      const recorded = chooseModel('hu').model;
+      const handedOut: { request: WordingRequest; wording: Wording }[] = [];
+      const model: Model = {
+        read: (input) => recorded.read(input),
+        word: async (request) => {
+          const wording = await recorded.word(request);
+          handedOut.push({ request, wording });
+          return wording;
+        },
+      };
+      const ledger = await playedOn(model, decide);
+      const failing = handedOut.filter(({ request, wording }) => !checkWording(wording, request).ok);
+      const rejected = ledger.flatMap((e) => (e.type === 'wording-rejected' ? [e] : []));
+
+      expect(failing.length, label).toBeGreaterThan(0);
+      expect(rejected.map((e) => e.wording), label).toEqual(failing.map((f) => f.wording));
+      expect(new Set(rejected.map((e) => e.problem.code)), label).toEqual(new Set(['earlier-message']));
+
+      const stepOf = (purpose: string, about: string, step: number) => `${purpose} ${about} ${step}`;
+      const sentStep = (sent: Extract<(typeof ledger)[number], { type: 'nudge-sent' | 'reminder-sent' }>) =>
+        sent.type === 'nudge-sent' ? stepOf('nudge', sent.quoteId, sent.step) : stepOf('reminder', sent.invoiceId, sent.step);
+      const proposals = new Map(ledger.flatMap((e) => (e.type === 'proposal-raised' && e.proposal.kind === 'send' ? [[e.proposal.id, e.proposal] as const] : [])));
+      for (const [index, entry] of rejected.entries()) {
+        const { request } = failing[index]!;
+        const step = stepOf(entry.purpose, entry.about, entry.step);
+        const proposed = [...proposals.values()].filter((p) => stepOf(p.purpose, p.about, p.step) === step);
+        expect(proposed, `${label}, ${step}`).toEqual([
+          expect.objectContaining({ reason: 'wording-rejected', wording: expect.objectContaining({ subject: `${standardSubject[`${entry.purpose} ${entry.step}`]} – ${request.jobTitle}` }) }),
+        ]);
+        // Sent, if at all, only right after the Approver's Decision on that Proposal.
+        ledger.forEach((sent, at) => {
+          if (sent.type !== 'nudge-sent' && sent.type !== 'reminder-sent') return;
+          if (sentStep(sent) !== step) return;
+          const before = ledger[at - 1];
+          expect(before?.type === 'proposal-decided' && before.proposalId === proposed[0]?.id, `${label}, ${step} sent alone`).toBe(true);
+          expect(sent.wording, `${label}, ${step}`).not.toEqual(entry.wording);
+        });
+      }
     }
   });
 

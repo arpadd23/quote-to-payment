@@ -6,8 +6,9 @@
 //   minus the usual" passes, and so do vague quantities ("néhány", "pár", "a few", "a couple").
 // - Relative-day words ("holnap", "tomorrow", "next week", "a jövő hónapban"), seasons
 //   and holidays are out of scope and pass ("jövő héten" fails only because of "hét").
-// - Roman numerals are out of scope, and so are ordinals ("second", "third", "második"),
-//   except where they share a stem with their cardinal ("fourth", "harmadik" are rejected).
+// - "egy" and "one" pass in every meaning, also as a number, and so do most ordinals.
+//   An ordinal is rejected only where it shares a stem with its cardinal ("fourth",
+//   "harmadik"); "second", "third" and "második" pass. Roman numerals are out of scope.
 // - A number word hidden by a typo passes: "haromm", "tizz", "t i z" with spaces, a hyphen
 //   inside the word, or look-alike letters from another script. A missing accent does not
 //   hide one: "harom" and "pentekig" are caught.
@@ -44,6 +45,35 @@ interface Scanned {
 /** The tokens of the customer name and the job title: wherever they appear, the core put them there. */
 export function allowedTokensOf(texts: readonly string[]): AllowedTokens {
   return new Set(texts.flatMap((text) => scan(text).tokens.map((token) => token.lower)));
+}
+
+/** A word as the guard reads it, for the Wording check's other rules on words. */
+export interface ReadWord {
+  /** Lower case, after compatibility normalization: the form AllowedTokens holds. */
+  lower: string;
+  /** Lower case, accents dropped. */
+  folded: string;
+  /** Where the word stands in `source`. */
+  from: number;
+  to: number;
+  /** How many sentences come before it: a full stop, question or exclamation mark, or a line break ends one. */
+  sentence: number;
+}
+
+/**
+ * The words of `text` (slots already removed), read exactly as the guard reads them: an
+ * invisible character does not split a word, a decomposed accent is part of its letter.
+ * Digits and symbols are not words; a hyphen splits "e-mail" into "e" and "mail".
+ */
+export function readWords(text: string): { source: string; words: ReadWord[] } {
+  const { source, tokens } = scan(text);
+  const words: ReadWord[] = [];
+  let sentence = 0;
+  tokens.forEach((token, index) => {
+    if (index > 0 && startsSentence(source, tokens, index)) sentence++;
+    if (token.kind === 'word') words.push({ lower: token.lower, folded: fold(token.lower), from: token.from, to: token.to, sentence });
+  });
+  return { source, words };
 }
 
 /**
@@ -357,7 +387,8 @@ function startsSentence(source: string, tokens: readonly Token[], index: number)
   return before.kind === 'symbol' && ['.', '!', '?'].includes(before.lower);
 }
 
-function fold(text: string): string {
+/** The text with its accents dropped: "péntekig" and "pentekig" alike read "pentekig". */
+export function fold(text: string): string {
   let out = '';
   for (const ch of text.normalize('NFD')) {
     if (!inRanges(COMBINING_MARKS, ch.codePointAt(0) ?? 0)) out += ch;

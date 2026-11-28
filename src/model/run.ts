@@ -837,6 +837,8 @@ const PROBLEM_CODES = Object.keys({
   discount: 0,
   'number-word': 0,
   'date-word': 0,
+  'earlier-message': 0,
+  collection: 0,
   'unknown-slot': 0,
   'slot-not-allowed': 0,
   'unmatched-brace': 0,

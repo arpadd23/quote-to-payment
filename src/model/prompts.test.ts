@@ -125,6 +125,26 @@ describe('the Wording prompt', () => {
     );
   });
 
+  it('names a claimed earlier message on the second attempt, in both languages', () => {
+    const claim = { code: 'earlier-message', found: 'ismét' } as const;
+    expect(wordingPrompt(nudge, claim).user.split(NL).at(-1)).toBe(
+      'Az előző változatot az ellenőrző program elutasította. Amit talált: korábbi levélre utaló szó, "ismét". Írd meg újra a levelet úgy, hogy ilyen ne legyen benne.',
+    );
+    expect(wordingPrompt({ ...nudge, language: 'en' }, claim).user.split(NL).at(-1)).toBe(
+      'The checking program rejected the previous version. What it found: a word that refers to an earlier message, "ismét". Write the email again without anything like it.',
+    );
+  });
+
+  it('names a word for debt collection on the second attempt, in both languages', () => {
+    const claim = { code: 'collection', found: 'ügyvédünk' } as const;
+    expect(wordingPrompt(reminder, claim).user.split(NL).at(-1)).toBe(
+      'Az előző változatot az ellenőrző program elutasította. Amit talált: késedelmi kamatra, jogi lépésre vagy behajtásra utaló szó, "ügyvédünk". Írd meg újra a levelet úgy, hogy ilyen ne legyen benne.',
+    );
+    expect(wordingPrompt({ ...reminder, language: 'en' }, claim).user.split(NL).at(-1)).toBe(
+      'The checking program rejected the previous version. What it found: a word for late interest, legal steps or debt collection, "ügyvédünk". Write the email again without anything like it.',
+    );
+  });
+
   it.each(['hu', 'en'] as const)('marks as required exactly the slots the core requires (%s)', (language) => {
     const marker = language === 'hu' ? '(kötelező)' : '(required)';
     for (const request of [nudge, reminder]) {

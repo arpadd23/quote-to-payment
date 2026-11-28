@@ -1,6 +1,7 @@
 // What a Wording may contain, and how the core turns one into the text that is sent.
 // The model writes words; every Amount and date enters through a slot filled here (ADR 0001).
 
+import { findClaim } from './claim-rules';
 import { allowedTokensOf, findNumberOfItsOwn } from './number-guard';
 import type { MessagePurpose, SlotName, Slots, Wording, WordingCheck, WordingRequest } from './types';
 
@@ -30,9 +31,9 @@ const SLOT_PATTERN = /[{]([^{}]*)[}]/g;
  * or the Approver through an edit. A failure is never fatal for a due message; the caller
  * falls back to the standard Wording and asks the Approver.
  *
- * The request says which slots the purpose allows and requires, and which words the core
- * itself puts into a message (the customer name and the job title), which the Number guard
- * lets through.
+ * The request says which slots the purpose allows and requires, which claims it may not
+ * make, and which words the core itself puts into a message (the customer name and the job
+ * title), which the Number guard and the claim rules let through.
  */
 export function checkWording(wording: Wording, request: WordingRequest): WordingCheck {
   const texts = [wording.subject, wording.body];
@@ -51,9 +52,15 @@ export function checkWording(wording: Wording, request: WordingRequest): Wording
   }
 
   const allowed = allowedTokensOf([request.customer.name, request.jobTitle]);
-  for (const text of texts) {
-    // A slot becomes a gap, not nothing, so the words on either side of it stay apart.
-    const problem = findNumberOfItsOwn(text.replace(SLOT_PATTERN, ' '), allowed);
+  // A slot becomes a gap, not nothing, so the words on either side of it stay apart.
+  const withoutSlots = texts.map((text) => text.replace(SLOT_PATTERN, ' '));
+  for (const text of withoutSlots) {
+    const problem = findNumberOfItsOwn(text, allowed);
+    if (problem !== undefined) return { ok: false, problem };
+  }
+  // The claim rules report something written in the text, as the Number guard does.
+  for (const text of withoutSlots) {
+    const problem = findClaim(text, request.purpose, allowed);
     if (problem !== undefined) return { ok: false, problem };
   }
 

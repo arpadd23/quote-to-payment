@@ -427,6 +427,36 @@ describe('ledgerSentence', () => {
     );
   });
 
+  it('says a Model Wording that claimed an earlier message was turned down, quoting the word', () => {
+    const rejected: LedgerItem = { ...base, type: 'wording-rejected', category: 'nudge-2', about: quote, problem: { code: 'earlier-message', found: 'ismét' } };
+    expect(say(rejected, hu)).toBe(
+      'A modell szövegét a rendszer visszadobta, mert a szövegben korábbi levélre utaló szó áll („ismét”), és az alapszöveggel kér jóváhagyást: második ajánlat-emlékeztető, Mosolyív Fogászat Kft.',
+    );
+    expect(say(rejected, en)).toBe(
+      'The system turned down the model’s text because the text refers to an earlier message (“ismét”), and asks first with the standard text: second quote follow-up, Mosolyív Fogászat Kft.',
+    );
+  });
+
+  it('refuses an edit that claims an earlier message, saying why the claim may be untrue', () => {
+    const problem = { code: 'earlier-message', found: 'előző levelünkben' } as const;
+    expect(plainText(refusalSentence(problem, hu))).toBe(
+      'Így nem mehet ki: a szövegben korábbi levélre utaló szó áll („előző levelünkben”). Nem biztos, hogy az ügyfél kapott korábbi levelet: egy kimaradt vagy elutasított lépés után ez lehet az első. Fogalmazd át, vagy töröld, és küldd újra.',
+    );
+    expect(plainText(refusalSentence(problem, en))).toBe(
+      'This cannot go out: the text refers to an earlier message (“előző levelünkben”). The customer may not have had an earlier message: after a skipped or rejected step, this one may be the first. Reword it or remove it, then send again.',
+    );
+  });
+
+  it('refuses an edit that mentions debt collection, saying that it needs a decision of its own', () => {
+    const problem = { code: 'collection', found: 'bírósághoz' } as const;
+    expect(plainText(refusalSentence(problem, hu))).toBe(
+      'Így nem mehet ki: a szövegben késedelmi kamatra, jogi lépésre vagy behajtásra utaló szó áll („bírósághoz”). A rendszer nem számol fel késedelmi kamatot, jogi lépésről vagy behajtásról pedig csak külön döntés lehet. Fogalmazd át, vagy töröld, és küldd újra.',
+    );
+    expect(plainText(refusalSentence(problem, en))).toBe(
+      'This cannot go out: the text contains a word for late interest, legal steps or debt collection (“bírósághoz”). The system charges no late interest, and legal steps or debt collection need a decision of their own. Reword it or remove it, then send again.',
+    );
+  });
+
   it('refuses a mistyped slot with the advice about braces, as before', () => {
     expect(plainText(refusalSentence({ code: 'slot-not-allowed', found: '{dueDate}' }, en))).toBe(
       'This cannot go out: the text contains a data field this message may not carry (“{dueDate}”). Code inserts the marked details; do not type curly braces into the text. Remove it, then send again.',

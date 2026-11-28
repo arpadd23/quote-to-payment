@@ -227,7 +227,7 @@ const MUST_PASS: Pass[] = [
   ['articles one, a, an', 'One quick question', 'One more thing: an offer is waiting for a reply from you.'],
   // Look-alikes of Hungarian number words that are ordinary words.
   ['ötlet and hatással', 'Egy ötlet', 'Volt egy ötletünk, ami hatással lehet a kiválasztott készülékre.'],
-  ['ezért', 'Ezért írunk', 'Ezért írunk most újra, hátha elkerülte a figyelmét.'],
+  ['ezért', 'Ezért írunk', 'Ezért írunk most, hátha elkerülte a figyelmét.'],
   ['határidő and hátralévő', 'Határidő', 'A határidő lejárt, a hátralévő összeg: {outstandingAmount}.', reminder],
   ['hatékony and hatott', 'Hatékony hűtés', 'A hatékony hűtés fontos. Hatott a tavaszi meleg?'],
   ['hatósági, hatalmas, hátha', 'Hatalmas meleg', 'Hatalmas a meleg, hátha segít. Hatósági engedély nem kell.'],

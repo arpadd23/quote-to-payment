@@ -204,7 +204,7 @@ const PASSING_SENTENCES = [
   'Kedves Péter!',
   'Szeretnénk érdeklődni, megkapta-e ajánlatunkat.',
   'Volt egy ötletünk, ami hatással lehet a választásra.',
-  'Ezért írunk most újra.',
+  'Ezért írunk most.',
   'Hívjon fel bátran, ha kérdés merül fel.',
   'A hatékony hűtés fontos számunkra.',
   'Otthon is elérhető?',

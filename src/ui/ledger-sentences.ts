@@ -4,7 +4,7 @@
 import { formatAmount, formatDate } from './format';
 import type { InvoiceRef, LedgerItem, Locale, ProposalRef, QuoteRef, Verdict, WordingProblem, WordingProblemCode } from './model';
 import { fill, mono, type Part } from './rich';
-import { strings } from './strings';
+import { strings, type RefusalAdvice } from './strings';
 
 export function ledgerSentence(item: LedgerItem, locale: Locale): Part[] {
   const { lang } = locale;
@@ -108,13 +108,15 @@ export function problemPhrase(problem: WordingProblem, locale: Locale): Part[] {
  * For each problem the Wording check can report, the advice an Approver gets when it refuses
  * an edit. A new problem code does not compile until it is given its advice here.
  */
-const WORDING_CHECK_ADVICE: Record<WordingProblemCode, 'numbers' | 'slots' | 'missingSlot' | 'empty'> = {
+const WORDING_CHECK_ADVICE: Record<WordingProblemCode, RefusalAdvice> = {
   digit: 'numbers',
   percent: 'numbers',
   currency: 'numbers',
   discount: 'numbers',
   'number-word': 'numbers',
   'date-word': 'numbers',
+  'earlier-message': 'earlierMessage',
+  collection: 'collection',
   'unknown-slot': 'slots',
   'slot-not-allowed': 'slots',
   'unmatched-brace': 'slots',

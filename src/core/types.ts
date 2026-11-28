@@ -36,7 +36,8 @@ export interface Wording {
 
 /**
  * Why a Wording failed checkWording. Machine-readable, so a screen can say it in its own
- * language: the first six are the Number guard, the rest are about slots and empty text.
+ * language: the first six are the Number guard, `earlier-message` and `collection` are the
+ * claim rules, the rest are about slots and empty text.
  */
 export type WordingProblemCode =
   | 'digit'
@@ -45,6 +46,8 @@ export type WordingProblemCode =
   | 'discount'
   | 'number-word'
   | 'date-word'
+  | 'earlier-message'
+  | 'collection'
   | 'unknown-slot'
   | 'slot-not-allowed'
   | 'unmatched-brace'
@@ -56,6 +59,8 @@ export interface WordingProblem {
   /**
    * The text that failed, as written in the Wording; empty for `empty`. For `missing-slot`,
    * the slot the Wording leaves out, written as it would appear, for example `{dueDate}`.
+   * For a claim made of two words, the stretch from the first to the second ("korábbi
+   * levelünkben", "late fee").
    */
   found: string;
 }

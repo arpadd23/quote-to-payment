@@ -146,6 +146,9 @@ export interface DemoCase {
   meta: string;
 }
 
+/** The advice groups for a refused edit; ledger-sentences.ts maps each Wording check problem to one. */
+export type RefusalAdvice = 'numbers' | 'slots' | 'missingSlot' | 'earlierMessage' | 'collection' | 'empty';
+
 export interface Strings {
   page: {
     skipToProposals: string;
@@ -248,8 +251,11 @@ export interface Strings {
       editCancel: string;
       /** {problem} is a phrase from `problems`, {advice} one from `refusalAdvice`. */
       refusal: string;
-      /** `missingSlot`: a slot cannot be typed back into the editor, so the advice is to start the edit again. */
-      refusalAdvice: Record<'numbers' | 'slots' | 'missingSlot' | 'empty', string>;
+      /**
+       * `missingSlot`: a slot cannot be typed back into the editor, so the advice is to start the edit again.
+       * `earlierMessage` and `collection`: why the claim rules refuse such a claim.
+       */
+      refusalAdvice: Record<RefusalAdvice, string>;
     };
     /** What a failed check found, as a clause; {found} is the text it objected to. */
     problems: Record<WordingProblemCode, string>;
@@ -799,6 +805,10 @@ const hu: Strings = {
           'Összeg, dátum és számlaszám csak a főkönyvből kerülhet a levélbe, kedvezményről pedig csak külön döntés lehet. Fogalmazd át, vagy töröld, és küldd újra.',
         slots: 'A jelölt adatokat a kód illeszti be, kapcsos zárójelet ne írj a szövegbe. Töröld, és küldd újra.',
         missingSlot: 'Ez az adat nem maradhat ki a levélből. Nyomd meg a Mégse gombot, és kezdd újra a szerkesztést.',
+        earlierMessage:
+          'Nem biztos, hogy az ügyfél kapott korábbi levelet: egy kimaradt vagy elutasított lépés után ez lehet az első. Fogalmazd át, vagy töröld, és küldd újra.',
+        collection:
+          'A rendszer nem számol fel késedelmi kamatot, jogi lépésről vagy behajtásról pedig csak külön döntés lehet. Fogalmazd át, vagy töröld, és küldd újra.',
         empty: 'Írj tárgyat és szöveget is, és küldd újra.',
       },
     },
@@ -809,6 +819,8 @@ const hu: Strings = {
       discount: 'a szövegben kedvezményre vagy ingyenes munkára utaló szó áll („{found}”)',
       'number-word': 'a szövegben betűvel írt szám áll („{found}”)',
       'date-word': 'a szövegben egy nap vagy egy hónap neve áll („{found}”)',
+      'earlier-message': 'a szövegben korábbi levélre utaló szó áll („{found}”)',
+      collection: 'a szövegben késedelmi kamatra, jogi lépésre vagy behajtásra utaló szó áll („{found}”)',
       'unknown-slot': 'a szövegben ismeretlen adatmező áll („{found}”)',
       'slot-not-allowed': 'a szövegben olyan adatmező áll, amely ebbe a levélbe nem kerülhet („{found}”)',
       'unmatched-brace': 'a szövegben pár nélküli kapcsos zárójel áll („{found}”)',
@@ -1391,6 +1403,10 @@ const english: Strings = {
           'Amounts, dates and invoice numbers can only come from the ledger, and a discount needs a decision of its own. Reword it or remove it, then send again.',
         slots: 'Code inserts the marked details; do not type curly braces into the text. Remove it, then send again.',
         missingSlot: 'This detail must stay in the message. Press Cancel and start the edit again.',
+        earlierMessage:
+          'The customer may not have had an earlier message: after a skipped or rejected step, this one may be the first. Reword it or remove it, then send again.',
+        collection:
+          'The system charges no late interest, and legal steps or debt collection need a decision of their own. Reword it or remove it, then send again.',
         empty: 'Write both a subject and a text, then send again.',
       },
     },
@@ -1401,6 +1417,8 @@ const english: Strings = {
       discount: 'the text contains a word for a discount or free work (“{found}”)',
       'number-word': 'the text contains a number written in words (“{found}”)',
       'date-word': 'the text contains the name of a day or a month (“{found}”)',
+      'earlier-message': 'the text refers to an earlier message (“{found}”)',
+      collection: 'the text contains a word for late interest, legal steps or debt collection (“{found}”)',
       'unknown-slot': 'the text contains an unknown data field (“{found}”)',
       'slot-not-allowed': 'the text contains a data field this message may not carry (“{found}”)',
       'unmatched-brace': 'the text contains a curly brace without its pair (“{found}”)',
