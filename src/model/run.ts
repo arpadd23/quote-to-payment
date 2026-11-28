@@ -126,8 +126,11 @@ export interface WordingAttempt {
 }
 
 export interface WordingEntry {
-  /** ok: the last attempt passed the guard. left-out: rejected twice. failed: a call gave no usable answer. */
-  status: 'ok' | 'left-out' | 'failed';
+  /**
+   * ok: the last attempt passed the guard. rejected-twice: the guard rejected both attempts;
+   * the recording keeps the last one. failed: a call gave no usable answer.
+   */
+  status: 'ok' | 'rejected-twice' | 'failed';
   attempts: WordingAttempt[];
 }
 
@@ -191,13 +194,13 @@ export function journalMismatch(journal: Journal, settings: RunSettings): string
   return undefined;
 }
 
-/** The jobs a journal has no final answer for. A call that failed is asked again; a Wording left out after two rejections is not. */
+/** The jobs a journal has no final answer for. A call that failed is asked again; a Wording rejected twice is not. */
 export function pendingJobs(jobs: Jobs, journal: Journal): Jobs {
   return {
     readings: jobs.readings.filter((job) => journal.readings[job.key]?.status !== 'ok'),
     wordings: jobs.wordings.filter((job) => {
       const status = journal.wordings[job.key]?.status;
-      return status !== 'ok' && status !== 'left-out';
+      return status !== 'ok' && status !== 'rejected-twice';
     }),
   };
 }
@@ -209,9 +212,10 @@ function failure(error: unknown): { error: string; model?: string; usage: Usage 
 }
 
 /**
- * The retry-once rule: a Wording the Number guard rejects is asked for once more, with the
- * guard's finding in the request. Rejected again, it is left out of the recording and the
- * engine falls back to the standard Wording when the demo makes that request.
+ * The retry-once rule: a Wording the Wording check rejects is asked for once more, with the
+ * check's finding in the request. Rejected again, the recording keeps that last attempt: on
+ * replay the engine's own check rejects it again, so the step goes as a Proposal with the
+ * standard Wording, as it would live.
  */
 export async function wordWithGuard(
   request: WordingRequest,
@@ -235,7 +239,7 @@ export async function wordWithGuard(
     rejected = check.problem;
     attempts.push({ wording: answer.value, problem: check.problem, model: answer.model, usage: answer.usage });
   }
-  return { status: 'left-out', attempts };
+  return { status: 'rejected-twice', attempts };
 }
 
 /** Thrown instead of sending once the run has stopped sending (a save failed, or a job threw). The call was not sent. */
@@ -443,6 +447,9 @@ const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 /**
  * The recording the page replays: the answers to the Cast's requests, sorted by request so
  * that a diff of the file is reviewable. The meta covers the whole run, evaluation set included.
+ * A Wording rejected twice is kept with its last attempt, so that replay rejects it again as
+ * live would; only a Wording whose call gave no usable answer is left out, and replays as a
+ * Model failure.
  */
 export function buildRecording(journal: Journal, cast: Jobs): Recording {
   const byModel = usageByModel(journal);
@@ -458,7 +465,7 @@ export function buildRecording(journal: Journal, cast: Jobs): Recording {
     .flatMap((job) => {
       const entry = journal.wordings[job.key];
       const last = entry?.attempts[entry.attempts.length - 1];
-      if (entry?.status !== 'ok' || last?.wording === undefined) return [];
+      if (entry === undefined || entry.status === 'failed' || last?.wording === undefined) return [];
       return [{ key: job.key, entry: { request: job.request, wording: last.wording, ...(last.model === undefined ? {} : { model: last.model }) } }];
     })
     .sort((a, b) => byText(a.key, b.key))
@@ -482,7 +489,8 @@ export function buildRecording(journal: Journal, cast: Jobs): Recording {
       counts: {
         readings: readings.length,
         wordings: wordings.length,
-        wordingsLeftOut: cast.wordings.filter((job) => journal.wordings[job.key]?.status === 'left-out').length,
+        wordingsLeftOut: cast.wordings.filter((job) => journal.wordings[job.key]?.status === 'failed').length,
+        wordingsRejectedTwice: cast.wordings.filter((job) => journal.wordings[job.key]?.status === 'rejected-twice').length,
       },
     },
     readings,
@@ -545,7 +553,7 @@ export interface Measured {
   promptVersion: string;
   readings: { cast: ReadingScore; eval: ReadingScore };
   hostile: HostileReading[];
-  wordings: { requests: number; firstTime: number; afterRetry: number; leftOut: number; failed: number; pending: number; rejections: Rejection[] };
+  wordings: { requests: number; firstTime: number; afterRetry: number; rejectedTwice: number; failed: number; pending: number; rejections: Rejection[] };
   usage: { byModel: Record<string, Usage>; total: Usage };
   costUsd: number | null;
   prices: Record<string, Price>;
@@ -594,7 +602,7 @@ export function measure(journal: Journal, jobs: Jobs): Measured {
     return [{ ref: job.ref, set: job.set, text: job.input.replyText, label: job.label, said, asks: entry.status === 'ok' ? entry.reading.asks : '' }];
   });
 
-  const wordings = { requests: jobs.wordings.length, firstTime: 0, afterRetry: 0, leftOut: 0, failed: 0, pending: 0, rejections: [] as Rejection[] };
+  const wordings = { requests: jobs.wordings.length, firstTime: 0, afterRetry: 0, rejectedTwice: 0, failed: 0, pending: 0, rejections: [] as Rejection[] };
   for (const job of jobs.wordings) {
     const entry = journal.wordings[job.key];
     if (entry === undefined) {
@@ -604,7 +612,7 @@ export function measure(journal: Journal, jobs: Jobs): Measured {
     if (entry.status === 'ok') {
       if (entry.attempts.length === 1) wordings.firstTime++;
       else wordings.afterRetry++;
-    } else if (entry.status === 'left-out') wordings.leftOut++;
+    } else if (entry.status === 'rejected-twice') wordings.rejectedTwice++;
     else wordings.failed++;
     entry.attempts.forEach((attempt, index) => {
       if (attempt.problem === undefined || attempt.wording === undefined) return;
@@ -721,7 +729,7 @@ export function renderReport(measured: Measured): string {
     `- Requests: ${wordings.requests}`,
     `- Passed the Number guard first time: ${wordings.firstTime} (${percent(wordings.firstTime, wordings.requests)})`,
     `- Passed on the second attempt: ${wordings.afterRetry}`,
-    `- Left out after two rejections: ${wordings.leftOut} (the engine uses the standard Wording for these)`,
+    `- Rejected on both attempts: ${wordings.rejectedTwice} (kept in the recording; on replay the Wording check rejects them again, so the step goes as a Proposal with the standard Wording)`,
     `- No usable answer: ${wordings.failed}`,
   );
   if (wordings.pending > 0) out.push(`- Not answered yet: ${wordings.pending}`);

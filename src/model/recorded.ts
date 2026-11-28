@@ -29,7 +29,17 @@ export interface RecordingMeta {
   pricesSource: string;
   /** Wall-clock time of the run, summed over resumed sessions. */
   durationMs: number;
-  counts: { readings: number; wordings: number; wordingsLeftOut: number };
+  counts: {
+    readings: number;
+    wordings: number;
+    /** Cast Wordings left out of the recording: their call gave no usable answer. Replayed, the engine records a Model failure. */
+    wordingsLeftOut: number;
+    /**
+     * Cast Wordings in the recording that the Wording check rejected on both attempts; each
+     * holds its last attempt. Absent in a recording made before this was counted.
+     */
+    wordingsRejectedTwice?: number;
+  };
 }
 
 export interface RecordedReading {
@@ -106,7 +116,7 @@ export function emptyRecording(language: Language): Recording {
       prices: {},
       pricesSource: '',
       durationMs: 0,
-      counts: { readings: 0, wordings: 0, wordingsLeftOut: 0 },
+      counts: { readings: 0, wordings: 0, wordingsLeftOut: 0, wordingsRejectedTwice: 0 },
     },
     readings: [],
     wordings: [],
@@ -213,7 +223,9 @@ function isMeta(value: unknown): value is RecordingMeta {
     isObject(counts) &&
     isCount(counts['readings']) &&
     isCount(counts['wordings']) &&
-    isCount(counts['wordingsLeftOut'])
+    isCount(counts['wordingsLeftOut']) &&
+    // Optional: a recording made before it was counted has none.
+    (counts['wordingsRejectedTwice'] === undefined || isCount(counts['wordingsRejectedTwice']))
   );
 }
 

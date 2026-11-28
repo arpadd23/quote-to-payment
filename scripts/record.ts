@@ -181,7 +181,7 @@ async function main(): Promise<void> {
       writeJson(paths.recording, recording);
       const cost = recording.meta.costUsd === null ? 'unknown' : `$${recording.meta.costUsd.toFixed(4)}`;
       console.log(
-        `Wrote ${paths.recording}: ${recording.meta.counts.readings} Readings, ${recording.meta.counts.wordings} Wordings, ${recording.meta.counts.wordingsLeftOut} left out. Cost ${cost}.`,
+        `Wrote ${paths.recording}: ${recording.meta.counts.readings} Readings, ${recording.meta.counts.wordings} Wordings (${recording.meta.counts.wordingsRejectedTwice ?? 0} of them rejected twice), ${recording.meta.counts.wordingsLeftOut} left out. Cost ${cost}.`,
       );
     }
   } catch (error) {

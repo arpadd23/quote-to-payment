@@ -184,7 +184,7 @@ describe('a recording session under the cap', () => {
     const outcome = await run;
     expect(made[0]?.calls).toHaveLength(2);
     expect(caps[0]!.state().sent).toBe(2);
-    expect(outcome.journal.wordings[one.wordings[0]!.key]?.status).toBe('left-out');
+    expect(outcome.journal.wordings[one.wordings[0]!.key]?.status).toBe('rejected-twice');
   });
 
   it('stops all further calls when a response comes from a model with no price', async () => {

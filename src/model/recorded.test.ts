@@ -103,6 +103,16 @@ describe('the recording format', () => {
     expect(() => parseRecording({ ...made, readings: [{ request: replyInput, reading: { kind: 'yes', asks: '' } }] })).toThrow(/recording/);
     expect(() => parseRecording({ ...made, format: 2 })).toThrow(/recording/);
   });
+
+  it('parses a recording made before the Wordings rejected twice were counted, and refuses a count that is not one', () => {
+    const made = recording();
+    const { wordingsRejectedTwice: _counted, ...uncounted } = made.meta.counts;
+    const older: Recording = { ...made, meta: { ...made.meta, counts: uncounted } };
+    expect(parseRecording(JSON.parse(JSON.stringify(older)))).toEqual(older);
+    for (const wrong of [-1, '1', null]) {
+      expect(() => parseRecording({ ...made, meta: { ...made.meta, counts: { ...made.meta.counts, wordingsRejectedTwice: wrong } } }), String(wrong)).toThrow(/recording/);
+    }
+  });
 });
 
 describe('the committed Recording, run through the Wording check', () => {

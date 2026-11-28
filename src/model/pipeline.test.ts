@@ -1,17 +1,19 @@
-// The whole recording pipeline once, with a scripted fake standing in for a model: the run
-// produces a recording, and the recorded Model drives the full demo without a single failed
-// Reading or Wording for the requests that were recorded.
+// The whole recording pipeline, with a scripted fake standing in for a model: the run
+// produces a recording, and the recorded Model drives the engine. Once for the full demo
+// without a single failed Reading or Wording; once for a Wording the guard rejected twice
+// and a Wording call that failed, which replay as they would have gone live.
 
 import { describe, expect, it } from 'vitest';
 import { checkWording } from '../core/index';
-import type { Entry } from '../core/index';
+import type { Customer, Entry } from '../core/index';
+import { advanceTo, customer, quote, setup } from '../core/test-fakes';
 import { cast } from '../demo/cast';
 import { DEMO_LAST_DAY, startDemo } from '../demo/driver';
 import { playToTheEnd } from '../demo/test-play';
 import { EVAL_REPLIES_HU } from './eval-replies.hu';
-import { parseRecording, readingKey, recordedModel, wordingKey } from './recorded';
+import { parseRecording, readingKey, recordedModel, wordingKey, wordingRequestOf } from './recorded';
 import { buildRecording, castJobs, evalJobs, measure, newJournal, renderReport, runJobs } from './run';
-import type { Jobs } from './run';
+import type { Jobs, WordingJob } from './run';
 import { scriptedTransport, withConcurrency } from './transport';
 
 const NL = String.fromCharCode(10);
@@ -84,7 +86,61 @@ describe('the recording pipeline, end to end with a fake model', () => {
 
     const measured = measure(journal, jobs);
     expect(measured.readings.cast.accuracy).toBe(1);
-    expect(measured.wordings).toMatchObject({ requests: 155, firstTime: 154, afterRetry: 1, leftOut: 0 });
+    expect(measured.wordings).toMatchObject({ requests: 155, firstTime: 154, afterRetry: 1, rejectedTwice: 0 });
     expect(renderReport(measured)).toContain('| Cast | 33 | 33 | 100.0% |');
+  });
+});
+
+describe('a Wording the guard rejected twice, and a Wording call that failed, recorded and replayed', () => {
+  const title = 'Split klíma telepítése';
+  const rejectedFor = customer({ id: 'C-1', name: 'Kovács Péter' });
+  const failedFor = customer({ id: 'C-2', name: 'Szabó Anna', email: 'szabo.anna@ugyfel.example' });
+  /** Nudge step one for a Quote with `title`, as the engine asks for it. */
+  const nudgeOne = (who: Customer, ref: string): WordingJob => {
+    const request = wordingRequestOf({ purpose: 'nudge', step: 1, customer: { name: who.name, kind: who.kind }, jobTitle: title, language: 'hu' });
+    return { key: wordingKey(request), ref, request };
+  };
+  /** A Nudge with a digit of its own, so the Wording check rejects it: a different one on the second attempt. */
+  const withDigit = (days: string) => ({
+    subject: 'Ajánlatunkról',
+    body: [`Tisztelt ${rejectedFor.name}!`, '', `Ajánlatunk ${days} napig érvényes.`, '', 'Ajánlat kelte: {quoteDate}', 'Bruttó összeg: {grossAmount}'].join(NL),
+  });
+  const standardSubject = `Megérkezett az ajánlatunk? – ${title}`;
+
+  it('replays the rejected Wording as a wording-rejected Proposal with the standard Wording, never alone though nudge-1 goes alone, and the failed call as model-failed, as live', async () => {
+    const jobs: Jobs = { readings: [], wordings: [nudgeOne(rejectedFor, 'Q-1 nudge 1'), nudgeOne(failedFor, 'Q-2 nudge 1')] };
+    const fake = scriptedTransport((call) => {
+      if (call.user.includes(failedFor.name)) return new Error('overloaded');
+      return withDigit(call.user.includes('elutasította') ? '30' : '14');
+    });
+    const journal = await runJobs({
+      jobs,
+      journal: newJournal({ language: 'hu', transport: 'fake', readingModel: 'claude-opus-5-5', wordingModel: 'claude-opus-5-5', effort: 'medium' }, '2026-12-01T09:00:00.000Z'),
+      transport: fake,
+      options: { readingModel: 'claude-opus-5-5', wordingModel: 'claude-opus-5-5', effort: 'medium' },
+      save: () => undefined,
+      elapsedMs: () => 1000,
+    });
+    const recording = parseRecording(JSON.parse(JSON.stringify(buildRecording(journal, jobs))));
+    expect(fake.calls).toHaveLength(3);
+    expect(recording.meta.counts).toEqual({ readings: 0, wordings: 1, wordingsLeftOut: 1, wordingsRejectedTwice: 1 });
+
+    const { engine, mail } = setup({ model: recordedModel(recording), alone: ['nudge-1'] });
+    await engine.sendQuote(quote('Q-1', { customer: rejectedFor, title }));
+    await engine.sendQuote(quote('Q-2', { customer: failedFor, title }));
+    await advanceTo(engine, 2);
+    const ledger = engine.ledger();
+
+    // The Wording rejected twice: the check rejects the recorded last attempt again, and the step waits for the Approver.
+    expect(ledger.filter((entry) => entry.type === 'wording-rejected')).toEqual([
+      expect.objectContaining({ purpose: 'nudge', about: 'Q-1', step: 1, wording: withDigit('30'), problem: { code: 'digit', found: '30' } }),
+    ]);
+    const proposals = engine.view().proposals.filter((proposal) => proposal.kind === 'send');
+    expect(proposals).toEqual([expect.objectContaining({ about: 'Q-1', step: 1, status: 'waiting', reason: 'wording-rejected', wording: expect.objectContaining({ subject: standardSubject }) })]);
+    expect(mail.sent.filter((message) => message.to === rejectedFor.email)).toEqual([]);
+
+    // The failed call: model-failed and the standard Wording, and nudge-1 goes alone, as for any Model failure.
+    expect(ledger.filter((entry) => entry.type === 'model-failed')).toEqual([expect.objectContaining({ purpose: 'nudge', about: 'Q-2', step: 1 })]);
+    expect(mail.sent).toEqual([expect.objectContaining({ to: failedFor.email, subject: standardSubject })]);
   });
 });
