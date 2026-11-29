@@ -1,4 +1,4 @@
-node design/a11y.mjs, run 2026-11-29 23:20
+node design/a11y.mjs, run 2026-11-30 00:31
 PASS  hu 1440: every text in the page around the demo meets its contrast floor in the dark theme (178 texts, lowest 6.67)
 PASS  hu 1440 dark: the whole landing (bar, 7 sections, the demo's introduction) has no text under 14px (167 texts)
 PASS  hu 1440 dark: its reading text is at least 17px (the comparison table 16px); only labels, meta lines and sources are smaller

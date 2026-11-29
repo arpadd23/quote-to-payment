@@ -1,14 +1,14 @@
 3 runs each, no compression; the median run by performance score is kept.
 
-| Page | Form factor | Performance | Accessibility | Best practices | SEO | LCP | CLS | Transfer |
-|---|---|---|---|---|---|---|---|---|
-| index.html | mobile | 98 (runs 98, 98, 98) | 100 | 100 | 100 | 0.90 s | 0 | 556 KiB |
-| index.html | desktop | 100 (runs 100, 100, 100) | 100 | 100 | 100 | 0.53 s | 0 | 556 KiB |
-| en.html | mobile | 98 (runs 98, 98, 98) | 100 | 100 | 100 | 0.90 s | 0 | 523 KiB |
-| en.html | desktop | 100 (runs 99, 100, 100) | 100 | 100 | 100 | 0.24 s | 0 | 539 KiB |
+| Page | Form factor | Performance (runs) | Accessibility | Best practices | SEO | LCP (runs) | CLS | TBT (runs) | Transfer |
+|---|---|---|---|---|---|---|---|---|---|
+| index.html | mobile | 96 (96, 98, 96) | 100 | 100 | 100 | 1.20 s (1.21, 1.20, 1.20) | 0 | 222 ms (222, 153, 222) | 776 KiB |
+| index.html | desktop | 100 (100, 100, 100) | 100 | 100 | 100 | 0.28 s (0.28, 0.28, 0.28) | 0 | 8 ms (6, 8, 7) | 776 KiB |
+| en.html | mobile | 97 (97, 96, 97) | 100 | 100 | 100 | 1.20 s (1.20, 1.20, 1.20) | 0 | 196 ms (196, 211, 202) | 743 KiB |
+| en.html | desktop | 100 (100, 100, 100) | 100 | 100 | 100 | 0.28 s (0.28, 0.28, 0.28) | 0 | 68 ms (9, 68, 12) | 759 KiB |
 
-index.html mobile: below 0.9: max-potential-fid (0.62), interactive (0.83), unused-css-rules (0.5), unused-javascript (0.5), cache-insight (0.5), document-latency-insight (0.5), forced-reflow-insight (0), network-dependency-tree-insight (0), render-blocking-insight (0); report design/quality/lighthouse-index-mobile.report.html
-index.html desktop: below 0.9: unused-css-rules (0.5), unused-javascript (0), cache-insight (0), document-latency-insight (0.5), forced-reflow-insight (0), network-dependency-tree-insight (0), render-blocking-insight (0); report design/quality/lighthouse-index-desktop.report.html
-en.html mobile: below 0.9: max-potential-fid (0.63), interactive (0.86), unused-css-rules (0.5), unused-javascript (0.5), cache-insight (0.5), document-latency-insight (0.5), network-dependency-tree-insight (0), render-blocking-insight (0); report design/quality/lighthouse-en-mobile.report.html
-en.html desktop: below 0.9: unused-css-rules (0.5), unused-javascript (0.5), cache-insight (0.5), document-latency-insight (0.5), forced-reflow-insight (0), network-dependency-tree-insight (0), render-blocking-insight (0); report design/quality/lighthouse-en-desktop.report.html
+index.html mobile: below 0.9: total-blocking-time (0.87), max-potential-fid (0.59), interactive (0.68), valid-source-maps (0), unused-css-rules (0), unused-javascript (0.5), cache-insight (0.5), document-latency-insight (0.5), network-dependency-tree-insight (0), render-blocking-insight (0); report design/quality/lighthouse-index-mobile.report.html
+index.html desktop: below 0.9: valid-source-maps (0), unused-css-rules (0.5), unused-javascript (0.5), cache-insight (0.5), document-latency-insight (0.5), network-dependency-tree-insight (0), render-blocking-insight (0); report design/quality/lighthouse-index-desktop.report.html
+en.html mobile: below 0.9: max-potential-fid (0.62), interactive (0.72), valid-source-maps (0), unused-css-rules (0), unused-javascript (0.5), cache-insight (0.5), document-latency-insight (0.5), network-dependency-tree-insight (0), render-blocking-insight (0); report design/quality/lighthouse-en-mobile.report.html
+en.html desktop: below 0.9: valid-source-maps (0), unused-css-rules (0.5), unused-javascript (0.5), cache-insight (0.5), document-latency-insight (0.5), forced-reflow-insight (0), network-dependency-tree-insight (0), render-blocking-insight (0); report design/quality/lighthouse-en-desktop.report.html
 QUALITY PASSED: mobile performance at least 90, LCP under 2.5 s, CLS under 0.1 on every page.
