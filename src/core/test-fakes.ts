@@ -196,28 +196,37 @@ export async function invoiceFor(engine: Engine, id: string, netAmount = 100000,
  * way a Quote is won. Throws unless exactly that Proposal is waiting.
  */
 export async function winByApproval(engine: Engine, id: string, text = 'Elfogadjuk.'): Promise<void> {
+  await answerReply(engine, id, text, 'win');
+}
+
+/** As winByApproval, with lose: the one way a Quote is lost. */
+export async function loseByApproval(engine: Engine, id: string, text = 'Nem kérjük.'): Promise<void> {
+  await answerReply(engine, id, text, 'lose');
+}
+
+async function answerReply(engine: Engine, id: string, text: string, verdict: 'win' | 'lose'): Promise<void> {
   await engine.receiveReply(id, text);
   const waiting = engine.view().proposals.filter((p) => p.kind === 'reply' && p.quoteId === id && p.status === 'waiting');
   if (waiting.length !== 1 || !waiting[0]) throw new Error(`expected one waiting reply Proposal about ${id}, found ${waiting.length}`);
-  await engine.decide(waiting[0].id, { kind: 'reply', verdict: 'win' });
+  await engine.decide(waiting[0].id, { kind: 'reply', verdict });
 }
 
 /**
- * Never-event 7, read off a Ledger: the Quotes whose quote-won Entry does not directly follow
- * the Approver's Decision `win` on a reply Proposal about that same Quote. Empty when every
- * win was approved.
+ * Never-event 7, read off a Ledger: the Quotes whose quote-won or quote-lost Entry does not
+ * directly follow the Approver's Decision on a reply Proposal about that same Quote, with the
+ * verdict `win` or `lose` to match. Empty when every win and every loss was approved.
  */
-export function winsWithoutApprovedDecision(entries: readonly Entry[]): string[] {
+export function wonOrLostWithoutApprovedDecision(entries: readonly Entry[]): string[] {
   const replyAbout = new Map<string, string>();
   const unapproved: string[] = [];
   entries.forEach((entry, index) => {
     if (entry.type === 'proposal-raised' && entry.proposal.kind === 'reply') replyAbout.set(entry.proposal.id, entry.proposal.quoteId);
-    if (entry.type !== 'quote-won') return;
+    if (entry.type !== 'quote-won' && entry.type !== 'quote-lost') return;
     const before = entries[index - 1];
     const approved =
       before?.type === 'proposal-decided' &&
       before.decision.kind === 'reply' &&
-      before.decision.verdict === 'win' &&
+      before.decision.verdict === (entry.type === 'quote-won' ? 'win' : 'lose') &&
       replyAbout.get(before.proposalId) === entry.quoteId;
     if (!approved) unapproved.push(entry.quoteId);
   });

@@ -1,6 +1,7 @@
 // The reply card. Its buttons are exactly the verdicts the core accepts for the Quote as it
-// stands. For a Reply the model read as accept, since ADR 0004 it waits for the Approver like any
-// other reply, and the card says why. Rendered to HTML and read as text.
+// stands, in the core's order. For a Reply the model read as accept (ADR 0004) or as decline
+// (ADR 0005) it waits for the Approver like any other reply, and the card says why. Rendered to
+// HTML and read as text.
 
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -81,7 +82,12 @@ describe('the reply card offers exactly the verdicts the core accepts', () => {
   }
 });
 
-describe('the reply card for an accept', () => {
+describe('the reply card for an accept or a decline', () => {
+  const decline = (overrides: Partial<ReplyProposalData> = {}) =>
+    reply({ reading: { kind: 'decline', asks: 'Nem kéri a munkát.' }, verdicts: ['lose', 'win', 'keep-open'], ...overrides });
+  /** A button's label as the notes quote it, with each language's own quotation marks. */
+  const quoted = (lang: Language, label: string) => (lang === 'hu' ? `„${label}”` : `“${label}”`);
+
   it.each(LANGS)('%s: on an open Quote, says the AI read it as an acceptance and a person must confirm, with the usual verdicts', (lang) => {
     const t = strings[lang].proposals.reply;
     const text = cardText(lang, reply());
@@ -100,35 +106,63 @@ describe('the reply card for an accept', () => {
     expect(text).not.toContain(t.acceptNote);
   });
 
-  it.each(LANGS)('%s: the copy names the AI and the person, in plain words', (lang) => {
+  it.each(LANGS)('%s: on an open Quote, a decline says the AI read it as a refusal and a person must confirm it', (lang) => {
+    const t = strings[lang].proposals.reply;
+    const text = cardText(lang, decline());
+    expect(text).toContain(t.headingDecline);
+    expect(text).not.toContain(t.heading);
+    expect(text).toContain(t.declineNote);
+    expect(text).not.toContain(t.declineNoteLabel);
+    expect(text).not.toContain(t.acceptNote);
+  });
+
+  it.each(LANGS)('%s: a decline from the hand-written label says a person must confirm without claiming the AI read it', (lang) => {
+    const t = strings[lang].proposals.reply;
+    const text = cardText(lang, decline({ readingSource: 'cast-labels' }));
+    expect(text).toContain(t.headingDecline);
+    expect(text).toContain(t.declineNoteLabel);
+    expect(text).not.toContain(t.declineNote);
+  });
+
+  it.each(LANGS)('%s: the copy names the AI and the person, in plain words, and the card’s own button that confirms the Reading', (lang) => {
     const t = strings[lang].proposals.reply;
     if (lang === 'hu') {
       expect(t.acceptNote).toMatch(/mesterséges intelligencia elfogadásnak olvasta/);
       expect(t.acceptNote).toMatch(/egy ember megerősíti/);
       expect(t.acceptNoteLabel).toMatch(/egy embernek kell megerősítenie/);
+      expect(t.declineNote).toMatch(/mesterséges intelligencia elutasításnak olvasta/);
+      expect(t.declineNote).toMatch(/egy ember megerősíti/);
+      expect(t.declineNoteLabel).toMatch(/egy embernek kell megerősítenie/);
     } else {
       expect(t.acceptNote).toMatch(/The AI read this reply as an acceptance/);
       expect(t.acceptNote).toMatch(/a person at the company confirms it/);
       expect(t.acceptNoteLabel).toMatch(/a person at the company has to confirm it/);
+      expect(t.declineNote).toMatch(/The AI read this reply as a refusal/);
+      expect(t.declineNote).toMatch(/a person at the company confirms it/);
+      expect(t.declineNoteLabel).toMatch(/a person at the company has to confirm it/);
     }
-    // The win button the note points to is the card's own.
-    expect(t.acceptNote).toContain(t.win);
-    expect(t.acceptNoteLabel).toContain(t.win);
+    // The button each note points to is the card's own: win for an accept, lose for a decline.
+    expect(t.acceptNote).toContain(quoted(lang, t.win));
+    expect(t.acceptNoteLabel).toContain(quoted(lang, t.win));
+    expect(t.declineNote).toContain(quoted(lang, t.lose));
+    expect(t.declineNoteLabel).toContain(quoted(lang, t.lose));
   });
 
-  it.each(LANGS)('%s: a question keeps the usual heading and no accept note', (lang) => {
+  it.each(LANGS)('%s: a question keeps the usual heading and neither note', (lang) => {
     const t = strings[lang].proposals.reply;
     const text = cardText(lang, reply({ reading: { kind: 'question', asks: 'Mikor jönnek?' } }));
     expect(text).toContain(t.heading);
-    expect(text).not.toContain(t.acceptNote);
-    expect(text).not.toContain(t.headingAccept);
+    for (const other of [t.acceptNote, t.headingAccept, t.declineNote, t.headingDecline]) expect(text).not.toContain(other);
   });
 
-  it.each(LANGS)('%s: an accept about a Quote already closed keeps the usual heading and says the Quote is closed', (lang) => {
+  it.each(LANGS)('%s: an accept or a decline about a Quote already closed keeps the usual heading and says the Quote is closed', (lang) => {
     const t = strings[lang].proposals.reply;
-    const text = cardText(lang, reply({ quote: { ...reply().quote, status: 'expired' }, verdicts: ['win', 'noted'] }));
-    expect(text).toContain(t.heading);
-    expect(text).toContain(t.quoteClosed.expired);
-    expect(text).not.toContain(t.acceptNote);
+    for (const kind of ['accept', 'decline'] as const) {
+      const text = cardText(lang, reply({ reading: { kind, asks: '' }, quote: { ...reply().quote, status: 'expired' }, verdicts: ['win', 'noted'] }));
+      expect(text, kind).toContain(t.heading);
+      expect(text, kind).toContain(t.quoteClosed.expired);
+      expect(text, kind).not.toContain(t.acceptNote);
+      expect(text, kind).not.toContain(t.declineNote);
+    }
   });
 });

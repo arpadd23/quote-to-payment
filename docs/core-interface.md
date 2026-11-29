@@ -230,7 +230,8 @@ export interface Tally {
 
 /**
  * A Proposal as the view shows it. A reply Proposal also carries the verdicts `decide` accepts
- * for it now, in the order a screen offers them, and none once it is decided or withdrawn.
+ * for it now, in the order a screen offers them (the one its Reading points to first), and none
+ * once it is decided or withdrawn.
  * Computed by the view; neither the Ledger nor any Entry stores them.
  */
 export type ProposalView =
@@ -323,7 +324,7 @@ A failure is a `WordingProblem`: a code and the text that was found. For `missin
 
 **Signature and spacing.** The core adds the signature under every message; a Wording never contains it. Inside an Amount the thousands separator and the gap before the currency are non-breaking spaces, so a mail client cannot split a sum across lines.
 
-**Replies.** A Reply stops the Cadence for that Quote for good, even if the Quote stays open, and withdraws its waiting `send` Proposals. The core asks the Model for a Reading and acts on `kind` only: on an open Quote `decline` loses it, and anything else, `accept` included, raises a `reply` Proposal (ADR 0004). No Reading wins a Quote: only a `reply` Decision with `win` does. If the Model fails or returns something that is not a Reading, the Reading is `unclear`. In a `reply` Decision, `win` wins the Quote and creates a Job, `lose` loses it, `keep-open` leaves it open for a later Reply, and `noted` records that the Approver has seen the Reply and changes no Quote, Job or Amount. `win` with `agreedNetAmount` is the only way a Quote's Amount changes. A Reply about a Quote that is no longer open is recorded and always raises a `reply` Proposal. Which verdicts `decide` accepts depends on the Quote's status at the moment it runs:
+**Replies.** A Reply stops the Cadence for that Quote for good, even if the Quote stays open, and withdraws its waiting `send` Proposals. The core asks the Model for a Reading, records it and raises a `reply` Proposal, whatever its `kind`, `accept` and `decline` included (ADR 0004, ADR 0005). No Reading wins or loses a Quote: only a `reply` Decision with `win` or `lose` does. If the Model fails or returns something that is not a Reading, the Reading is `unclear`. In a `reply` Decision, `win` wins the Quote and creates a Job, `lose` loses it, `keep-open` leaves it open for a later Reply, and `noted` records that the Approver has seen the Reply and changes no Quote, Job or Amount. `win` with `agreedNetAmount` is the only way a Quote's Amount changes. A Reply about a Quote that is no longer open is recorded and always raises a `reply` Proposal. Which verdicts `decide` accepts depends on the Quote's status at the moment it runs:
 
 | Quote status | Accepted verdicts |
 |---|---|
@@ -331,7 +332,7 @@ A failure is a `WordingProblem`: a code and the text that was found. For `missin
 | expired | `win` (optionally with `agreedNetAmount`), `noted` |
 | won, lost | `noted` |
 
-Any other verdict is refused like a misplaced `agreedNetAmount`: `decide` throws, nothing is recorded and the Proposal keeps waiting. So a Quote that expires while its reply Proposal waits gets the expired verdicts, and the Ledger never says that a won Quote was kept open or a lost one won. In the view, a waiting `reply` Proposal lists these verdicts as `verdicts`, in the order above; a decided or withdrawn one lists none. The page shows exactly those buttons and does not work out the rule itself.
+Any other verdict is refused like a misplaced `agreedNetAmount`: `decide` throws, nothing is recorded and the Proposal keeps waiting. So a Quote that expires while its reply Proposal waits gets the expired verdicts, and the Ledger never says that a won Quote was kept open or a lost one won. In the view, a waiting `reply` Proposal lists these verdicts as `verdicts`, in the order above, except that the verdict its Reading points to comes first when it is among them: `win` for an `accept`, `lose` for a `decline`. So a decline on an open Quote offers `lose`, `win`, `keep-open`, and a decline on an expired Quote keeps `win`, `noted`. A decided or withdrawn one lists none. The page shows exactly those buttons, the first one highlighted, and does not work out the rule itself.
 
 **Expiry and waiting Replies.** When a Quote expires, its waiting `send` Proposals are withdrawn but a waiting `reply` Proposal stays: a customer who wrote and got no Decision must not drop off the Approver's list.
 

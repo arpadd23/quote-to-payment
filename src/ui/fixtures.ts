@@ -80,6 +80,7 @@ const GROSS: Record<string, number> = {
   'Q-21': 462_915,
   'Q-22': 531_749,
   'Q-26': 744_728,
+  'Q-27': 41_275,
 };
 
 function gross(id: string): number {
@@ -304,6 +305,7 @@ function readings(lang: Language) {
         q26: 'tíz százalék kedvezmény, mert ez már a második munka.',
         q16: 'szombati szerelés, és hogy az ár tartalmazza-e a régi készülék elszállítását.',
         q20: 'megrendeli a munkát úgy, ahogy az ajánlatban áll.',
+        q27: 'nem kéri a nappaliban lévő klíma tisztítását és átvizsgálását.',
       }
     : {
         q18: 'whether the price includes the cherry-picker truck for the outdoor unit on the second-floor facade.',
@@ -312,6 +314,7 @@ function readings(lang: Language) {
         q26: 'ten per cent off, because this is the second job.',
         q16: 'fitting on a Saturday, and whether the price covers taking the old unit away.',
         q20: 'orders the work as the quote describes it.',
+        q27: 'does not want the living-room unit cleaned and checked.',
       };
 }
 
@@ -467,6 +470,20 @@ export function showcaseProposals(lang: Language): Record<string, ProposalItem> 
         instructionAttempt: false,
         readingSource: 'model',
         verdicts: ['win', 'lose', 'keep-open'],
+      },
+    },
+    // Q-27's decline of day 15, waiting for the Approver on its open Quote, lose first (ADR 0005).
+    replyDecline: {
+      data: {
+        kind: 'reply',
+        id: 'P-82',
+        raisedOn: 15,
+        quote: { ...quoteRef('Q-27'), netAmount: castQuote('Q-27').quote.netAmount, grossAmount: gross('Q-27'), status: 'open' },
+        replyText: replyText('Q-27', 0),
+        reading: { kind: 'decline', asks: r.q27 },
+        instructionAttempt: false,
+        readingSource: 'model',
+        verdicts: ['lose', 'win', 'keep-open'],
       },
     },
     replyHostile: pick('P-52'),

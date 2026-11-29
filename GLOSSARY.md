@@ -7,7 +7,7 @@ The path a small service company's money takes from a sent quote to a received p
 ### The money path
 
 **Quote**:
-A priced offer sent to a customer for a specific piece of work. It is open until it is won, lost or expired. It is won only by the Approver's Decision, never by a Reading alone.
+A priced offer sent to a customer for a specific piece of work. It is open until it is won, lost or expired. It is won or lost only by the Approver's Decision, never by a Reading alone.
 _Avoid_: Offer, estimate, proposal (Proposal means something else here), deal
 
 **Nudge**:
@@ -45,7 +45,7 @@ _Avoid_: Price, value, total
 ### Who decides
 
 **Reading**:
-The model's structured interpretation of one Reply: what kind of Reply it is and what the customer asked for. A Reading is a claim, not a decision. Only a decline acts on its own (it loses an open Quote); every other kind, accept included, becomes a Proposal, and a Quote is won only by the Approver's Decision (ADR 0004).
+The model's structured interpretation of one Reply: what kind of Reply it is and what the customer asked for. A Reading is a claim, not a decision. No kind acts on its own: every Reply, accept and decline included, becomes a Proposal, and a Quote is won or lost only by the Approver's Decision (ADR 0004, ADR 0005).
 _Avoid_: Classification, analysis, intent
 
 **Wording**:

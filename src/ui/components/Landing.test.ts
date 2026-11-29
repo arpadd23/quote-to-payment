@@ -287,12 +287,12 @@ describe('the page around the demo', () => {
       expect(section).not.toMatch(/point|<a /);
     });
 
-    it(`${lang}: shows all seven never-events in the never list, the approval of a won quote last`, () => {
+    it(`${lang}: shows all seven never-events in the never list, the approval of a won or lost quote last`, () => {
       const section = sectionOf(page(lang), 'how-it-works', 'demo');
       const list = section.slice(section.indexOf('<ul class="never__list">'), section.indexOf('</ul>', section.indexOf('<ul class="never__list">')));
       const items = [...list.matchAll(/<li>([^<]*)<[/]li>/g)].map((m) => m[1]);
       expect(items).toHaveLength(7);
-      const last = lang === 'hu' ? 'Egy ajánlat sem lesz megnyert munkatársi jóváhagyás nélkül.' : 'No quote is marked won without a staff member’s approval.';
+      const last = lang === 'hu' ? 'Egy ajánlat sem lesz megnyert vagy elveszett munkatársi jóváhagyás nélkül.' : 'No quote is marked won or lost without a staff member’s approval.';
       expect(items[6]).toBe(escaped(last));
     });
   }

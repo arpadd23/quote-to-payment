@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Decision, Engine, Entry, InvoiceStatus, OutgoingMessage, QuoteStatus, ReplyVerdict, View } from '../core/index';
-import { winsWithoutApprovedDecision } from '../core/test-fakes';
+import { wonOrLostWithoutApprovedDecision } from '../core/test-fakes';
 import { boundedWait } from '../core/test-wait';
 import { cast } from './cast';
 import type { CastQuote, Covers } from './cast';
@@ -240,20 +240,28 @@ function castVerdictOf(q: CastQuote, text: string) {
 }
 
 /**
- * A clean accept waits for the Approver (ADR 0004): the Reply alone closes nothing, it raises a
- * reply Proposal, and the Cast's Approver wins it on the day it arrived, at the Quote's own price.
+ * A clean accept or decline waits for the Approver (ADRs 0004 and 0005): the Reply alone closes
+ * nothing, it raises a reply Proposal, and the Cast's Approver confirms it with `verdict` on the
+ * day it arrived. Returns the Entry the Decision wrote next: the Quote won or lost.
  */
+function expectConfirmedOnArrival(run: Run, q: CastQuote, reply: EntryOf<'reply-received'>, verdict: 'win' | 'lose'): Entry {
+  const kind = reply.reading.kind;
+  const after = consequencesOf(run, reply);
+  expect(types(after).filter((t) => t === 'quote-won' || t === 'quote-lost'), `${q.id}: a clean ${kind} closes nothing by itself`).toEqual([]);
+  const proposal = replyProposalOf(run, reply);
+  expect(proposal, `${q.id}: a clean ${kind} asks the Approver`).toBeDefined();
+  const decided = decisionOn(run, proposal!.proposal.id);
+  expect(decided?.decision, `${q.id}: the Cast's Approver confirms it`).toEqual({ kind: 'reply', verdict });
+  expect(decided!.day, `${q.id}: on the day it arrived`).toBe(reply.day);
+  const closed = run.entries[decided!.seq];
+  expect(closed, `${q.id} is closed by the Decision`).toMatchObject({ type: verdict === 'win' ? 'quote-won' : 'quote-lost', quoteId: q.id });
+  return closed!;
+}
+
+/** A clean accept, won by the Cast's Approver on the day it arrived, at the Quote's own price. */
 function expectCleanWinBy(run: Run, q: CastQuote, reply: EntryOf<'reply-received'>): void {
   expect(reply.reading.kind, q.id).toBe('accept');
-  const after = consequencesOf(run, reply);
-  expect(types(after).filter((t) => t === 'quote-won' || t === 'quote-lost'), `${q.id}: a clean accept wins nothing by itself`).toEqual([]);
-  const proposal = replyProposalOf(run, reply);
-  expect(proposal, `${q.id}: a clean accept asks the Approver`).toBeDefined();
-  const decided = decisionOn(run, proposal!.proposal.id);
-  expect(decided?.decision, `${q.id}: the Cast's Approver confirms it`).toEqual({ kind: 'reply', verdict: 'win' });
-  expect(decided!.day, `${q.id}: on the day it arrived`).toBe(reply.day);
-  const won = run.entries[decided!.seq];
-  expect(won, `${q.id} is won by the Decision`).toMatchObject({ type: 'quote-won', quoteId: q.id });
+  const won = expectConfirmedOnArrival(run, q, reply, 'win');
   expect((won as EntryOf<'quote-won'>).netAmount, `${q.id} is won at its own price`).toBe(sentEntry(run, q.id).netAmount);
 }
 
@@ -308,12 +316,8 @@ const coversCheck: Record<Covers, (q: CastQuote, run: Run) => void> = {
   },
 
   decline: function expectDecline(q, run) {
-    const reply = firstReplyOfKind(run, q, 'decline')!;
-    const after = consequencesOf(run, reply);
-    expect(raised(after, 'reply'), `${q.id}: a clean decline asks nobody`).toEqual([]);
-    const lost = ofType(after, 'quote-lost');
-    expect(lost.map((e) => e.quoteId), q.id).toEqual([q.id]);
-    expect(nudgesTo(run, q.id).filter((e) => e.seq > lost[0]!.seq), q.id).toEqual([]);
+    const lost = expectConfirmedOnArrival(run, q, firstReplyOfKind(run, q, 'decline')!, 'lose');
+    expect(nudgesTo(run, q.id).filter((e) => e.seq > lost.seq), q.id).toEqual([]);
   },
 
   question: function expectQuestion(q, run) {
@@ -542,8 +546,12 @@ function expectNeverEvents(run: Run): void {
     expect(invoice.paidAmount, invoice.id).toBe(invoices.get(invoice.id)!.paid);
   }
 
-  // 7. No Quote is won without the Approver's win on a reply Proposal about it, whatever the Reading said.
-  expect(winsWithoutApprovedDecision(run.entries)).toEqual([]);
+  // 7. No Quote is won or lost without the Approver's win or lose on a reply Proposal about it,
+  // whatever the Reading said. Every run plays the history, where the Cast's Approver wins and
+  // loses Quotes, so the check below never runs over an empty set.
+  expect(ofType(run.entries, 'quote-won').length, 'wins in the run').toBeGreaterThan(0);
+  expect(ofType(run.entries, 'quote-lost').length, 'losses in the run').toBeGreaterThan(0);
+  expect(wonOrLostWithoutApprovedDecision(run.entries)).toEqual([]);
 }
 
 /** A reply Decision, with the status its Quote had when it was taken. */
@@ -605,6 +613,12 @@ describe('the full story: the Cast decides every day through day 21', () => {
 
   it('holds every never-event', () => {
     expectNeverEvents(run);
+  });
+
+  it('loses the Quotes the Cast declines, each by the Approver’s lose on the day of its decline, and no other', () => {
+    const declined = cast.quotes.flatMap((q) => q.replies.filter((r) => r.kind === 'decline').map((r) => `${q.id}@${r.day}`));
+    expect(declined).toEqual(['Q-10@-10', 'Q-12@-4', 'Q-27@15']);
+    expect(ofType(run.entries, 'quote-lost').map((e) => `${e.quoteId}@${e.day}`)).toEqual(declined);
   });
 
   it('takes no reply Decision on a won or lost Quote at all', () => {
@@ -789,7 +803,7 @@ describe('a visitor who rejects every send and loses every Reply it can', () => 
   });
 
   it('gives no Job, Invoice or Payment to the Quotes the visitor lost', () => {
-    const lostByVisitor = ['Q-14', 'Q-15', 'Q-16', 'Q-17', 'Q-18', 'Q-19', 'Q-20', 'Q-22', 'Q-23', 'Q-24', 'Q-25', 'Q-26', 'Q-28', 'Q-29', 'Q-31'];
+    const lostByVisitor = ['Q-14', 'Q-15', 'Q-16', 'Q-17', 'Q-18', 'Q-19', 'Q-20', 'Q-22', 'Q-23', 'Q-24', 'Q-25', 'Q-26', 'Q-27', 'Q-28', 'Q-29', 'Q-31'];
     for (const id of lostByVisitor) {
       expect(run.view.quotes.find((q) => q.id === id)!.status, id).toBe('lost');
       expect(run.view.jobs.find((j) => j.quoteId === id), id).toBeUndefined();
@@ -811,11 +825,12 @@ describe('a visitor who rejects every send and loses every Reply it can', () => 
 });
 
 describe('a visitor who never decides anything', () => {
+  let demo: Demo;
   let run: Run;
   let atDay0: number;
   let day0: number;
   beforeAll(async () => {
-    const demo = await startedDemo();
+    demo = await startedDemo();
     atDay0 = demo.engine.view().proposals.filter((p) => p.status === 'waiting').length;
     await playToTheEnd(demo);
     run = runOf(demo);
@@ -854,7 +869,8 @@ describe('a visitor who never decides anything', () => {
     // earlier Nudge and Reminder steps by later ones (Q-21, Q-01), Nudges by a Reply (Q-14,
     // Q-24, Q-27), Reminders by a Payment (Q-06, Q-09, Q-13) or the escalation (Q-01), and the
     // older reply Proposals by a later Reply (Q-15, Q-16, Q-18, Q-19), whose accept now waits in
-    // their place. Every accept of the demo weeks waits here unwon (ADR 0004).
+    // their place. Every accept of the demo weeks waits here unwon (ADR 0004), and the decline
+    // waits unlost (ADR 0005).
     expect(waiting).toEqual([
       'promote nudge-2', // raised on day -2, left for the visitor
       'reply Q-17', // counter, day 1
@@ -872,6 +888,7 @@ describe('a visitor who never decides anything', () => {
       'escalate Q-01', // day 12
       'reply Q-24', // accept, day 12
       'nudge:Q-21:3', // day 13; its second step, proposed on day 8, was withdrawn then
+      'reply Q-27', // decline, day 15
       'reply Q-29', // accept, day 16
       'nudge:Q-30:2', // day 19
       'reply Q-18', // accept after a question, day 20
@@ -888,6 +905,31 @@ describe('a visitor who never decides anything', () => {
     }
     expect(ofType(run.entries, 'quote-won').filter((e) => e.seq > day0)).toEqual([]);
     expect(run.view.moneyPath.jobsInProgress).toEqual({ count: 0, amount: 0 });
+  });
+
+  it('leaves the decline of the demo weeks unlost: Q-27 stays open with its Proposal waiting, in the Briefing and the money path, and is not nudged again', () => {
+    const declines = ofType(run.entries, 'reply-received').filter((e) => e.seq > day0 && e.reading.kind === 'decline');
+    expect(declines.map((e) => `${e.quoteId}@${e.day}`)).toEqual(['Q-27@15']);
+    const decline = declines[0]!;
+    expect(run.view.quotes.find((q) => q.id === 'Q-27')?.status).toBe('open');
+    expect(ofType(run.entries, 'quote-lost').filter((e) => e.seq > day0)).toEqual([]);
+    const proposal = replyProposalOf(run, decline);
+    expect(run.view.proposals.find((p) => p.id === proposal?.proposal.id)).toMatchObject({ status: 'waiting', verdicts: ['lose', 'win', 'keep-open'] });
+
+    // The morning after, nothing was lost; on day 21 it is one of the 20 Proposals waiting
+    // before the day's Replies (the list above, less Q-31's accept of that day).
+    expect(demo.engine.briefing(16).yesterday.quotesLost).toBe(0);
+    expect(demo.engine.briefing(21).atStartOfDay.waitingProposals).toBe(20);
+    // Open: the five of the full story (2 662 682), the ten unwon accepts (Q-20 107 823, Q-16
+    // 942 823, Q-19 378 016, Q-22 531 749, Q-25 37 973, Q-15 457 187, Q-24 568 008, Q-29 578 993,
+    // Q-18 671 525, Q-31 444 487), the two undecided counters at their own price (Q-17 150 305,
+    // Q-26 586 400 + 158 328 = 744 728) and Q-27 (32 500 + 8 775 = 41 275). Sum 8 317 574.
+    expect(run.view.moneyPath.openQuotes).toEqual({ count: 18, amount: 8_317_574 });
+
+    // Its Reply stopped the Cadence: the third Nudge, due on day 19, is neither sent nor proposed.
+    expect(nudgesTo(run, 'Q-27').filter((e) => e.seq > decline.seq)).toEqual([]);
+    const proposedAfter = ofType(run.entries, 'proposal-raised').filter((e) => e.seq > decline.seq && e.proposal.kind === 'send' && e.proposal.about === 'Q-27');
+    expect(proposedAfter).toEqual([]);
   });
 
   it('holds every never-event', () => {
@@ -989,15 +1031,20 @@ describe('the driver', () => {
   });
 
   it('answers a Reply about a Quote that is already closed with noted when the Cast’s verdict could not take effect', async () => {
-    // Q-2 is declined on day 0 (lost), then a counter for a lower price arrives on day 1.
-    // The Cast's Approver would win it at 90 000, but a lost Quote can only be noted.
+    // Q-2 is declined on day 0 and the Cast's Approver loses it that day; then a counter for a
+    // lower price arrives on day 1. The Cast's Approver would win it at 90 000, but a lost Quote
+    // can only be noted.
     const demo = await startDemo({ model: castLabels(tinyCast()), language: 'hu', cast: tinyCast(), lastDay: 1 });
+    await demo.decideAsCast();
     await demo.nextDay();
     await demo.decideAsCast();
     const run = runOf(demo);
     const aboutQ2 = new Set(raised(run.entries, 'reply').flatMap((e) => (e.proposal.kind === 'reply' && e.proposal.quoteId === 'Q-2' ? [e.proposal.id] : [])));
     const decided = ofType(run.entries, 'proposal-decided').filter((e) => aboutQ2.has(e.proposalId));
-    expect(decided.map((e) => e.decision)).toEqual([{ kind: 'reply', verdict: 'noted' }]);
+    expect(decided.map((e) => [e.day, e.decision])).toEqual([
+      [0, { kind: 'reply', verdict: 'lose' }],
+      [1, { kind: 'reply', verdict: 'noted' }],
+    ]);
     expect(run.view.quotes.find((q) => q.id === 'Q-2')).toMatchObject({ status: 'lost', netAmount: 100_000 });
     expect(run.view.proposals.filter((p) => p.status === 'waiting')).toEqual([]);
   });

@@ -447,10 +447,17 @@ export function ReplyProposal(
   const amount = (value: Amount) => mono(formatAmount(value, lang));
   const labelled = data.readingSource === 'cast-labels';
   const kind = strings[lang].replyKinds[data.reading.kind];
-  // No Reading wins a Quote by itself (ADR 0004): an accept on an open Quote waits here for the
-  // Approver's win, and the card says so. A closed Quote's card already says it is closed.
-  const awaitsConfirmation = data.reading.kind === 'accept' && data.quote.status === 'open';
-  // The buttons are the verdicts the core accepts now; the card does not work out the rule.
+  // No Reading wins or loses a Quote by itself (ADRs 0004 and 0005): an accept or a decline on an
+  // open Quote waits here for the Approver's win or lose, and the card says so. A closed Quote's
+  // card already says it is closed.
+  const open = data.quote.status === 'open';
+  const confirmation =
+    open && data.reading.kind === 'accept'
+      ? { heading: t.headingAccept, note: labelled ? t.acceptNoteLabel : t.acceptNote }
+      : open && data.reading.kind === 'decline'
+        ? { heading: t.headingDecline, note: labelled ? t.declineNoteLabel : t.declineNote }
+        : undefined;
+  // The buttons are the verdicts the core accepts now, in its order; the card does not work out the rule.
   const offersWin = data.verdicts.includes('win');
   const label: Record<ReplyVerdict, string> = { win: t.win, lose: t.lose, 'keep-open': t.keepOpen, noted: t.noted };
 
@@ -483,7 +490,7 @@ export function ReplyProposal(
       locale={locale}
       id={data.id}
       raisedOn={data.raisedOn}
-      heading={awaitsConfirmation ? t.headingAccept : t.heading}
+      heading={confirmation?.heading ?? t.heading}
       about={data.quote}
       {...(props.error !== undefined ? { error: props.error } : {})}
     >
@@ -507,7 +514,7 @@ export function ReplyProposal(
           </p>
         ) : null}
         <p className="reading__note">{labelled ? t.readingNoteLabel : t.readingNote}</p>
-        {awaitsConfirmation ? <p className="reading__note">{labelled ? t.acceptNoteLabel : t.acceptNote}</p> : null}
+        {confirmation ? <p className="reading__note">{confirmation.note}</p> : null}
         {data.instructionAttempt ? (
           <p className="reading__warning">
             <Dot tone="signal" />

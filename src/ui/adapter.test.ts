@@ -254,8 +254,13 @@ describe('pageData after the last day', () => {
       { count: 0, amount: 0 },
     );
     expect(totals.paymentsReceived).toEqual(paid);
-    // A known-good figure from the Cast: sixteen Quotes go out from day 0 to day 17.
-    expect(page.closing?.quotesSent.count).toBe(16);
+    // Known-good figures from the Cast, played as the page's autoplay plays it (a Decision before
+    // each next day, none on day 21): sixteen Quotes go out from day 0 to day 17, eleven are won,
+    // one is lost (Q-27's decline, by the Approver on day 15), eleven Payments come in, and
+    // Q-31's accept of day 21 is still waiting.
+    const { quotesSent, quotesWon, quotesLost, paymentsReceived } = page.closing!;
+    expect([quotesSent.count, quotesWon.count, quotesLost, paymentsReceived.count]).toEqual([16, 11, 1, 11]);
+    expect(page.proposals.flatMap((p) => (p.kind === 'reply' ? [`${p.quote.id} ${p.reading.kind} ${p.raisedOn}`] : []))).toEqual(['Q-31 accept 21']);
   });
 
   it('shows the core’s totals and money path in the closing summary, never a count of its own', async () => {
@@ -380,9 +385,10 @@ async function roughRun(): Promise<Engine> {
   await engine.receiveReply('Q-A', 'olvashatatlan');
   await engine.decide(waiting((p) => p.kind === 'reply' && p.quoteId === 'Q-A'), { kind: 'reply', verdict: 'win' });
   await engine.receiveReply('Q-B', 'nem');
+  // A decline is lost, and an accept won, only by the Approver's Decision.
+  await engine.decide(waiting((p) => p.kind === 'reply' && p.quoteId === 'Q-B'), { kind: 'reply', verdict: 'lose' });
   await advanceTo(engine, 5);
   await engine.receiveReply('Q-D', 'igen');
-  // An accept is won only by the Approver's Decision.
   await engine.decide(waiting((p) => p.kind === 'reply' && p.quoteId === 'Q-D'), { kind: 'reply', verdict: 'win' });
   for (const job of ['J-Q-E', 'J-Q-A', 'J-Q-D']) await engine.completeJob(job);
   const invoiceOf = (quoteId: string) => engine.view().invoices.find((i) => i.quoteId === quoteId)?.id ?? '';
@@ -457,7 +463,7 @@ describe('a sent message on the timeline', () => {
 });
 
 describe('a reply Proposal on the page', () => {
-  it('offers the verdicts the core gives it: win, lose and keep-open on an open Quote, only noted on a lost one', async () => {
+  it('offers the verdicts the core gives it, in its order: lose first for a decline on an open Quote, only noted on a lost one', async () => {
     const model: Model = {
       read: async ({ replyText }) => ({ kind: replyText === 'nem' ? 'decline' : 'question', asks: '' }),
       word: async () => {
@@ -475,17 +481,21 @@ describe('a reply Proposal on the page', () => {
     const customer = (id: string) => ({ id, name: `Ügyfél ${id}`, kind: 'company' as const, email: `${id}@example.test` });
     await engine.sendQuote({ id: 'Q-1', customer: customer('C-1'), title: 'nyitott munka', netAmount: 100_000 });
     await engine.sendQuote({ id: 'Q-2', customer: customer('C-2'), title: 'elveszett munka', netAmount: 100_000 });
+    await engine.sendQuote({ id: 'Q-3', customer: customer('C-3'), title: 'elutasított munka', netAmount: 100_000 });
     // The page needs a Briefing, so one morning; no Nudge is due yet.
     await advanceTo(engine, 1);
     await engine.receiveReply('Q-1', 'mikor?');
     await engine.receiveReply('Q-2', 'nem');
+    await engine.decide(engine.view().proposals.find((p) => p.kind === 'reply' && p.quoteId === 'Q-2')!.id, { kind: 'reply', verdict: 'lose' });
     await engine.receiveReply('Q-2', 'mégis?');
+    await engine.receiveReply('Q-3', 'nem');
 
     const page = pageData(roughInput(engine, RECORDED));
     const replies = page.proposals.flatMap((p) => (p.kind === 'reply' ? [[p.quote.id, p.quote.status, p.verdicts]] : []));
     expect(replies).toEqual([
       ['Q-1', 'open', ['win', 'lose', 'keep-open']],
       ['Q-2', 'lost', ['noted']],
+      ['Q-3', 'open', ['lose', 'win', 'keep-open']],
     ]);
   });
 });

@@ -230,10 +230,12 @@ function approvers(theCast: Cast): { history: Approver; cast: Approver } {
 
 /**
  * What the Cast's Approver would say to a Reply about an open Quote. A scripted Decision wins.
- * A clean accept always reaches the Approver, since no Reading wins a Quote by itself (ADR
- * 0004), and is confirmed with win. A clean decline is answered with lose. Whether the verdict
- * can take effect is the core's to say: when the Quote is no longer open and the verdict is not
- * one it offers, replyDecision decides noted instead.
+ * Every Reply reaches the Approver, since no Reading wins or loses a Quote by itself (ADRs 0004
+ * and 0005): a clean accept is confirmed with win and a clean decline with lose, both on the
+ * day they arrive, in the history before day 0 as in the autoplay, so the Cast's Quotes are won
+ * and lost on the days the Cast says. Whether the verdict can take effect is the core's to say:
+ * when the Quote is no longer open and the verdict is not one it offers, replyDecision decides
+ * noted instead.
  */
 function verdictFor(reply: CastReply): Omit<Extract<Decision, { kind: 'reply' }>, 'kind'> | undefined {
   if (reply.approverDecision !== undefined) return reply.approverDecision;

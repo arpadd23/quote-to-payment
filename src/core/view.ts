@@ -5,7 +5,7 @@ import { moneyPathOf } from './briefing';
 import { CATEGORIES } from './cadence';
 import type { Entry, InvoiceState, State } from './ledger';
 import { outstandingOf, statusOf } from './ledger';
-import { replyVerdictsFor } from './replies';
+import { offeredReplyVerdicts } from './replies';
 import type { Category, CategoryLine, InvoiceView, Proposal, ProposalView, View } from './types';
 
 type SendProposal = Extract<Proposal, { kind: 'send' }>;
@@ -49,10 +49,12 @@ function proposalView(state: State, proposal: Proposal, current: CurrentRenderin
       // approving it now would send. Decided and withdrawn ones show what the fold recorded.
       return proposal.status === 'waiting' ? { ...proposal, ...current(proposal) } : proposal;
     case 'reply': {
-      // What decide would accept right now, so a Quote that expired meanwhile offers the expired verdicts.
+      // What decide would accept right now, so a Quote that expired meanwhile offers the expired
+      // verdicts, led by the one the Reading points to.
       const quote = state.quotes.get(proposal.quoteId);
       if (!quote) throw new Error(`Ledger is inconsistent: no Quote ${proposal.quoteId}`);
-      return { ...proposal, verdicts: proposal.status === 'waiting' ? [...replyVerdictsFor(quote.status)] : [] };
+      const verdicts = proposal.status === 'waiting' ? [...offeredReplyVerdicts(quote.status, proposal.reading.kind)] : [];
+      return { ...proposal, verdicts };
     }
     default:
       return proposal;

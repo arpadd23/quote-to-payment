@@ -1,7 +1,8 @@
-// Replies: the Model's Reading of a customer's message, what the core does on its `kind`
-// alone (only a decline on an open Quote), and the Approver's Decisions on reply Proposals,
-// the one way a Quote is won (never-event 7). The Reply's text and the Reading's `asks` are
-// only ever stored and shown; nothing here branches on them (never-event 6).
+// Replies: the Model's Reading of a customer's message, the reply Proposal every Reply raises,
+// and the Approver's Decisions on it, the one way a Quote is won or lost (never-event 7). No
+// Reading closes or wins a Quote by itself; its `kind` only decides which verdict the view
+// offers first. The Reply's text and the Reading's `asks` are only ever stored and shown;
+// nothing here branches on them (never-event 6).
 
 import { closeQuote, isSend, raiseProposal, withdrawAbout } from './context';
 import type { Core } from './context';
@@ -12,10 +13,11 @@ import type { Amount, Decision, Proposal, QuoteStatus, Reading, ReplyKind, Reply
 
 /**
  * The verdicts a reply Decision may have, by the status of its Quote when `decide` runs, in the
- * order a screen offers them. Only those that take effect: an open Quote can be won, lost or
- * kept open; an expired one can still be won by a late accept; on a won or lost Quote the
- * Approver can only note the Reply. `decide` and the view both read this one table, so a
- * screen can never offer a verdict that `decide` refuses.
+ * order a screen offers them unless the Reading points to one (see offeredReplyVerdicts). Only
+ * those that take effect: an open Quote can be won, lost or kept open; an expired one can still
+ * be won by a late accept; on a won or lost Quote the Approver can only note the Reply. `decide`
+ * and the view both read this one table, so a screen can never offer a verdict that `decide`
+ * refuses.
  */
 const REPLY_VERDICTS: Readonly<Record<QuoteStatus, readonly ReplyVerdict[]>> = {
   open: ['win', 'lose', 'keep-open'],
@@ -27,6 +29,23 @@ const REPLY_VERDICTS: Readonly<Record<QuoteStatus, readonly ReplyVerdict[]>> = {
 export function replyVerdictsFor(status: QuoteStatus): readonly ReplyVerdict[] {
   return REPLY_VERDICTS[status];
 }
+
+/**
+ * The verdicts a screen offers on a waiting reply Proposal: the table's for the Quote's status,
+ * with the one the Reading points to first when it is among them (an accept points to win, a
+ * decline to lose), so the button that confirms the Reading leads; otherwise the table's order.
+ * A decline on an open Quote thus offers lose before win: a slip onto a highlighted win would
+ * start a Job and an Invoice on a refused Quote. Only the order differs from what `decide` accepts.
+ */
+export function offeredReplyVerdicts(status: QuoteStatus, reading: ReplyKind): readonly ReplyVerdict[] {
+  const accepted = replyVerdictsFor(status);
+  const pointed = READING_POINTS_TO[reading];
+  if (pointed === undefined || !accepted.includes(pointed)) return accepted;
+  return [pointed, ...accepted.filter((verdict) => verdict !== pointed)];
+}
+
+/** The verdict that confirms what a Reading claims; the other kinds claim no outcome. */
+const READING_POINTS_TO: Readonly<Partial<Record<ReplyKind, ReplyVerdict>>> = { accept: 'win', decline: 'lose' };
 
 export async function receiveReply(core: Core, quoteId: string, text: string): Promise<void> {
   const { state } = core;
@@ -42,18 +61,11 @@ export async function receiveReply(core: Core, quoteId: string, text: string): P
   // The newest Reply is what the Approver must answer; an older one waiting beside it would
   // invite a Decision on stale words.
   withdrawAbout(core, { quoteId }, (proposal) => proposal.kind === 'reply', 'later-reply');
-  // A closed Quote is the Approver's call whatever the Reading says: a late accept may still
-  // be worth winning, and a decline of a won Quote may mean a cancelled Job.
-  if (quote.status !== 'open') {
-    raiseProposal(core, { kind: 'reply', quoteId, replyText: text, reading });
-    return;
-  }
-  // Only a decline acts alone: losing a Quote moves no money. An accept is a claim the Approver
-  // confirms (ADR 0004), because a misread accept would start a Job and an Invoice nobody ordered.
-  if (reading.kind === 'decline') {
-    closeQuote(core, { type: 'quote-lost', day: state.day, quoteId });
-    return;
-  }
+  // No Reading closes or wins a Quote by itself; every Reply is the Approver's call. An accept
+  // is a claim (ADR 0004): a misread accept would start a Job and an Invoice nobody ordered. So
+  // is a decline (ADR 0005): a misread one, such as a counter read as decline, would lose a
+  // Quote the customer still wants, with nobody looking. On a closed Quote a late accept may
+  // still be worth winning, and a decline of a won Quote may mean a cancelled Job.
   raiseProposal(core, { kind: 'reply', quoteId, replyText: text, reading });
 }
 

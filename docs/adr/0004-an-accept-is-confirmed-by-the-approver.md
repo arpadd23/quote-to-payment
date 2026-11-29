@@ -1,5 +1,7 @@
 # A Reply read as accept waits for the Approver; only a decline acts alone
 
+Its decline part is superseded: since 2026-11-29 a decline waits for the Approver too ([ADR 0005](0005-a-decline-is-confirmed-by-the-approver.md)).
+
 Until 2026-11-27 an accept Reading on an open Quote won the Quote and opened a Job by itself, and a decline lost it by itself; only question, counter and unclear became a Proposal. The first real model run (2026-11-26, claude-haiku-5-5; its report is `docs/measured.md` as it stood until commit b925214, `git show b925214:docs/measured.md`, since the file now holds the next run) read all 33 Replies of the Cast right, but on the 84-item evaluation set it read 2 Replies that were not an accept as accept: E-43, labelled counter ("Megrendeljük. Természetesen abban a formában, ahogy telefonon megbeszéltük, a csendesebb beltéri egységgel."), and E-84, labelled unclear ("Rendben."). Under the old rule both would have been marked won, with a Job and later an Invoice, and nobody would have looked.
 
 The Owner decided (2026-11-27): a Reply the model reads as accept may mark the Quote won only after the Approver approves it. An accept Reading on an open Quote therefore raises a `reply` Proposal, as question, counter and unclear do, and the Quote is won only through the Approver's Decision with the verdict `win`. A decline is not changed by this decision: a decline Reading still closes an open Quote as lost by itself. A Reply about a Quote that is no longer open was already a Proposal whatever its kind, and stays one.

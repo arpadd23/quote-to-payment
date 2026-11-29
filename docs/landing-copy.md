@@ -10,6 +10,8 @@ Decided by the Owner on 2026-11-26: the page has to explain itself to a customer
 - The hero says the benefits first; the last sentence is precise about what needs approval (reminders do; the invoice is issued by the program when the job is done).
 - Every explanation obeys the length budget in the design system: heading at most 8 words, a section lead one sentence, a column or card body at most two sentences.
 
+**Revised 2026-11-29, approved by the Owner from screenshots** ([ADR 0005](adr/0005-a-decline-is-confirmed-by-the-approver.md)): a decline no longer closes the quote by itself. The diagram's „Megnyert munka” / "Jobs won" row, the seventh never-event and the comparison table's reply cell (its text lives in `src/ui/strings.ts`) now say that you confirm the no as well as the yes.
+
 Interface text is Hungarian first; the English column says the same thing. Every string goes into `src/ui/strings.ts`, both languages. Terms follow the glossary table in PAGE_PLAN.md.
 
 ## Page order and navigation
@@ -85,7 +87,7 @@ A program számol, az MI fogalmaz, te döntesz.              (--t-h2)
 Öt állomás, ugyanaz, mint a demóban.                       (lead)
 Nyitott árajánlat -> Megnyert munka -> Kiállított számla -> Lejárt számla -> Befizetve
 a program ───────────────────────────────────────────────────────────────────────
-[emlékeztet ...]    [lezárja, ha ...]  [számla a munka ...]  [emlékeztet ...]  [könyveli ...]
+[emlékeztet ...]    [nyitva tartja ...] [számla a munka ...]  [emlékeztet ...]  [könyveli ...]
 az MI ───────────────────────────────────────────────────────────────────────────
 [megírja ...]       [besorolja ...]                          [megírja ...]
 te ──────────────────────────────────────────────────────────────────────────────
@@ -103,7 +105,7 @@ Lane names HU: "a program", "az MI", "te". EN: "the program", "the AI", "you".
 | Station HU | a program | az MI | te |
 |---|---|---|---|
 | Nyitott árajánlat | emlékeztet a 2., 5. és 10. napon | megírja a szövegét | jóváhagyod, vagy hagyod magától menni |
-| Megnyert munka | lezárja az ajánlatot, ha az ügyfél elutasította | besorolja az ügyfél válaszát | megerősíted az igent |
+| Megnyert munka | nyitva tartja az ajánlatot, amíg nem döntesz | besorolja az ügyfél válaszát | megerősíted az igent vagy a nemet |
 | Kiállított számla | kiállítja a számlát a munka végén, a főkönyv összegével | | |
 | Lejárt számla | emlékeztet a határidő után 3 és 7 nappal | megírja a szövegét | jóváhagyod az emlékeztetőt; 14 nap után döntesz a behajtásról |
 | Befizetve | könyveli a befizetést | | |
@@ -111,7 +113,7 @@ Lane names HU: "a program", "az MI", "te". EN: "the program", "the AI", "you".
 | Station EN | the program | the AI | you |
 |---|---|---|---|
 | Open quotes | follows up on day 2, 5 and 10 | writes the wording | approve it, or let it go by itself |
-| Jobs won | closes the quote if the customer declined | reads what kind of reply it is | confirm the yes |
+| Jobs won | keeps the quote open until you decide | reads what kind of reply it is | confirm the yes or the no |
 | Invoices issued | issues the invoice when the job is done, with the ledger’s amount | | |
 | Overdue invoices | reminds 3 and 7 days after the due date | writes the wording | approve the reminder; after 14 days you decide on collection |
 | Paid | records the payment | | |
@@ -134,7 +136,7 @@ Small line under the sub-heading HU: "Mindegyiket automatikus teszt védi; a ren
 | Nem küld ki olyan szöveget, amelyben saját szám áll. | It never sends wording that contains a number of its own. |
 | Kedvezmény, visszautalás vagy leírás nem történik jóváhagyás nélkül. | No discount, refund or write-off happens without your approval. |
 | Az ügyfél levele nem tudja utasítani a rendszert. | A customer's email cannot instruct the system. |
-| Egy ajánlat sem lesz megnyert munkatársi jóváhagyás nélkül. | No quote is marked won without a staff member's approval. |
+| Egy ajánlat sem lesz megnyert vagy elveszett munkatársi jóváhagyás nélkül. | No quote is marked won or lost without a staff member's approval. |
 
 ## 3. Példák / Examples
 

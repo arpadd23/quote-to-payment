@@ -204,26 +204,28 @@ describe('the landing copy', () => {
     expect(strings.en.landing.whyUs.columns[2].body).toContain('five approvals in a row');
   });
 
-  it('says in the diagram that a decline closes a quote by itself and a yes waits for you, as the demo does (ADR 0004)', () => {
+  it('says in the diagram and the comparison table that the quote stays open until you confirm the yes or the no, as the demo does (ADRs 0004 and 0005)', () => {
     const [, huWon] = strings.hu.landing.how.stations;
     const [, enWon] = strings.en.landing.how.stations;
     expect(huWon.acts).toEqual({
-      code: 'lezárja az ajánlatot, ha az ügyfél elutasította',
+      code: 'nyitva tartja az ajánlatot, amíg nem döntesz',
       ai: 'besorolja az ügyfél válaszát',
-      you: 'megerősíted az igent',
+      you: 'megerősíted az igent vagy a nemet',
     });
-    expect(enWon.acts).toEqual({ code: 'closes the quote if the customer declined', ai: 'reads what kind of reply it is', you: 'confirm the yes' });
+    expect(enWon.acts).toEqual({ code: 'keeps the quote open until you decide', ai: 'reads what kind of reply it is', you: 'confirm the yes or the no' });
+    expect(strings.hu.landing.alternatives.ours.cells[1]).toBe('Igen: az MI besorolja, az igent és a nemet is te erősíted meg.');
+    expect(strings.en.landing.alternatives.ours.cells[1]).toBe('Yes: the AI classifies it; a yes or a no waits for you to confirm.');
   });
 
-  it('lists the seven never-events under their own heading and test line, the last one that no quote is won without a staff approval', () => {
+  it('lists the seven never-events under their own heading and test line, the last one that no quote is won or lost without a staff approval', () => {
     expect(strings.hu.landing.how.neverHeading).toBe('Amit a rendszer soha nem tesz.');
     expect(strings.en.landing.how.neverHeading).toBe('What the system never does.');
     expect(strings.hu.landing.how.neverNote).toBe('Mindegyiket automatikus teszt védi; a rendszert több mint ezer teszt ellenőrzi.');
     expect(strings.en.landing.how.neverNote).toBe('Each one is guarded by an automated test; more than a thousand tests check the system.');
     expect(strings.hu.landing.how.never).toHaveLength(7);
     expect(strings.en.landing.how.never).toHaveLength(7);
-    expect(strings.hu.landing.how.never[6]).toBe('Egy ajánlat sem lesz megnyert munkatársi jóváhagyás nélkül.');
-    expect(strings.en.landing.how.never[6]).toBe('No quote is marked won without a staff member’s approval.');
+    expect(strings.hu.landing.how.never[6]).toBe('Egy ajánlat sem lesz megnyert vagy elveszett munkatársi jóváhagyás nélkül.');
+    expect(strings.en.landing.how.never[6]).toBe('No quote is marked won or lost without a staff member’s approval.');
   });
 
   it('has the Examples of the copy: three replies from the demo, what the system did, and where each is in the demo', () => {

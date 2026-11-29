@@ -249,6 +249,7 @@ function Showcase() {
           {card(cards['replyInvalid']!)}
         </Case>
         <Case label="Acceptance waiting for the Approver to confirm (ADR 0004)">{card(cards['replyAccept']!)}</Case>
+        <Case label="Refusal waiting for the Approver to confirm (ADR 0005)">{card(cards['replyDecline']!)}</Case>
         <Case label="Text that tried to instruct the system">{card(cards['replyHostile']!)}</Case>
         <Case label="Reply about a Quote that has expired">{card(cards['replyExpired']!)}</Case>
         <Case label="Reply about a Quote that is already won">{card(cards['replyWon']!)}</Case>

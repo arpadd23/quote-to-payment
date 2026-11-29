@@ -267,6 +267,12 @@ export interface Strings {
       acceptNote: string;
       /** Under an accept from the hand-written label that stands in for the model. */
       acceptNoteLabel: string;
+      /** For a Reply read as decline on an open Quote: no Reading loses a Quote by itself (ADR 0005). */
+      headingDecline: string;
+      /** Under a decline from the model: it read the Reply as one, and a person must confirm. */
+      declineNote: string;
+      /** Under a decline from the hand-written label that stands in for the model. */
+      declineNoteLabel: string;
       quoteAmounts: string;
       quoteClosed: Record<'won' | 'lost' | 'expired', string>;
       customerWrote: string;
@@ -511,9 +517,9 @@ const hu: Strings = {
         {
           name: 'Megnyert munka',
           acts: {
-            code: 'lezárja az ajánlatot, ha az ügyfél elutasította',
+            code: 'nyitva tartja az ajánlatot, amíg nem döntesz',
             ai: 'besorolja az ügyfél válaszát',
-            you: 'megerősíted az igent',
+            you: 'megerősíted az igent vagy a nemet',
           },
         },
         { name: 'Kiállított számla', acts: { code: 'kiállítja a számlát a munka végén, a főkönyv összegével' } },
@@ -537,7 +543,7 @@ const hu: Strings = {
         'Nem küld ki olyan szöveget, amelyben saját szám áll.',
         'Kedvezmény, visszautalás vagy leírás nem történik jóváhagyás nélkül.',
         'Az ügyfél levele nem tudja utasítani a rendszert.',
-        'Egy ajánlat sem lesz megnyert munkatársi jóváhagyás nélkül.',
+        'Egy ajánlat sem lesz megnyert vagy elveszett munkatársi jóváhagyás nélkül.',
       ],
     },
     examples: {
@@ -647,7 +653,7 @@ const hu: Strings = {
         kind: 'ez a demó',
         cells: [
           'Igen: 2, 5 és 10 nap után, amíg nincs válasz.',
-          'Igen: az MI besorolja, az igent is te erősíted meg.',
+          'Igen: az MI besorolja, az igent és a nemet is te erősíted meg.',
           'Igen: 3 és 7 nap késés után, 14 napnál behajtási javaslat.',
           'Igen, üzenettípusonként; az önállóságot ki kell érdemelnie.',
           'A demóban szimulált; éles bevezetésnél a meglévő számlázódhoz kötjük.',
@@ -837,6 +843,11 @@ const hu: Strings = {
         'A mesterséges intelligencia elfogadásnak olvasta ezt a választ. Megnyertnek csak akkor számít, ha a cégnél egy ember megerősíti: a „Megnyertük” indítja a munkát, később pedig a számlát.',
       acceptNoteLabel:
         'Még egy tiszta elfogadás sem nyeri meg magától az árajánlatot: a cégnél egy embernek kell megerősítenie. A „Megnyertük” indítja a munkát, később pedig a számlát.',
+      headingDecline: 'Elutasítás, amely megerősítésre vár',
+      declineNote:
+        'A mesterséges intelligencia elutasításnak olvasta ezt a választ. Elveszettnek csak akkor számít, ha a cégnél egy ember megerősíti: az „Elveszett” lezárja az ajánlatot.',
+      declineNoteLabel:
+        'Még egy tiszta elutasítás sem zárja le magától az árajánlatot: a cégnél egy embernek kell megerősítenie. Az „Elveszett” lezárja az ajánlatot.',
       quoteAmounts: 'Az árajánlat: nettó {net}, bruttó {gross}.',
       quoteClosed: {
         won: 'Ezt az árajánlatot már megnyertük.',
@@ -1113,7 +1124,7 @@ const english: Strings = {
         },
         {
           name: 'Jobs won',
-          acts: { code: 'closes the quote if the customer declined', ai: 'reads what kind of reply it is', you: 'confirm the yes' },
+          acts: { code: 'keeps the quote open until you decide', ai: 'reads what kind of reply it is', you: 'confirm the yes or the no' },
         },
         { name: 'Invoices issued', acts: { code: 'issues the invoice when the job is done, with the ledger’s amount' } },
         {
@@ -1136,7 +1147,7 @@ const english: Strings = {
         'It never sends wording that contains a number of its own.',
         'No discount, refund or write-off happens without your approval.',
         'A customer’s email cannot instruct the system.',
-        'No quote is marked won without a staff member’s approval.',
+        'No quote is marked won or lost without a staff member’s approval.',
       ],
     },
     examples: {
@@ -1245,7 +1256,7 @@ const english: Strings = {
         kind: 'this demo',
         cells: [
           'Yes: after 2, 5 and 10 days while there is no reply.',
-          'Yes: the AI classifies it; even a yes waits for you to confirm.',
+          'Yes: the AI classifies it; a yes or a no waits for you to confirm.',
           'Yes: 3 and 7 days late, a collection proposal at 14.',
           'Yes, per message type; autonomy has to be earned.',
           'Simulated in the demo; in a real rollout it connects to your existing invoicing program.',
@@ -1438,6 +1449,11 @@ const english: Strings = {
         'The AI read this reply as an acceptance. It counts as won only once a person at the company confirms it: “We won it” starts the job, and later the invoice.',
       acceptNoteLabel:
         'Even a clean acceptance does not win the quote by itself: a person at the company has to confirm it. “We won it” starts the job, and later the invoice.',
+      headingDecline: 'A refusal waiting for you to confirm',
+      declineNote:
+        'The AI read this reply as a refusal. It counts as lost only once a person at the company confirms it: “Lost” closes the quote.',
+      declineNoteLabel:
+        'Even a clean refusal does not close the quote by itself: a person at the company has to confirm it. “Lost” closes the quote.',
       quoteAmounts: 'The quote: {net} net, {gross} gross.',
       quoteClosed: {
         won: 'This quote has already been won.',

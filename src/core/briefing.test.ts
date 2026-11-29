@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Briefing, Engine, MoneyPath } from './index';
-import { advanceTo, customer, quote, readingModel, rebuilt, recordingInvoicing, setup, winByApproval } from './test-fakes';
+import { advanceTo, customer, loseByApproval, quote, readingModel, rebuilt, recordingInvoicing, setup, winByApproval } from './test-fakes';
 import type { Setup } from './test-fakes';
 
 const ACCEPT = 'Elfogadjuk.';
@@ -32,8 +32,9 @@ const people = {
  * agreed 180 000 net, so 228 600), Q-3 63 500, Q-4 381 000, Q-5 101 600, Q-6 190 500,
  * Q-7 50 800. Invoices are numbered in the order Jobs are done: PK-2026-001 Q-6 (issued 0,
  * due 8), -002 Q-1 (3, 11), -003 Q-7 (4, 12), -004 Q-2 (10, 18). Nudges and reminder-1 go
- * alone; reminder-2 asks. The commands of day `d` run after its morning run. Every accept is
- * confirmed by the Approver the day it arrives, as a reply Proposal decided with win.
+ * alone; reminder-2 asks. The commands of day `d` run after its morning run. Every accept and
+ * the decline are confirmed by the Approver the day they arrive, as reply Proposals decided with
+ * win or lose.
  */
 const story: Record<number, (engine: Engine) => Promise<void>> = {
   0: async (e) => {
@@ -77,13 +78,13 @@ const story: Record<number, (engine: Engine) => Promise<void>> = {
     await e.completeJob('J-Q-2');
   },
   12: async (e) => {
-    await e.receiveReply('Q-3', DECLINE);
+    await loseByApproval(e, 'Q-3', DECLINE); // P-7
   },
   15: async (e) => {
     await e.receivePayment('PK-2026-004', 100000); // 128 600 left
   },
   18: async (e) => {
-    await e.receivePayment('PK-2026-001', 90500); // 100 000 left; the waiting reminder-2 P-7 is replaced by P-8
+    await e.receivePayment('PK-2026-001', 90500); // 100 000 left; the waiting reminder-2 P-8 is replaced by P-9
   },
 };
 
@@ -193,7 +194,7 @@ const briefingOn: Record<number, Briefing> = {
   22: {
     day: 22,
     yesterday: { ...quiet, remindersSent: 1 }, // PK-004 step one
-    // This morning escalated PK-001, withdrawing its waiting reminder-2 P-8: one escalate P-9 waits.
+    // This morning escalated PK-001, withdrawing its waiting reminder-2 P-9: one escalate P-10 waits.
     atStartOfDay: { outstanding: tally(2, 228600), overdue: tally(2, 228600), waitingProposals: 1 },
   },
 };
