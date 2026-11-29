@@ -186,7 +186,7 @@ describe('completeJob', () => {
   ])('refuses an invoice number that is %s, and records nothing', async (_label, numbers) => {
     const { engine } = setup({ model: acceptingModel(), invoicing: recordingInvoicing(numbers) });
     await invoiceFor(engine, 'Q-1');
-    await engine.sendQuote(quote('Q-2', { customer: customer({ id: 'C-2', email: 'b@example.hu' }) }));
+    await engine.sendQuote(quote('Q-2', { customer: customer({ id: 'C-2', email: 'b@pelda.example' }) }));
     await winByApproval(engine, 'Q-2');
     const before = engine.ledger();
 

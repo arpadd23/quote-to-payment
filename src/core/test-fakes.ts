@@ -238,7 +238,7 @@ export function customer(overrides: Partial<Customer> = {}): Customer {
     id: 'C-1',
     name: 'Kovács Péter',
     kind: 'person',
-    email: 'kovacs.peter@example.hu',
+    email: 'kovacs.peter@pelda.example',
     ...overrides,
   };
 }

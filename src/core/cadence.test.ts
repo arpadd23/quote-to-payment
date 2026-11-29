@@ -40,7 +40,7 @@ describe('Cadence', () => {
       status: 'waiting',
       raisedOn: 2,
       reason: 'category-asks',
-      message: { key: 'nudge:Q-1:1', to: 'kovacs.peter@example.hu' },
+      message: { key: 'nudge:Q-1:1', to: 'kovacs.peter@pelda.example' },
     });
   });
 

@@ -97,7 +97,7 @@ describe('Reminders', () => {
         slots: { outstandingAmount: nb('1_334_Ft'), invoiceNumber: invoiceId, dueDate: '2026. június 9.', daysOverdue: '3' },
         message: {
           key: `reminder:${invoiceId}:1`,
-          to: 'kovacs.peter@example.hu',
+          to: 'kovacs.peter@pelda.example',
           subject: `About Split klíma telepítése: invoice ${invoiceId}, due 2026. június 9., 3 days overdue`,
           body: signed(nb('This is the first reminder. Outstanding 1_334_Ft.')),
         },
@@ -202,12 +202,12 @@ describe('Reminders', () => {
     const s = setup({ model: acceptingModel(), invoicing: recordingInvoicing(), alone: allRemindersAlone });
     const first = await invoiceFor(s.engine, 'Q-1');
     await advanceTo(s.engine, 2);
-    const second = await invoiceFor(s.engine, 'Q-2', 50000, customer({ id: 'C-2', email: 'b@example.hu' }));
+    const second = await invoiceFor(s.engine, 'Q-2', 50000, customer({ id: 'C-2', email: 'b@pelda.example' }));
     await advanceTo(s.engine, 13);
 
     expect(s.mail.sent.map((m) => [m.key, m.to])).toEqual([
-      [`reminder:${first}:1`, 'kovacs.peter@example.hu'],
-      [`reminder:${second}:1`, 'b@example.hu'],
+      [`reminder:${first}:1`, 'kovacs.peter@pelda.example'],
+      [`reminder:${second}:1`, 'b@pelda.example'],
     ]);
   });
 });
@@ -373,7 +373,7 @@ describe('Payments and Reminders', () => {
         slots: { outstandingAmount: nb('334_Ft'), invoiceNumber: invoiceId, dueDate: '2026. június 9.', daysOverdue: '4' },
         message: {
           key: `reminder:${invoiceId}:1`,
-          to: 'kovacs.peter@example.hu',
+          to: 'kovacs.peter@pelda.example',
           subject: `About Split klíma telepítése: invoice ${invoiceId}, due 2026. június 9., 4 days overdue`,
           body: signed(nb('This is the first reminder. Outstanding 334_Ft.')),
         },
@@ -511,7 +511,7 @@ describe('Promotion for Reminders', () => {
     const s = setup({ model: acceptingModel(), invoicing: recordingInvoicing(), rules: { cleanApprovalsToPromote: 3 } });
     const { engine, mail } = s;
     const ids: string[] = [];
-    for (let i = 1; i <= 4; i++) ids.push(await invoiceFor(engine, `Q-${i}`, 100000, customer({ id: `C-${i}`, email: `c${i}@example.hu` })));
+    for (let i = 1; i <= 4; i++) ids.push(await invoiceFor(engine, `Q-${i}`, 100000, customer({ id: `C-${i}`, email: `c${i}@pelda.example` })));
     await advanceTo(engine, 11);
     const stepOne = engine.view().proposals.filter((p) => p.kind === 'send' && p.purpose === 'reminder' && p.step === 1);
     expect(stepOne).toHaveLength(4);
@@ -532,7 +532,7 @@ describe('Promotion for Reminders', () => {
     expect(engine.view().approvalLine['reminder-2'].mode).toBe('ask');
 
     const sentBefore = mail.sent.length;
-    const later = await invoiceFor(engine, 'Q-9', 100000, customer({ id: 'C-9', email: 'c9@example.hu' }));
+    const later = await invoiceFor(engine, 'Q-9', 100000, customer({ id: 'C-9', email: 'c9@pelda.example' }));
     await advanceTo(engine, 22);
     expect(mail.sent.slice(sentBefore).map((m) => m.key)).toEqual([`reminder:${later}:1`]);
     expect(ids).toHaveLength(4);
@@ -541,7 +541,7 @@ describe('Promotion for Reminders', () => {
   it('an edit while the reminder-1 promote Proposal waits withdraws it', async () => {
     const s = setup({ model: acceptingModel(), invoicing: recordingInvoicing(), rules: { cleanApprovalsToPromote: 1 } });
     await invoiceFor(s.engine, 'Q-1');
-    await invoiceFor(s.engine, 'Q-2', 100000, customer({ id: 'C-2', email: 'b@example.hu' }));
+    await invoiceFor(s.engine, 'Q-2', 100000, customer({ id: 'C-2', email: 'b@pelda.example' }));
     await advanceTo(s.engine, 11);
     const [a, b] = afterTheWins(s.engine);
     await s.engine.decide(a!.id, { kind: 'send', verdict: 'approve' });

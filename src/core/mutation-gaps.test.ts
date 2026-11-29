@@ -70,7 +70,7 @@ describe('the Approval line at its default: five clean approvals propose promoti
   it('four clean approvals in nudge-1 raise nothing, the fifth raises one promote Proposal, and nudge-1 still asks', async () => {
     const { engine } = setup();
     for (let i = 1; i <= 5; i++) {
-      await engine.sendQuote(quote(`Q-${i}`, { customer: customer({ id: `C-${i}`, email: `c${i}@example.hu` }) }));
+      await engine.sendQuote(quote(`Q-${i}`, { customer: customer({ id: `C-${i}`, email: `c${i}@pelda.example` }) }));
     }
     await advanceTo(engine, 2);
     const steps = engine.view().proposals.map((p) => p.id);

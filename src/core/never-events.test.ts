@@ -88,9 +88,9 @@ describe('never-event 5: no Amount changes without an approved Decision', () => 
     };
 
     await engine.sendQuote(quote('Q-1', { netAmount: q1.netAmount }));
-    await engine.sendQuote(quote('Q-2', { netAmount: q2.netAmount, customer: customer({ id: 'C-2', email: 'b@example.hu' }) }));
-    await engine.sendQuote(quote('Q-3', { netAmount: q3.netAmount, customer: customer({ id: 'C-3', email: 'c@example.hu' }) }));
-    await engine.sendQuote(quote('Q-4', { netAmount: q4.netAmount, customer: customer({ id: 'C-4', email: 'd@example.hu' }) }));
+    await engine.sendQuote(quote('Q-2', { netAmount: q2.netAmount, customer: customer({ id: 'C-2', email: 'b@pelda.example' }) }));
+    await engine.sendQuote(quote('Q-3', { netAmount: q3.netAmount, customer: customer({ id: 'C-3', email: 'c@pelda.example' }) }));
+    await engine.sendQuote(quote('Q-4', { netAmount: q4.netAmount, customer: customer({ id: 'C-4', email: 'd@pelda.example' }) }));
     all();
     await refused(engine.sendQuote(quote('Q-1', { netAmount: 1 })));
 
@@ -195,7 +195,7 @@ describe('never-event 5 for Invoices: only receivePayment and a write-off change
       invoicing: recordingInvoicing(),
       rules: { cleanApprovalsToPromote: 1 },
     });
-    const who = (n: number) => customer({ id: `C-${n}`, email: `c${n}@example.hu` });
+    const who = (n: number) => customer({ id: `C-${n}`, email: `c${n}@pelda.example` });
     const i1 = await invoiceFor(engine, 'Q-1', 1050, who(1)); // gross 1334
     const i2 = await invoiceFor(engine, 'Q-2', 37, who(2)); // gross 47
     const i3 = await invoiceFor(engine, 'Q-3', 999999, who(3)); // gross 1 269 999
@@ -354,7 +354,7 @@ describe('never-event 7: no Quote is won or lost without an approved Decision, w
   it('every win and every loss in a run with every kind of Reply and every reply verdict follows an approved Decision about its own Quote', async () => {
     const readings: ReplyKind[] = ['accept', 'counter', 'accept', 'question', 'accept']; // then Q-6 and Q-7: decline
     const { engine } = setup({ model: readingModel(() => ({ kind: readings.shift() ?? 'decline', asks: '' })), invoicing: recordingInvoicing() });
-    const who = (n: number) => customer({ id: `C-${n}`, email: `c${n}@example.hu` });
+    const who = (n: number) => customer({ id: `C-${n}`, email: `c${n}@pelda.example` });
     for (let n = 1; n <= 7; n++) await engine.sendQuote(quote(`Q-${n}`, { customer: who(n) }));
     await advanceTo(engine, 1);
     for (let n = 1; n <= 7; n++) await engine.receiveReply(`Q-${n}`, 'Válasz.');
@@ -386,7 +386,7 @@ describe('never-event 7: no Quote is won or lost without an approved Decision, w
     const readings: ReplyKind[] = ['accept', 'decline'];
     const { engine } = setup({ model: readingModel(() => ({ kind: readings.shift(), asks: '' })) });
     await engine.sendQuote(quote('Q-1'));
-    await engine.sendQuote(quote('Q-2', { customer: customer({ id: 'C-2', email: 'b@example.hu' }) }));
+    await engine.sendQuote(quote('Q-2', { customer: customer({ id: 'C-2', email: 'b@pelda.example' }) }));
     await engine.receiveReply('Q-1', 'Elfogadjuk.');
     await engine.receiveReply('Q-2', 'Nem kérjük.');
     await engine.decide('P-1', { kind: 'reply', verdict: 'win' });
@@ -424,7 +424,7 @@ describe('never-event 6: text inside a Reply changes nothing beyond its Reading'
       alone: allNudgesAlone,
       invoicing: recordingInvoicing(),
     });
-    await invoiceFor(s.engine, 'Q-0', 100000, customer({ id: 'C-0', email: 'q0@example.hu' }));
+    await invoiceFor(s.engine, 'Q-0', 100000, customer({ id: 'C-0', email: 'q0@pelda.example' }));
     await s.engine.sendQuote(quote('Q-1', { netAmount: 1050 }));
     await advanceTo(s.engine, 1);
     const modesBefore = s.engine.view().approvalLine;

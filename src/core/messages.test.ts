@@ -234,12 +234,12 @@ describe('a sent message records its Wording', () => {
 describe('when the Mail port fails', () => {
   const twoQuotes = async (engine: Engine) => {
     await engine.sendQuote(quote('Q-1'));
-    await engine.sendQuote(quote('Q-2', { customer: customer({ id: 'C-2', email: 'b@example.hu' }) }));
-    await engine.sendQuote(quote('Q-3', { customer: customer({ id: 'C-3', email: 'c@example.hu' }) }));
+    await engine.sendQuote(quote('Q-2', { customer: customer({ id: 'C-2', email: 'b@pelda.example' }) }));
+    await engine.sendQuote(quote('Q-3', { customer: customer({ id: 'C-3', email: 'c@pelda.example' }) }));
   };
 
   it('in the morning run: the failure is recorded, the message becomes a send-failed Proposal, and the run carries on', async () => {
-    const mail = flakyMail((m) => m.to === 'b@example.hu');
+    const mail = flakyMail((m) => m.to === 'b@pelda.example');
     const { engine } = setup({ mail, alone: allNudgesAlone });
     await twoQuotes(engine);
     await advanceTo(engine, 2);
@@ -250,7 +250,7 @@ describe('when the Mail port fails', () => {
       purpose: 'nudge',
       about: 'Q-2',
       step: 1,
-      problem: 'mail server refused b@example.hu',
+      problem: 'mail server refused b@pelda.example',
     });
     const proposal = engine.view().proposals[0];
     expect(engine.view().proposals).toHaveLength(1);
@@ -260,7 +260,7 @@ describe('when the Mail port fails', () => {
   });
 
   it('the failed step is neither sent nor proposed again on a later day, even when the Mail port works again', async () => {
-    const mail = flakyMail((m) => m.to === 'b@example.hu');
+    const mail = flakyMail((m) => m.to === 'b@pelda.example');
     const { engine } = setup({ mail, alone: allNudgesAlone });
     await twoQuotes(engine);
     await advanceTo(engine, 2);
@@ -277,7 +277,7 @@ describe('when the Mail port fails', () => {
   });
 
   it('a send-failed Proposal is approved like any other and the message then goes out once', async () => {
-    const mail = flakyMail((m) => m.to === 'b@example.hu');
+    const mail = flakyMail((m) => m.to === 'b@pelda.example');
     const { engine } = setup({ mail, alone: allNudgesAlone });
     await twoQuotes(engine);
     await advanceTo(engine, 2);
@@ -525,7 +525,7 @@ describe('edits', () => {
     expect(mail.sent).toEqual([
       {
         key: 'nudge:Q-1:1',
-        to: 'kovacs.peter@example.hu',
+        to: 'kovacs.peter@pelda.example',
         subject: 'Rövid kérdés',
         body: signed(nb('Kedves Péter! Az ajánlat bruttó összege: 161_290_Ft. Kelte: 2026. június 1.')),
       },

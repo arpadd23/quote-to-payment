@@ -6,7 +6,7 @@ import { advanceTo, customer, quote, rebuilt, recordingMail, setup } from './tes
 /** Sends `count` Quotes on day 0 so that each raises a step-1 Proposal on day 2. */
 async function stepOneProposals(engine: Engine, count: number): Promise<string[]> {
   for (let i = 1; i <= count; i++) {
-    await engine.sendQuote(quote(`Q-${i}`, { customer: customer({ id: `C-${i}`, email: `c${i}@example.hu` }) }));
+    await engine.sendQuote(quote(`Q-${i}`, { customer: customer({ id: `C-${i}`, email: `c${i}@pelda.example` }) }));
   }
   await advanceTo(engine, 2);
   return engine.view().proposals.map((p) => p.id);
@@ -92,7 +92,7 @@ describe('Promotion', () => {
   it('a broken run in another Category leaves a waiting promote Proposal alone', async () => {
     const { engine } = setup({ rules: { cleanApprovalsToPromote: 1 } });
     await engine.sendQuote(quote('Q-1'));
-    await engine.sendQuote(quote('Q-2', { customer: customer({ id: 'C-2', email: 'b@example.hu' }) }));
+    await engine.sendQuote(quote('Q-2', { customer: customer({ id: 'C-2', email: 'b@pelda.example' }) }));
     await advanceTo(engine, 2);
     await engine.decide('P-1', { kind: 'send', verdict: 'approve' });
     await advanceTo(engine, 5); // Q-2's step 1 is withdrawn; step 2 is proposed for both
@@ -116,7 +116,7 @@ describe('Promotion', () => {
     expect(engine.ledger().at(-1)).toMatchObject({ type: 'category-promoted', category: 'nudge-1' });
 
     const sentBefore = mail.sent.length;
-    await engine.sendQuote(quote('Q-9', { customer: customer({ id: 'C-9', email: 'c9@example.hu' }) }));
+    await engine.sendQuote(quote('Q-9', { customer: customer({ id: 'C-9', email: 'c9@pelda.example' }) }));
     await advanceTo(engine, 4);
     expect(mail.sent.slice(sentBefore).map((m) => m.key)).toEqual(['nudge:Q-9:1']);
 
@@ -140,7 +140,7 @@ describe('Promotion and demotion survive a rebuild', () => {
       return found.id;
     };
     const send = async (id: string) => {
-      await engine.sendQuote(quote(id, { customer: customer({ id: `C-${id}`, email: `${id}@example.hu` }) }));
+      await engine.sendQuote(quote(id, { customer: customer({ id: `C-${id}`, email: `${id}@pelda.example` }) }));
       check();
     };
     const decide = async (proposalId: string, decision: Decision) => {
@@ -172,7 +172,7 @@ describe('Promotion and demotion survive a rebuild', () => {
     const resumed = rebuilt(s);
     const resumedMail = recordingMail();
     const carriedOn = createEngine({ ...s.options, mail: resumedMail, entries: engine.ledger() });
-    await carriedOn.sendQuote(quote('Q-10', { customer: customer({ id: 'C-10', email: 'q10@example.hu' }) }));
+    await carriedOn.sendQuote(quote('Q-10', { customer: customer({ id: 'C-10', email: 'q10@pelda.example' }) }));
     await advanceTo(carriedOn, 3);
     expect(resumedMail.sent.map((m) => m.key)).toEqual(['nudge:Q-10:1']);
     expect(resumed.view()).toEqual(engine.view());
@@ -207,7 +207,7 @@ describe('demote', () => {
     expect(engine.view().approvalLine['nudge-1']).toEqual({ mode: 'ask', cleanRun: 0 });
     expect(engine.ledger().at(-1)).toMatchObject({ type: 'category-demoted', category: 'nudge-1', day: 2 });
 
-    await engine.sendQuote(quote('Q-2', { customer: customer({ id: 'C-2', email: 'b@example.hu' }) }));
+    await engine.sendQuote(quote('Q-2', { customer: customer({ id: 'C-2', email: 'b@pelda.example' }) }));
     await advanceTo(engine, 4);
     expect(mail.sent).toHaveLength(1);
     expect(engine.view().proposals).toEqual([expect.objectContaining({ kind: 'send', about: 'Q-2', step: 1, status: 'waiting' })]);

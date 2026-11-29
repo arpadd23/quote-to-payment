@@ -41,7 +41,7 @@ describe('a waiting Reminder Proposal is filled on the day it is looked at', () 
     expect(onTheDay).toMatchObject({ status: 'waiting', raisedOn: 11, slots: { daysOverdue: '5' } });
     expect(onTheDay.message).toEqual({
       key: `reminder:${invoiceId}:1`,
-      to: 'kovacs.peter@example.hu',
+      to: 'kovacs.peter@pelda.example',
       subject: `Számla ${invoiceId}, határidő 2026. június 9.`,
       body: signed(nb('5 napja lejárt, még fizetendő 1_334_Ft.')),
     });

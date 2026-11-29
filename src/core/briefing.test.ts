@@ -18,13 +18,13 @@ function storySetup(): Setup {
 }
 
 const people = {
-  acs: customer({ id: 'C-1', name: 'Ács Bt.', kind: 'company', email: 'acs@example.hu' }),
-  bodnar: customer({ id: 'C-2', name: 'Bodnár Anna', email: 'bodnar@example.hu' }),
-  csizmar: customer({ id: 'C-3', name: 'Csizmár Kft.', kind: 'company', email: 'csizmar@example.hu' }),
-  denes: customer({ id: 'C-4', name: 'Dénes Ferenc', email: 'denes@example.hu' }),
-  erdos: customer({ id: 'C-5', name: 'Erdős Zrt.', kind: 'company', email: 'erdos@example.hu' }),
-  feher: customer({ id: 'C-6', name: 'Fehér Gábor', email: 'feher@example.hu' }),
-  gal: customer({ id: 'C-7', name: 'Gál Edit', email: 'gal@example.hu' }),
+  acs: customer({ id: 'C-1', name: 'Ács Bt.', kind: 'company', email: 'acs@pelda.example' }),
+  bodnar: customer({ id: 'C-2', name: 'Bodnár Anna', email: 'bodnar@pelda.example' }),
+  csizmar: customer({ id: 'C-3', name: 'Csizmár Kft.', kind: 'company', email: 'csizmar@pelda.example' }),
+  denes: customer({ id: 'C-4', name: 'Dénes Ferenc', email: 'denes@pelda.example' }),
+  erdos: customer({ id: 'C-5', name: 'Erdős Zrt.', kind: 'company', email: 'erdos@pelda.example' }),
+  feher: customer({ id: 'C-6', name: 'Fehér Gábor', email: 'feher@pelda.example' }),
+  gal: customer({ id: 'C-7', name: 'Gál Edit', email: 'gal@pelda.example' }),
 };
 
 /**
@@ -394,7 +394,7 @@ describe('the Briefing', () => {
     await engine.sendQuote(quote('Q-1', { netAmount: 100000 }));
     await winByApproval(engine, 'Q-1', ACCEPT); // P-1
     await engine.completeJob('J-Q-1');
-    await engine.sendQuote(quote('Q-2', { customer: customer({ id: 'C-2', email: 'b@example.hu' }) }));
+    await engine.sendQuote(quote('Q-2', { customer: customer({ id: 'C-2', email: 'b@pelda.example' }) }));
     await advanceTo(engine, 2);
     // The morning run of day 2 proposed Q-2's first Nudge.
     const morning = engine.briefing(2);
@@ -403,7 +403,7 @@ describe('the Briefing', () => {
     await engine.receivePayment('PK-2026-001', 127000);
     await engine.decide('P-2', { kind: 'send', verdict: 'reject' });
     await engine.receiveReply('Q-2', COUNTER);
-    await engine.sendQuote(quote('Q-3', { customer: customer({ id: 'C-3', email: 'c@example.hu' }) }));
+    await engine.sendQuote(quote('Q-3', { customer: customer({ id: 'C-3', email: 'c@pelda.example' }) }));
     expect(engine.briefing(2)).toEqual(morning);
   });
 

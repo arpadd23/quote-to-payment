@@ -150,7 +150,7 @@ describe('a Reply stops the Cadence', () => {
   it('a Reply withdraws only the send Proposals about its own Quote', async () => {
     const { engine } = setup({ model: readsAs('decline') });
     await engine.sendQuote(quote('Q-1'));
-    await engine.sendQuote(quote('Q-2', { customer: customer({ id: 'C-2', email: 'b@example.hu' }) }));
+    await engine.sendQuote(quote('Q-2', { customer: customer({ id: 'C-2', email: 'b@pelda.example' }) }));
     await advanceTo(engine, 2);
     await engine.receiveReply('Q-2', 'Nem kérjük.');
 
@@ -281,9 +281,9 @@ describe('Replies survive a rebuild', () => {
     check();
 
     for (const id of ['Q-1', 'Q-2', 'Q-3']) {
-      await engine.sendQuote(quote(id, { netAmount: 1050, customer: customer({ id: `C-${id}`, email: `${id}@example.hu` }) }));
+      await engine.sendQuote(quote(id, { netAmount: 1050, customer: customer({ id: `C-${id}`, email: `${id}@pelda.example` }) }));
     }
-    await engine.sendQuote(quote('Q-4', { sentOn: -40, customer: customer({ id: 'C-4', email: 'q4@example.hu' }) }));
+    await engine.sendQuote(quote('Q-4', { sentOn: -40, customer: customer({ id: 'C-4', email: 'q4@pelda.example' }) }));
     check();
     await advanceTo(engine, -7);
     check();
@@ -375,7 +375,7 @@ describe('stale reply Proposals', () => {
   it('a waiting reply Proposal survives its Quote expiring and can still be decided, while its send Proposals go', async () => {
     const { engine } = setup({ model: readsAs('question'), rules: { nudgeDays: [2, 5, 29] } });
     await engine.sendQuote(quote('Q-1'));
-    await engine.sendQuote(quote('Q-2', { customer: customer({ id: 'C-2', email: 'b@example.hu' }) }));
+    await engine.sendQuote(quote('Q-2', { customer: customer({ id: 'C-2', email: 'b@pelda.example' }) }));
     await advanceTo(engine, 1);
     await engine.receiveReply('Q-1', 'Kérdésem lenne.');
     await advanceTo(engine, 29);
@@ -417,7 +417,7 @@ describe('stale reply Proposals', () => {
   it('a reply Proposal about another Quote is left alone', async () => {
     const { engine } = setup({ model: readsAs('question') });
     await engine.sendQuote(quote('Q-1'));
-    await engine.sendQuote(quote('Q-2', { customer: customer({ id: 'C-2', email: 'b@example.hu' }) }));
+    await engine.sendQuote(quote('Q-2', { customer: customer({ id: 'C-2', email: 'b@pelda.example' }) }));
     await engine.receiveReply('Q-1', 'Kérdésem lenne.');
     await engine.receiveReply('Q-2', 'Nekem is.');
 

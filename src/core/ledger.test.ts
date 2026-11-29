@@ -12,7 +12,7 @@ describe('Ledger', () => {
   it('never-event 1: no step is sent twice, even when the engine is rebuilt from its Ledger mid-way', async () => {
     const first = setup({ alone: ['nudge-1', 'nudge-3'] });
     await first.engine.sendQuote(quote('Q-1'));
-    await first.engine.sendQuote(quote('Q-2', { customer: customer({ id: 'C-2', email: 'b@example.hu' }) }));
+    await first.engine.sendQuote(quote('Q-2', { customer: customer({ id: 'C-2', email: 'b@pelda.example' }) }));
     await advanceTo(first.engine, 6);
 
     // Rebuild between step 2 (proposed on day 5) and step 3 (due on day 10), then carry on.
