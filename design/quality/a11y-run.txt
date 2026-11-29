@@ -1,32 +1,125 @@
+node design/a11y.mjs, run 2026-11-29 22:55
+PASS  hu 1440: every text in the page around the demo meets its contrast floor in the dark theme (178 texts, lowest 6.67)
+PASS  hu 1440 dark: the whole landing (bar, 7 sections, the demo's introduction) has no text under 14px (167 texts)
+PASS  hu 1440 dark: its reading text is at least 17px (the comparison table 16px); only labels, meta lines and sources are smaller
+PASS  hu 1440 dark: no explanation in --muted on the landing; only labels, meta lines and sources
+PASS  hu 1440 dark: the demo's day hints are 17px prose at most 60ch wide  [612px wide, 60ch 612px, 17px]
+PASS  hu 1440: the flow diagram is an ordered list of five stations, each named by an h3  [{"ordered":true,"stations":5,"headings":5}]
+PASS  hu 1440: every node of the diagram is read with its actor's name  [11 nodes]
+PASS  hu 1440: the diagram's lines, arrows, swatches and lane names are hidden from screen readers
+PASS  hu 1440: the demo cases are a list of three figures, each the customer's words as a blockquote, named by its meta line  [{"items":3,"figures":3,"quotes":3,"named":3,"captions":["Demóadat · 3. nap","Demóadat · 6. nap","Demóadat · 9. nap"]}]
+PASS  hu 1440 dark: the comparison is a table with a caption, 6 column and 6 row headers, 30 cells  [{"table":true,"cards":false,"caption":"Öt másik megoldás és ez a rendszer, öt szempont szerint","columns":6,"rows":6,"cells":30,"ours":"Ez a rendszerez a demó","labels":30,"navLabel":"Az oldal részei","sections":0}]
+PASS  hu 1440 dark: this system's row is named as ours in its heading cell  [Ez a rendszerez a demó]
+PASS  hu 1440 dark: the navigation is named, every section is named by its heading  [Az oldal részei; 0 unnamed]
+PASS  hu 1440 dark: at desktop width the table shows and the cards do not
+PASS  hu 1440: Enter on a section link puts focus on that section's heading  [alternatives-heading]
+PASS  hu 1440: the heading reached by keyboard shows the focus ring  [Mit kínálnak mások?]
+PASS  hu 1440: the next Tab continues from the section, not from the top of the page  [Írok a portfólióoldalon]
+PASS  hu 1440: "back to top" by keyboard returns to the top with focus on the page's title  [{"id":"top-heading","y":0}]
+PASS  hu 1440: Tab goes brand, then the seven section links in page order  [#top #problem #how-it-works #examples #demo #alternatives #why-us #contact]
+PASS  hu 1440 light day 0: one h1, headings start at h1 and never skip a level  [{"h1":1,"jumps":0}]
+PASS  hu 1440 light day 0: landmarks (header, main, footer, nav)  [{"main":1,"footer":1,"nav":2}]
+PASS  hu 1440 light day 0: page language is hu  [hu]
+PASS  hu 1440 light day 0: every status dot is hidden from screen readers and sits beside words  [10 dots, 0 bare]
+PASS  hu 1440 light day 0: no positive tabindex (tab order is document order)  [0]
+PASS  hu 1440 light day 0: every control, form field and named region has an accessible name  [1301 nodes]
+PASS  hu 1440: every text in the page around the demo meets its contrast floor in the light theme (178 texts, lowest 5.19)
+PASS  hu 1440 light: the whole landing (bar, 7 sections, the demo's introduction) has no text under 14px (167 texts)
+PASS  hu 1440 light: its reading text is at least 17px (the comparison table 16px); only labels, meta lines and sources are smaller
+PASS  hu 1440 light: no explanation in --muted on the landing; only labels, meta lines and sources
+PASS  hu 1440 light: the demo's day hints are 17px prose at most 60ch wide  [612px wide, 60ch 612px, 17px]
+PASS  hu 1440 light: the comparison is a table with a caption, 6 column and 6 row headers, 30 cells  [{"table":true,"cards":false,"caption":"Öt másik megoldás és ez a rendszer, öt szempont szerint","columns":6,"rows":6,"cells":30,"ours":"Ez a rendszerez a demó","labels":30,"navLabel":"Az oldal részei","sections":0}]
+PASS  hu 1440 light: this system's row is named as ours in its heading cell  [Ez a rendszerez a demó]
+PASS  hu 1440 light: the navigation is named, every section is named by its heading  [Az oldal részei; 0 unnamed]
+PASS  hu 1440 light: at desktop width the table shows and the cards do not
+PASS  hu 390: every text in the page around the demo meets its contrast floor in the light theme (199 texts, lowest 5.19)
+PASS  hu 390 light: the whole landing (bar, 7 sections, the demo's introduction) has no text under 14px (199 texts)
+PASS  hu 390 light: its reading text is at least 17px (the comparison table 16px); only labels, meta lines and sources are smaller
+PASS  hu 390 light: no explanation in --muted on the landing; only labels, meta lines and sources
+PASS  hu 390 light: the demo's day hints are 17px prose at most 60ch wide  [358px wide, 60ch 612px, 17px]
+PASS  hu 390: the flow diagram is an ordered list of five stations, each named by an h3  [{"ordered":true,"stations":5,"headings":5}]
+PASS  hu 390: every node of the diagram is read with its actor's name  [11 nodes]
+PASS  hu 390: the diagram's lines, arrows, swatches and lane names are hidden from screen readers
+PASS  hu 390: the demo cases are a list of three figures, each the customer's words as a blockquote, named by its meta line  [{"items":3,"figures":3,"quotes":3,"named":3,"captions":["Demóadat · 3. nap","Demóadat · 6. nap","Demóadat · 9. nap"]}]
+PASS  hu 390 light: the comparison is a table with a caption, 6 column and 6 row headers, 30 cells  [{"table":false,"cards":true,"caption":"Öt másik megoldás és ez a rendszer, öt szempont szerint","columns":6,"rows":6,"cells":30,"ours":"Ez a rendszerez a demó","labels":30,"navLabel":"Az oldal részei","sections":0}]
+PASS  hu 390 light: this system's row is named as ours in its heading cell  [Ez a rendszerez a demó]
+PASS  hu 390 light: the navigation is named, every section is named by its heading  [Az oldal részei; 0 unnamed]
+PASS  hu 390: on a phone the rows are cards, each cell labelled with its column  [{"cards":true,"labels":30}]
+PASS  en 1440: every text in the page around the demo meets its contrast floor in the dark theme (180 texts, lowest 6.67)
+PASS  en 1440 dark: the whole landing (bar, 7 sections, the demo's introduction) has no text under 14px (169 texts)
+PASS  en 1440 dark: its reading text is at least 17px (the comparison table 16px); only labels, meta lines and sources are smaller
+PASS  en 1440 dark: no explanation in --muted on the landing; only labels, meta lines and sources
+PASS  en 1440 dark: the demo's day hints are 17px prose at most 60ch wide  [612px wide, 60ch 612px, 17px]
+PASS  en 1440: the flow diagram is an ordered list of five stations, each named by an h3  [{"ordered":true,"stations":5,"headings":5}]
+PASS  en 1440: every node of the diagram is read with its actor's name  [11 nodes]
+PASS  en 1440: the diagram's lines, arrows, swatches and lane names are hidden from screen readers
+PASS  en 1440: the demo cases are a list of three figures, each the customer's words as a blockquote, named by its meta line  [{"items":3,"figures":3,"quotes":3,"named":3,"captions":["Demo data, translated from Hungarian · day 3","Demo data, translated from Hungarian · day 6","Demo data, translated from Hungarian · day 9"]}]
+PASS  en 1440 dark: the comparison is a table with a caption, 6 column and 6 row headers, 30 cells  [{"table":true,"cards":false,"caption":"Five other offers and this system, on five points","columns":6,"rows":6,"cells":30,"ours":"This systemthis demo","labels":30,"navLabel":"Page sections","sections":0}]
+PASS  en 1440 dark: this system's row is named as ours in its heading cell  [This systemthis demo]
+PASS  en 1440 dark: the navigation is named, every section is named by its heading  [Page sections; 0 unnamed]
+PASS  en 1440 dark: at desktop width the table shows and the cards do not
+PASS  en 1440: Enter on a section link puts focus on that section's heading  [alternatives-heading]
+PASS  en 1440: the heading reached by keyboard shows the focus ring  [What do the alternatives offer?]
+PASS  en 1440: the next Tab continues from the section, not from the top of the page  [Write on the portfolio site]
+PASS  en 1440: "back to top" by keyboard returns to the top with focus on the page's title  [{"id":"top-heading","y":0}]
+PASS  en 1440: Tab goes brand, then the seven section links in page order  [#top #problem #how-it-works #examples #demo #alternatives #why-us #contact]
+PASS  en 1440 light day 0: one h1, headings start at h1 and never skip a level  [{"h1":1,"jumps":0}]
+PASS  en 1440 light day 0: landmarks (header, main, footer, nav)  [{"main":1,"footer":1,"nav":2}]
+PASS  en 1440 light day 0: page language is en  [en]
+PASS  en 1440 light day 0: every status dot is hidden from screen readers and sits beside words  [10 dots, 0 bare]
+PASS  en 1440 light day 0: no positive tabindex (tab order is document order)  [0]
+PASS  en 1440 light day 0: every control, form field and named region has an accessible name  [1290 nodes]
+PASS  en 1440: every text in the page around the demo meets its contrast floor in the light theme (180 texts, lowest 5.19)
+PASS  en 1440 light: the whole landing (bar, 7 sections, the demo's introduction) has no text under 14px (169 texts)
+PASS  en 1440 light: its reading text is at least 17px (the comparison table 16px); only labels, meta lines and sources are smaller
+PASS  en 1440 light: no explanation in --muted on the landing; only labels, meta lines and sources
+PASS  en 1440 light: the demo's day hints are 17px prose at most 60ch wide  [612px wide, 60ch 612px, 17px]
+PASS  en 1440 light: the comparison is a table with a caption, 6 column and 6 row headers, 30 cells  [{"table":true,"cards":false,"caption":"Five other offers and this system, on five points","columns":6,"rows":6,"cells":30,"ours":"This systemthis demo","labels":30,"navLabel":"Page sections","sections":0}]
+PASS  en 1440 light: this system's row is named as ours in its heading cell  [This systemthis demo]
+PASS  en 1440 light: the navigation is named, every section is named by its heading  [Page sections; 0 unnamed]
+PASS  en 1440 light: at desktop width the table shows and the cards do not
+PASS  en 390: every text in the page around the demo meets its contrast floor in the light theme (201 texts, lowest 5.19)
+PASS  en 390 light: the whole landing (bar, 7 sections, the demo's introduction) has no text under 14px (201 texts)
+PASS  en 390 light: its reading text is at least 17px (the comparison table 16px); only labels, meta lines and sources are smaller
+PASS  en 390 light: no explanation in --muted on the landing; only labels, meta lines and sources
+PASS  en 390 light: the demo's day hints are 17px prose at most 60ch wide  [358px wide, 60ch 612px, 17px]
+PASS  en 390: the flow diagram is an ordered list of five stations, each named by an h3  [{"ordered":true,"stations":5,"headings":5}]
+PASS  en 390: every node of the diagram is read with its actor's name  [11 nodes]
+PASS  en 390: the diagram's lines, arrows, swatches and lane names are hidden from screen readers
+PASS  en 390: the demo cases are a list of three figures, each the customer's words as a blockquote, named by its meta line  [{"items":3,"figures":3,"quotes":3,"named":3,"captions":["Demo data, translated from Hungarian · day 3","Demo data, translated from Hungarian · day 6","Demo data, translated from Hungarian · day 9"]}]
+PASS  en 390 light: the comparison is a table with a caption, 6 column and 6 row headers, 30 cells  [{"table":false,"cards":true,"caption":"Five other offers and this system, on five points","columns":6,"rows":6,"cells":30,"ours":"This systemthis demo","labels":30,"navLabel":"Page sections","sections":0}]
+PASS  en 390 light: this system's row is named as ours in its heading cell  [This systemthis demo]
+PASS  en 390 light: the navigation is named, every section is named by its heading  [Page sections; 0 unnamed]
+PASS  en 390: on a phone the rows are cards, each cell labelled with its column  [{"cards":true,"labels":30}]
 PASS  hu 1440 day 0: one h1, headings start at h1 and never skip a level  [{"h1":1,"jumps":0}]
-PASS  hu 1440 day 0: landmarks (header, main, footer, nav)  [{"main":1,"footer":1,"nav":1}]
+PASS  hu 1440 day 0: landmarks (header, main, footer, nav)  [{"main":1,"footer":1,"nav":2}]
 PASS  hu 1440 day 0: page language is hu  [hu]
 PASS  hu 1440 day 0: every status dot is hidden from screen readers and sits beside words  [10 dots, 0 bare]
 PASS  hu 1440 day 0: no positive tabindex (tab order is document order)  [0]
-PASS  hu 1440 day 0: every control, form field and named region has an accessible name  [573 nodes]
+PASS  hu 1440 day 0: every control, form field and named region has an accessible name  [1301 nodes]
 PASS  hu 1440 day 1: one h1, headings start at h1 and never skip a level  [{"h1":1,"jumps":0}]
-PASS  hu 1440 day 1: landmarks (header, main, footer, nav)  [{"main":1,"footer":1,"nav":1}]
+PASS  hu 1440 day 1: landmarks (header, main, footer, nav)  [{"main":1,"footer":1,"nav":2}]
 PASS  hu 1440 day 1: page language is hu  [hu]
 PASS  hu 1440 day 1: every status dot is hidden from screen readers and sits beside words  [10 dots, 0 bare]
 PASS  hu 1440 day 1: no positive tabindex (tab order is document order)  [0]
-PASS  hu 1440 day 1: every control, form field and named region has an accessible name  [1045 nodes]
+PASS  hu 1440 day 1: every control, form field and named region has an accessible name  [1776 nodes]
 PASS  hu 1440 day 1: the first Tab stop is the skip link, shown with the focus ring  [Ugrás a jóváhagyásra váró javaslatokhoz]
-PASS  hu 1440 day 1: Tab reaches every visible control (31 of 31)  [Ugrás a jóváhagyásra váró javaslatokhoz > HU Magyar > EN English > Világos téma > Következő napTelik a nap… > Lejátszás magátólLejátszás leállítása]
+PASS  hu 1440 day 1: Tab reaches every visible control (45 of 45)  [Ugrás a jóváhagyásra váró javaslatokhoz > Ajánlattól a befizetésig > A probléma > Hogyan működik > Példák > Próbáld ki]
 PASS  hu 1440 day 1: every focused control shows the focus ring
 PASS  en 1440 day 0: one h1, headings start at h1 and never skip a level  [{"h1":1,"jumps":0}]
-PASS  en 1440 day 0: landmarks (header, main, footer, nav)  [{"main":1,"footer":1,"nav":1}]
+PASS  en 1440 day 0: landmarks (header, main, footer, nav)  [{"main":1,"footer":1,"nav":2}]
 PASS  en 1440 day 0: page language is en  [en]
 PASS  en 1440 day 0: every status dot is hidden from screen readers and sits beside words  [10 dots, 0 bare]
 PASS  en 1440 day 0: no positive tabindex (tab order is document order)  [0]
-PASS  en 1440 day 0: every control, form field and named region has an accessible name  [577 nodes]
+PASS  en 1440 day 0: every control, form field and named region has an accessible name  [1290 nodes]
 PASS  en 1440 day 1: one h1, headings start at h1 and never skip a level  [{"h1":1,"jumps":0}]
-PASS  en 1440 day 1: landmarks (header, main, footer, nav)  [{"main":1,"footer":1,"nav":1}]
+PASS  en 1440 day 1: landmarks (header, main, footer, nav)  [{"main":1,"footer":1,"nav":2}]
 PASS  en 1440 day 1: page language is en  [en]
 PASS  en 1440 day 1: every status dot is hidden from screen readers and sits beside words  [10 dots, 0 bare]
 PASS  en 1440 day 1: no positive tabindex (tab order is document order)  [0]
-PASS  en 1440 day 1: every control, form field and named region has an accessible name  [1047 nodes]
+PASS  en 1440 day 1: every control, form field and named region has an accessible name  [1763 nodes]
 PASS  en 1440 day 1: the first Tab stop is the skip link, shown with the focus ring  [Skip to the proposals waiting for you]
-PASS  en 1440 day 1: Tab reaches every visible control (31 of 31)  [Skip to the proposals waiting for you > HU Magyar > EN English > Light theme > Next dayPlaying the day… > Play it by itselfStop playing]
+PASS  en 1440 day 1: Tab reaches every visible control (46 of 46)  [Skip to the proposals waiting for you > From quote to payment > The problem > How it works > Examples > Try it]
 PASS  en 1440 day 1: every focused control shows the focus ring
 PASS  hu 1440: a Promotion is decided with Enter
 PASS  hu 1440: "Következő nap" works with Space  [day 1]
@@ -38,22 +131,24 @@ PASS  hu 1440: Enter in the subject sends the edited message
 PASS  hu 1440: focus lands on the next Proposal or the list heading after a Decision  [Első fizetési emlékeztetőÉrkezett: 1. napSárközi L]
 PASS  hu 1440: the agreed net Amount field is labelled and previews gross by typing
 PASS  hu 1440: "Megnyertük" works by keyboard
-PASS  hu 1440: the live region says each new day and its new Proposals once  [10. nap: nincs új javaslat. | 11. nap: 1 új javaslat vár rád. | 12. nap: 1 új javaslat vár rád.]
-PASS  hu: text at 200% (default size 32px) at 1280px, nothing cut off, no sideways scroll  [body text 26px; ]
-PASS  hu: text at 200% (default size 32px) at 390px, nothing cut off, no sideways scroll  [body text 26px; ]
+PASS  hu 1440: the live region says each new day and its new Proposals once  [10. nap: nincs új javaslat. | 11. nap: 1 új javaslat vár rád. | 12. nap: 2 új javaslat vár rád.]
+PASS  hu: text at 200% (default size 32px) at 1280px, nothing cut off, no sideways scroll  [body text 40px; ]
+PASS  hu: text at 200% (default size 32px) at 390px, nothing cut off, no sideways scroll  [body text 40px; ]
+PASS  hu: text at 200% (default size 32px) at 360px, nothing cut off, no sideways scroll  [body text 40px; ]
 PASS  hu: 1280px zoomed to 200% (640 CSS px)
 PASS  hu 390 day 1: one h1, headings start at h1 and never skip a level  [{"h1":1,"jumps":0}]
-PASS  hu 390 day 1: landmarks (header, main, footer, nav)  [{"main":1,"footer":1,"nav":1}]
+PASS  hu 390 day 1: landmarks (header, main, footer, nav)  [{"main":1,"footer":1,"nav":2}]
 PASS  hu 390 day 1: page language is hu  [hu]
 PASS  hu 390 day 1: every status dot is hidden from screen readers and sits beside words  [10 dots, 0 bare]
 PASS  hu 390 day 1: no positive tabindex (tab order is document order)  [0]
-PASS  hu 390 day 1: every control, form field and named region has an accessible name  [821 nodes]
+PASS  hu 390 day 1: every control, form field and named region has an accessible name  [1694 nodes]
 PASS  hu 390 day 1: the first Tab stop is the skip link, shown with the focus ring  [Ugrás a jóváhagyásra váró javaslatokhoz]
-PASS  hu 390 day 1: Tab reaches every visible control (31 of 31)  [Ugrás a jóváhagyásra váró javaslatokhoz > HU Magyar > EN English > Világos téma > Következő napTelik a nap… > Lejátszás magátólLejátszás leállítása]
+PASS  hu 390 day 1: Tab reaches every visible control (46 of 46)  [Ugrás a jóváhagyásra váró javaslatokhoz > Ajánlattól a befizetésig > A probléma > Hogyan működik > Példák > Próbáld ki]
 PASS  hu 390 day 1: every focused control shows the focus ring
 PASS  hu 390: the phone tabs move with arrow keys, Home and End  [briefing-tab, ledger-tab, proposals-tab]
 PASS  hu 390: the selected tab shows its panel
-PASS  en: text at 200% (default size 32px) at 1280px, nothing cut off, no sideways scroll  [body text 26px; ]
-PASS  en: text at 200% (default size 32px) at 390px, nothing cut off, no sideways scroll  [body text 26px; ]
+PASS  en: text at 200% (default size 32px) at 1280px, nothing cut off, no sideways scroll  [body text 40px; ]
+PASS  en: text at 200% (default size 32px) at 390px, nothing cut off, no sideways scroll  [body text 40px; ]
+PASS  en: text at 200% (default size 32px) at 360px, nothing cut off, no sideways scroll  [body text 40px; ]
 PASS  en: 1280px zoomed to 200% (640 CSS px)
-A11Y PASSED: 58 checks.
+A11Y PASSED: 152 checks.

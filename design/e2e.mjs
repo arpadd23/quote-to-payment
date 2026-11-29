@@ -20,18 +20,35 @@
 // layout, the contact button to the portfolio site, no sideways scroll), opens the pages with
 // JavaScript off (the page still reads and its links still jump, and nothing that needs
 // JavaScript shows), and serves the same folder at the server root and under a second sub-path.
+// It prints the page actions it checked, by kind, apart from its passes and section labels,
+// and writes what it prints to design/quality/e2e-run.txt as well.
 
 import { spawn } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { arrival, boundedWait, cardWith, cards, DAY_TURNS, dayOf, hydration, nextDay, openPage, pageProblems, scrollSettled, SECTIONS, settle } from './browser.mjs';
-import { root, serve } from './serve.mjs';
+import { startRun } from './run-file.mjs';
+import { dist, root, serve } from './serve.mjs';
 
+const runFile = startRun({ instrument: 'node design/e2e.mjs', file: 'design/quality/e2e-run.txt', failed: 'E2E FAILED: the run ended early.' });
+if (!existsSync(join(dist, 'index.html'))) throw new Error('no build in dist/: run npm run build first');
 const { server, origin, base } = await serve();
 const browser = await chromium.launch();
 const problems = [];
-const steps = [];
+/**
+ * The page actions the script performed and then checked (settled, then pageProblems), by
+ * kind. What it does only to reach a state, such as the days before a reload, is not counted.
+ */
+const actions = { click: 0, 'double click': 0, 'next day': 0, reload: 0, back: 0, forward: 0 };
+/** The passes and section labels: a width, a theme, a served path, a summary. Not page actions. */
+const passes = [];
+
+/** Counts one checked page action of `kind`, one of the keys of `actions`. */
+function checked(kind) {
+  if (!Object.hasOwn(actions, kind)) throw new Error(`not a kind of page action: ${kind}`);
+  actions[kind]++;
+}
 
 function fail(where, message) {
   problems.push(`${where}: ${message}`);
@@ -42,15 +59,16 @@ function check(where, condition, message) {
 }
 
 /**
- * Runs an action, waits for it to settle, and checks the page after it. `focusKept: false`
- * for a double click whose first click removed the button: the second lands on whatever moved
- * under the pointer, and a click on plain text puts focus on the page body in any browser.
+ * Runs an action of `kind` (a key of `actions`), waits for it to settle, checks the page after
+ * it, and counts it. `focusKept: false` for a double click whose first click removed the
+ * button: the second lands on whatever moved under the pointer, and a click on plain text puts
+ * focus on the page body in any browser.
  */
-async function act(page, where, action, { focusKept = true } = {}) {
+async function act(page, where, kind, action, { focusKept = true } = {}) {
   await action();
   await settle(page);
   for (const problem of await pageProblems(page, { afterAction: focusKept })) fail(where, problem);
-  steps.push(where);
+  checked(kind);
 }
 
 async function headingOf(card) {
@@ -85,13 +103,13 @@ async function hungarianByHand() {
   check(where(0), (await headingOf(first)) === 'Mehet magától?', 'the first Proposal is not the waiting Promotion');
   check(where(0), /második ajánlat-emlékeztető/i.test(await first.innerText()), 'the Promotion does not name its Category');
 
-  await act(page, where('0, promote'), () => first.getByRole('button', { name: 'Mehet magától' }).click());
+  await act(page, where('0, promote'), 'click', () => first.getByRole('button', { name: 'Mehet magától' }).click());
   check(where(0), (await cards(page).count()) === 0, 'the Promotion did not leave the list');
 
   const done = { edit: false, agreed: false, overpayment: false, escalation: false, accept: false };
   /** The next day, then what the walk-through does with that day's Proposals. */
   async function dayByHand() {
-    await act(page, `hu next day from ${await dayOf(page)}`, () => nextDay(page));
+    await act(page, `hu next day from ${await dayOf(page)}`, 'next day', () => nextDay(page));
     const day = await dayOf(page);
 
     // A refused edit, then a corrected one, on the first message of the first day that has one.
@@ -108,7 +126,7 @@ async function hungarianByHand() {
       check(where(day), /betűvel írt szám/.test(await message.locator('.editor__refusal').innerText()), 'the live check does not name a number word');
       for (let i = 0; i < ' Kérjük, három napon belül.'.length; i++) await page.keyboard.press('Backspace');
       await page.keyboard.type(' Kérjük, 3 napon belül.');
-      await act(page, where(`${day}, refused edit`), () => message.locator('form button[type="submit"]').click());
+      await act(page, where(`${day}, refused edit`), 'click', () => message.locator('form button[type="submit"]').click());
       const refusal = page.locator(`[data-proposal="${id}"] .editor__refusal`);
       check(where(day), await refusal.isVisible(), 'the refused edit shows no refusal');
       check(where(day), /saját szám áll [(].3.[)]/.test(await refusal.innerText()), 'the refusal does not quote the digit it found');
@@ -118,7 +136,7 @@ async function hungarianByHand() {
       await page.keyboard.press('Control+End');
       for (let i = 0; i < ' Kérjük, 3 napon belül.'.length; i++) await page.keyboard.press('Backspace');
       await page.keyboard.type(' Kérjük, mihamarabb rendezze.');
-      await act(page, where(`${day}, corrected edit`), () => page.locator(`[data-proposal="${id}"] form button[type="submit"]`).click());
+      await act(page, where(`${day}, corrected edit`), 'click', () => page.locator(`[data-proposal="${id}"] form button[type="submit"]`).click());
       check(where(day), (await page.locator(`.proposal-list > li:not(.is-leaving) > [data-proposal="${id}"]`).count()) === 0, 'the corrected edit did not go out');
       check(where(day), /Szerkesztve hagytad jóvá/.test(await page.locator('.ledger').innerText()), 'the Ledger does not say the edit was approved');
       done.edit = true;
@@ -126,7 +144,7 @@ async function hungarianByHand() {
 
     const overpayment = await cardWith(page, /^Túlfizetés/);
     if (overpayment) {
-      await act(page, where(`${day}, overpayment`), () => overpayment.getByRole('button', { name: 'Visszautalom' }).click());
+      await act(page, where(`${day}, overpayment`), 'click', () => overpayment.getByRole('button', { name: 'Visszautalom' }).click());
       done.overpayment = true;
     }
 
@@ -135,7 +153,7 @@ async function hungarianByHand() {
       await counter.locator('summary').click();
       await counter.getByLabel('Megegyezett nettó összeg').fill('527 760');
       await counter.locator('.agreed__sums').getByText(/670.255.Ft/).waitFor();
-      await act(page, where(`${day}, agreed Amount`), () => counter.getByRole('button', { name: 'Megnyertük' }).click());
+      await act(page, where(`${day}, agreed Amount`), 'click', () => counter.getByRole('button', { name: 'Megnyertük' }).click());
       check(where(day), /megegyezett nettó 527.760.Ft/.test(await page.locator('.ledger').innerText()), 'the Ledger does not record the agreed net Amount');
       done.agreed = true;
     }
@@ -148,7 +166,7 @@ async function hungarianByHand() {
       check(where(day), /elfogadásnak olvasta.*egy ember megerősíti/s.test(text), 'the accept card does not say a person must confirm');
       const won = /Megnyertnek jelölted/g;
       const before = ((await page.locator('.ledger').innerText()).match(won) ?? []).length;
-      await act(page, where(`${day}, confirm accept`), () => accept.getByRole('button', { name: 'Megnyertük' }).click());
+      await act(page, where(`${day}, confirm accept`), 'click', () => accept.getByRole('button', { name: 'Megnyertük' }).click());
       const after = ((await page.locator('.ledger').innerText()).match(won) ?? []).length;
       check(where(day), after === before + 1, 'the Ledger does not record the confirmed accept as won');
       done.accept = true;
@@ -156,17 +174,17 @@ async function hungarianByHand() {
 
     const escalation = await cardWith(page, /^Lejárt számla: mi legyen vele/);
     if (escalation) {
-      await act(page, where(`${day}, escalation`), () => escalation.getByRole('button', { name: 'Átadom behajtásra' }).click());
+      await act(page, where(`${day}, escalation`), 'click', () => escalation.getByRole('button', { name: 'Átadom behajtásra' }).click());
       done.escalation = true;
     }
 
     // A mix: approve the first message waiting, keep open on even days the first reply that can be kept open.
     const send = await cardWith(page, /Jóváhagyom és elküldöm/);
-    if (send) await act(page, where(`${day}, approve`), () => send.getByRole('button', { name: 'Jóváhagyom és elküldöm' }).click());
+    if (send) await act(page, where(`${day}, approve`), 'click', () => send.getByRole('button', { name: 'Jóváhagyom és elküldöm' }).click());
     const reply = day % 2 === 0 ? await cardOffering(page, /^Válasz, amely döntést kér/, 'Nyitva marad') : undefined;
-    if (reply) await act(page, where(`${day}, keep open`), () => reply.getByRole('button', { name: 'Nyitva marad' }).click());
+    if (reply) await act(page, where(`${day}, keep open`), 'click', () => reply.getByRole('button', { name: 'Nyitva marad' }).click());
     const promote = await cardWith(page, /^Mehet magától[?]/);
-    if (promote) await act(page, where(`${day}, promote`), () => promote.getByRole('button', { name: 'Mehet magától' }).click());
+    if (promote) await act(page, where(`${day}, promote`), 'click', () => promote.getByRole('button', { name: 'Mehet magától' }).click());
   }
   await boundedWait({ waitingFor: 'the page to reach day 21 by hand', turns: DAY_TURNS, until: async () => (await dayOf(page)) >= 21, step: dayByHand });
 
@@ -177,13 +195,13 @@ async function hungarianByHand() {
   // The one-Quote filter, and a sent message opened in place.
   await page.locator('.ledger select').selectOption('Q-06');
   const opened = page.locator('.entry__message summary').first();
-  await act(page, 'hu filter Q-06', () => opened.click());
+  await act(page, 'hu filter Q-06', 'click', () => opened.click());
   check('hu filter', await page.locator('.entry__message[open] .slot').first().isVisible(), 'the opened message marks no slot');
 
   // Start again, then let it play by itself to the end.
-  await act(page, 'hu restart', () => page.locator('.header__primary .btn').click());
+  await act(page, 'hu restart', 'click', () => page.locator('.header__primary .btn').click());
   check('hu restart', (await dayOf(page)) === 0, 'restart did not go back to day 0');
-  await act(page, 'hu autoplay', () => page.getByRole('button', { name: 'Lejátszás magától' }).click());
+  await act(page, 'hu autoplay', 'click', () => page.getByRole('button', { name: 'Lejátszás magától' }).click());
   check('hu autoplay', (await dayOf(page)) === 21, `autoplay stopped on day ${await dayOf(page)}`);
   check('hu autoplay', await page.locator('#closing').isVisible(), 'no closing summary after autoplay');
   await context.close();
@@ -196,10 +214,10 @@ async function englishPass() {
   for (const problem of await pageProblems(page)) fail('en 1440', problem);
   check('en', await page.getByText('are Hungarian demo data').isVisible(), 'the English page does not say the data is Hungarian');
   check('en', (await headingOf(cards(page).first())) === 'Let it go alone?', 'the first English Proposal is not the Promotion');
-  await act(page, 'en promote', () => cards(page).first().getByRole('button', { name: 'Let it go alone' }).click());
-  for (let i = 0; i < 3; i++) await act(page, `en next day ${i + 1}`, () => nextDay(page));
+  await act(page, 'en promote', 'click', () => cards(page).first().getByRole('button', { name: 'Let it go alone' }).click());
+  for (let i = 0; i < 3; i++) await act(page, `en next day ${i + 1}`, 'next day', () => nextDay(page));
   const send = await cardWith(page, /Approve and send/);
-  if (send) await act(page, 'en approve', () => send.getByRole('button', { name: 'Approve and send' }).click());
+  if (send) await act(page, 'en approve', 'click', () => send.getByRole('button', { name: 'Approve and send' }).click());
   check('en', (await dayOf(page)) === 3, 'the English page is not on day 3');
   await context.close();
 }
@@ -218,16 +236,16 @@ async function phonePass() {
     problems,
   });
   for (const problem of await pageProblems(page)) fail('hu 390', problem);
-  await act(page, 'hu 390 promote', () => cards(page).first().getByRole('button', { name: 'Mehet magától' }).click());
-  for (let i = 0; i < 3; i++) await act(page, `hu 390 next day ${i + 1}`, () => nextDay(page));
+  await act(page, 'hu 390 promote', 'click', () => cards(page).first().getByRole('button', { name: 'Mehet magától' }).click());
+  for (let i = 0; i < 3; i++) await act(page, `hu 390 next day ${i + 1}`, 'next day', () => nextDay(page));
   const send = await cardWith(page, /Jóváhagyom és elküldöm/);
-  if (send) await act(page, 'hu 390 approve', () => send.getByRole('button', { name: 'Jóváhagyom és elküldöm' }).click());
+  if (send) await act(page, 'hu 390 approve', 'click', () => send.getByRole('button', { name: 'Jóváhagyom és elküldöm' }).click());
   for (const tab of ['briefing', 'ledger', 'proposals']) {
-    await act(page, `hu 390 tab ${tab}`, () => page.locator(`#${tab}-tab`).click());
+    await act(page, `hu 390 tab ${tab}`, 'click', () => page.locator(`#${tab}-tab`).click());
   }
   // The whole Ledger, every customer name and job title of the Cast, at the narrowest width.
-  await act(page, 'hu 390 ledger tab', () => page.locator('#ledger-tab').click());
-  await act(page, 'hu 390 earlier days', () => page.locator('.ledger__more').click());
+  await act(page, 'hu 390 ledger tab', 'click', () => page.locator('#ledger-tab').click());
+  await act(page, 'hu 390 earlier days', 'click', () => page.locator('.ledger__more').click());
   for (const width of [360, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     for (const problem of await pageProblems(page)) fail(`hu ${width} whole ledger`, problem);
@@ -249,7 +267,7 @@ async function cardIds(page) {
 async function doubleClickDecision(page, where, id, buttonName) {
   const before = await cardIds(page);
   const card = page.locator(`.proposal-list > li:not(.is-leaving) > [data-proposal="${id}"]`);
-  await act(page, where, () => card.getByRole('button', { name: buttonName, exact: true }).dblclick(), { focusKept: false });
+  await act(page, where, 'double click', () => card.getByRole('button', { name: buttonName, exact: true }).dblclick(), { focusKept: false });
   const after = await cardIds(page);
   check(where, !after.includes(id), `${buttonName}: the Proposal did not leave the list`);
   const lost = before.filter((other) => other !== id && !after.includes(other));
@@ -280,7 +298,7 @@ async function rapidClicks() {
     const day = await dayOf(page);
     // Into the last day the button itself is replaced (by "Újrakezdés", beside a new sentence),
     // so the second click may land on text; before that the same button stays under the pointer.
-    await act(page, where(`next day from ${day}`), () => page.locator('[data-primary="next-day"]').dblclick(), { focusKept: day + 1 < 21 });
+    await act(page, where(`next day from ${day}`), 'double click', () => page.locator('[data-primary="next-day"]').dblclick(), { focusKept: day + 1 < 21 });
     check(where(`next day from ${day}`), (await dayOf(page)) === day + 1, `a double click moved from day ${day} to day ${await dayOf(page)}`);
     covered.add('next-day');
 
@@ -306,7 +324,7 @@ async function rapidClicks() {
         await page.keyboard.press('Control+End');
         await page.keyboard.type(' Köszönjük.');
         const before = await cardIds(page);
-        await act(page, where('edit send'), () => message.locator('form button[type="submit"]').dblclick(), { focusKept: false });
+        await act(page, where('edit send'), 'double click', () => message.locator('form button[type="submit"]').dblclick(), { focusKept: false });
         const after = await cardIds(page);
         check(where('edit send'), !after.includes(id), 'the edited message did not go out');
         check(where('edit send'), before.filter((o) => o !== id && !after.includes(o)).length === 0, 'the second click decided another Proposal');
@@ -319,7 +337,7 @@ async function rapidClicks() {
       const takeBack = page.locator('.approval__action').first();
       if ((await takeBack.count()) > 0) {
         const alone = await page.locator('.approval__action').count();
-        await act(page, where('take back'), () => takeBack.dblclick(), { focusKept: false });
+        await act(page, where('take back'), 'double click', () => takeBack.dblclick(), { focusKept: false });
         check(where('take back'), (await page.locator('.approval__action').count()) === alone - 1, 'a double click took back more than one Category');
         covered.add('take-back');
       }
@@ -328,31 +346,31 @@ async function rapidClicks() {
   await boundedWait({ waitingFor: 'the page to reach day 21 by double clicks', turns: DAY_TURNS, until: async () => (await dayOf(page)) >= 21, step: dayByDoubleClicks });
 
   // Start again twice in a row: one fresh run on day 0, working.
-  await act(page, where('restart'), () => page.locator('.header__primary .btn').dblclick());
+  await act(page, where('restart'), 'double click', () => page.locator('.header__primary .btn').dblclick());
   check(where('restart'), (await dayOf(page)) === 0, 'a double click on Újrakezdés did not land on day 0');
-  await act(page, where('after restart'), () => nextDay(page));
+  await act(page, where('after restart'), 'next day', () => nextDay(page));
   check(where('after restart'), (await dayOf(page)) === 1, 'the restarted demo does not move on');
   covered.add('restart');
 
   // The switches and toggles: a double click is one press, not two that cancel out.
   const themeBefore = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
-  await act(page, where('theme switch'), () => page.locator('.theme-switch').dblclick());
+  await act(page, where('theme switch'), 'double click', () => page.locator('.theme-switch').dblclick());
   const themeAfter = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
   check(where('theme switch'), themeAfter !== themeBefore, `a double click left the theme at ${themeAfter}`);
-  await act(page, where('theme switch back'), () => page.locator('.theme-switch').click());
+  await act(page, where('theme switch back'), 'click', () => page.locator('.theme-switch').click());
   covered.add('theme');
   // The opened days push the toggle down the page, so the second click lands on Ledger text.
-  await act(page, where('earlier days'), () => page.locator('.ledger__more').dblclick(), { focusKept: false });
+  await act(page, where('earlier days'), 'double click', () => page.locator('.ledger__more').dblclick(), { focusKept: false });
   check(where('earlier days'), (await page.locator('.ledger__more').getAttribute('aria-expanded')) === 'true', 'a double click did not leave the earlier days open');
   covered.add('ledger-toggle');
-  await act(page, where('autoplay'), () => page.getByRole('button', { name: 'Lejátszás magától' }).dblclick());
+  await act(page, where('autoplay'), 'double click', () => page.getByRole('button', { name: 'Lejátszás magától' }).dblclick());
   check(where('autoplay'), (await dayOf(page)) === 21, `a double click on Lejátszás magától stopped it on day ${await dayOf(page)}`);
   covered.add('autoplay');
 
   for (const needed of ['promote', 'next-day', 'edit', 'take-back', 'restart', 'send:Jóváhagyom és elküldöm', 'send:Nem küldöm', 'reply:Nyitva marad', 'reply:Elveszett', 'reply:Megnyertük', 'overpayment:Jóváírásként marad', 'escalate:Még várok']) {
     check('hu rapid', covered.has(needed), `never double-clicked: ${needed}`);
   }
-  steps.push(`rapid clicks: ${[...covered].join(', ')}`);
+  passes.push(`rapid clicks: ${[...covered].join(', ')}`);
   console.log(`Double-clicked: ${[...covered].join(', ')}.`);
   await context.close();
 }
@@ -368,30 +386,31 @@ async function navigation() {
   await settle(page);
   check('reload', (await dayOf(page)) === 0, `a reload in the middle of the demo opened on day ${await dayOf(page)}`);
   for (const problem of await pageProblems(page)) fail('reload', problem);
+  checked('reload');
   check('reload', (await cardWith(page, /^Mehet magától[?]/)) !== undefined, 'the reloaded demo does not open with the Promotion');
-  await act(page, 'reload then next day', () => nextDay(page));
-  steps.push('reload');
+  await act(page, 'reload then next day', 'next day', () => nextDay(page));
 
-  // The language switch is a link: it goes to the English page, and back returns.
+  // The language switch is a link: it goes to the English page, and back returns. The switch's
+  // click and forward are followed by no pageProblems, so they are not counted as checked actions.
   await page.locator('.lang-switch a[hreflang="en"]').click();
   await page.waitForURL(/en[.]html$/);
   await page.waitForSelector('.header__day-number');
   await settle(page);
   check('language', (await page.evaluate(() => document.documentElement.lang)) === 'en', 'the switch did not open the English page');
   check('language', (await dayOf(page)) === 0, 'the English page did not open on day 0');
-  await act(page, 'language then next day', () => nextDay(page));
+  await act(page, 'language then next day', 'next day', () => nextDay(page));
   await page.goBack({ waitUntil: 'networkidle' });
   await page.waitForSelector('.header__day-number');
   await settle(page);
   check('back', (await page.evaluate(() => document.documentElement.lang)) === 'hu', 'back did not return to the Hungarian page');
   check('back', /index[.]html$/.test(page.url()), `back went to ${page.url()}`);
   for (const problem of await pageProblems(page)) fail('back', problem);
-  await act(page, 'back then next day', () => nextDay(page));
+  checked('back');
+  await act(page, 'back then next day', 'next day', () => nextDay(page));
   check('back', (await dayOf(page)) >= 1, 'the page after back does not work');
   await page.goForward({ waitUntil: 'networkidle' });
   await page.waitForSelector('.header__day-number');
   check('forward', (await page.evaluate(() => document.documentElement.lang)) === 'en', 'forward did not return to the English page');
-  steps.push('language switch, back, forward');
   await context.close();
 }
 
@@ -432,7 +451,7 @@ async function landingPass(file, lang, width) {
 
   // Every link in page order, then one back up the page.
   for (const id of ARRIVALS) {
-    await act(page, where(`nav #${id}`), () => page.locator(`.site-nav__link[href="#${id}"]`).click());
+    await act(page, where(`nav #${id}`), 'click', () => page.locator(`.site-nav__link[href="#${id}"]`).click());
     await page
       .waitForFunction((id) => document.querySelector('.site-nav [aria-current="location"]')?.getAttribute('href') === `#${id}`, id, { timeout: 3000 })
       .catch(() => undefined);
@@ -445,7 +464,7 @@ async function landingPass(file, lang, width) {
   check(where('reduced motion'), right === (await page.evaluate(() => window.scrollY)), 'the jump was not instant under reduced motion');
 
   // The brand goes to the top.
-  await act(page, where('brand'), () => page.locator('.site-header__brand').click());
+  await act(page, where('brand'), 'click', () => page.locator('.site-header__brand').click());
   const top = await checkArrival(page, where('brand'), 'top', { current: false });
   check(where('brand'), top.scrollY === 0, `the brand left the page at ${top.scrollY}px`);
 
@@ -466,7 +485,7 @@ async function landingPass(file, lang, width) {
     check(where('back to top'), overlap.fixed, 'the next-day button is not at the bottom of the screen inside the demo');
     check(where('back to top'), !overlap.overlap, 'the back-to-top button covers the next-day button');
   }
-  await act(page, where('back to top'), () => page.locator('.back-to-top').click());
+  await act(page, where('back to top'), 'click', () => page.locator('.back-to-top').click());
   const back = await checkArrival(page, where('back to top'), 'top', { current: false });
   check(where('back to top'), back.scrollY === 0, `back to top stopped at ${back.scrollY}px`);
   await page.locator('.back-to-top').waitFor({ state: 'hidden', timeout: 3000 }).catch(() => fail(where('back to top'), 'still shown at the top'));
@@ -476,7 +495,7 @@ async function landingPass(file, lang, width) {
     const docked = await page.evaluate(() => getComputedStyle(document.querySelector('.header__primary')).position);
     check(where('bottom bar'), docked !== 'fixed', 'the next-day button floats over the introduction');
   }
-  steps.push(`landing ${lang} ${width}`);
+  passes.push(`landing ${lang} ${width}`);
   await context.close();
 }
 
@@ -494,7 +513,7 @@ async function landingNavigation() {
     await scrollSettled(page);
     await checkArrival(page, `hu 390 smooth #${id}`, id);
   }
-  steps.push('landing smooth scroll');
+  passes.push('landing smooth scroll');
   await context.close();
 
   // A visitor who arrives at a section's address lands on it, after the demo has rendered above it.
@@ -502,7 +521,7 @@ async function landingNavigation() {
   await settle(arrived.page);
   await scrollSettled(arrived.page);
   await checkArrival(arrived.page, 'en arrival #alternatives', 'alternatives', { focus: false });
-  steps.push('arrival at a section address');
+  passes.push('arrival at a section address');
   await arrived.context.close();
 }
 
@@ -518,11 +537,17 @@ async function checkHydration(page, where, theme) {
   check(where, at.layoutShift < 0.001, `layout shift ${at.layoutShift}, which Lighthouse would not show as 0`);
 }
 
-/** Runs a command of ours (shell: npx is a .cmd on Windows), resolving when it succeeds. */
+/**
+ * Runs a command of ours (shell: npx is a .cmd on Windows), resolving when it succeeds. What it
+ * prints goes through this process's own output, so the run file keeps it too.
+ */
 function run(command, env = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, { shell: true, stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, ...env } });
-    child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`${command} exited with ${code}`))));
+    const child = spawn(command, { shell: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } });
+    child.stdout.on('data', (chunk) => process.stdout.write(chunk));
+    child.stderr.on('data', (chunk) => process.stderr.write(chunk));
+    // 'close', not 'exit': by then everything the command printed has come through.
+    child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`${command} exited with ${code}`))));
   });
 }
 
@@ -537,7 +562,7 @@ async function hydrationPass() {
         const where = `hydration ${lang} ${theme} ${width}`;
         const { page, context } = await openPage(browser, { base, origin, file, width, height: width < 768 ? 844 : 900, theme, problems });
         await checkHydration(page, where, theme);
-        steps.push(where);
+        passes.push(where);
         await context.close();
       }
     }
@@ -556,7 +581,7 @@ async function hydrationPass() {
         const where = `hydration development ${lang} ${theme}`;
         const { page, context } = await openPage(browser, { base: dev.base, origin: dev.origin, file, width: 1440, theme, problems });
         await checkHydration(page, where, theme);
-        steps.push(where);
+        passes.push(where);
         await context.close();
       }
     }
@@ -602,7 +627,7 @@ async function backToTopAtTheEnd() {
       const at = await coveredByBackToTop(page);
       check(where, at.atEnd, 'the page did not scroll to its end');
       check(where, at.covered.length === 0, `the button covers ${at.covered.join(', ')}`);
-      steps.push(where);
+      passes.push(where);
       await context.close();
     }
   }
@@ -720,7 +745,7 @@ async function flowDiagram() {
       const missing = at.nodes.filter((node) => !tree.includes(`${node.who} ${node.what}`)).map((node) => `${node.who} ${node.what}`);
       check(where, tree.trimStart().startsWith('- list'), 'the stations are not exposed as a list');
       check(where, missing.length === 0, `not read with its actor: ${missing.join('; ')}`);
-      steps.push(where);
+      passes.push(where);
       await context.close();
     }
   }
@@ -860,7 +885,7 @@ async function landingSections() {
       // Contact: a heading, one sentence and one primary button, to the portfolio site.
       check(where, at.contactLinks.length === 1 && at.contactLinks[0].primary && at.contactLinks[0].href === PORTFOLIO_URL, `contact links: ${JSON.stringify(at.contactLinks)}`);
       check(where, at.contactBlocks === 3, `the contact block has ${at.contactBlocks} parts, not heading, sentence and button`);
-      steps.push(where);
+      passes.push(where);
       await context.close();
     }
   }
@@ -922,7 +947,7 @@ async function withoutJavaScript() {
         await page.locator(`.site-nav__link[href="#${id}"]`).click();
         await checkArrival(page, `${where} #${id}`, id, { focus: false, current: false });
       }
-      steps.push(where);
+      passes.push(where);
       await context.close();
     }
   }
@@ -941,7 +966,7 @@ async function otherPaths() {
         check(`${subPath}${file}`, (await dayOf(page)) === 1, 'the demo does not move on');
         const fonts = await page.evaluate(() => document.fonts.check('400 15px "Plex Sans"') && document.fonts.check('500 15px "Plex Mono"'));
         check(`${subPath}${file}`, fonts, 'the fonts did not load');
-        steps.push(`served at ${subPath}${file}`);
+        passes.push(`served at ${subPath}${file}`);
         await context.close();
       }
     } finally {
@@ -950,6 +975,8 @@ async function otherPaths() {
   }
 }
 
+/** What stopped the main body before its end, if anything: the run then ended early. */
+let early;
 try {
   await hungarianByHand();
   await englishPass();
@@ -964,17 +991,21 @@ try {
   await withoutJavaScript();
   await otherPaths();
 } catch (error) {
-  fail('run', error instanceof Error ? error.stack ?? error.message : String(error));
+  early = { error };
 } finally {
   await browser.close();
   server.close();
 }
 
-console.log(`${steps.length} actions checked.`);
-if (problems.length > 0) {
-  console.log(`E2E FAILED (${problems.length}):`);
-  for (const problem of problems) console.log(`  ${problem}`);
+const total = Object.values(actions).reduce((sum, n) => sum + n, 0);
+console.log(`Page actions checked: ${total} (${Object.entries(actions).map(([kind, n]) => `${kind} ${n}`).join(', ')}).`);
+console.log(`Passes and section labels: ${passes.length}.`);
+// The early end counts as one problem; it is said once, on its own line, above the verdict.
+const failures = problems.length + (early ? 1 : 0);
+if (early) runFile.endedEarly(early.error);
+if (failures > 0) {
+  runFile.verdict(`E2E FAILED (${failures}):`, ...problems.map((problem) => `  ${problem}`));
   process.exitCode = 1;
 } else {
-  console.log('E2E PASSED: the static HTML hydrated in place, no console errors or warnings, no outside requests, no sideways scroll, no lost values, focus kept after every action (except where a double click’s second click lands on plain text), every double click acted once.');
+  runFile.verdict('E2E PASSED: the static HTML hydrated in place, no console errors or warnings, no outside requests, no sideways scroll, no lost values, focus kept after every action (except where a double click’s second click lands on plain text), every double click acted once.');
 }

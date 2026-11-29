@@ -6,14 +6,20 @@
 // --muted only for labels) on the whole landing, the flow diagram as a screen reader gets it,
 // the demo cases as quotes, the comparison table's headers and its phone cards, and the keyboard
 // through the navigation and back to top. Run after a build:
-// node design/a11y.mjs. Prints one line per check; exits 1 if any fails.
+// node design/a11y.mjs. Prints one line per check; exits 1 if any fails. Writes what it prints
+// to design/quality/a11y-run.txt as well.
 // What it cannot judge (how a screen reader voices the page) is listed in
 // design/quality/accessibility.md.
 
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { cardWith, dayOf, nextDay, openPage, pageProblems, playTo, settle } from './browser.mjs';
-import { serve } from './serve.mjs';
+import { startRun } from './run-file.mjs';
+import { dist, serve } from './serve.mjs';
 
+const runFile = startRun({ instrument: 'node design/a11y.mjs', file: 'design/quality/a11y-run.txt', failed: 'A11Y FAILED: the run ended early.' });
+if (!existsSync(join(dist, 'index.html'))) throw new Error('no build in dist/: run npm run build first');
 const { server, origin, base } = await serve();
 const browser = await chromium.launch();
 const problems = [];
@@ -482,6 +488,8 @@ async function landingKeyboard(page, label) {
   record(`${label}: Tab goes brand, then the seven section links in page order`, JSON.stringify(order) === JSON.stringify(expected), order.join(' '));
 }
 
+/** What stopped the main body before its end, if anything: the run then ended early. */
+let early;
 try {
   for (const [file, lang] of [
     ['index.html', 'hu'],
@@ -542,7 +550,7 @@ try {
     await context.close();
   }
 } catch (error) {
-  problems.push(error instanceof Error ? (error.stack ?? error.message) : String(error));
+  early = { error };
 } finally {
   await browser.close();
   server.close();
@@ -550,6 +558,7 @@ try {
 
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.check}${r.detail ? `  [${r.detail}]` : ''}`);
 for (const p of problems) console.log(`PROBLEM  ${p}`);
-const failed = results.filter((r) => !r.ok).length + problems.length;
-console.log(failed === 0 ? `A11Y PASSED: ${results.length} checks.` : `A11Y FAILED: ${failed} of ${results.length} checks or problems.`);
+const failed = results.filter((r) => !r.ok).length + problems.length + (early ? 1 : 0);
+if (early) runFile.endedEarly(early.error);
+runFile.verdict(failed === 0 ? `A11Y PASSED: ${results.length} checks.` : `A11Y FAILED: ${failed} of ${results.length} checks or problems.`);
 process.exitCode = failed === 0 ? 0 : 1;
