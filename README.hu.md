@@ -51,7 +51,7 @@ Mindegyikhez tartoznak tesztek, amelyek elbuknának, ha megtörténne, a teljes 
 
 | Mi | Érték | A mérés módja |
 |---|---|---|
-| Automatikus tesztek | 1620 teszt 58 fájlban, mind sikeres | `npm test`, PowerShellből, 2026-11-29 |
+| Automatikus tesztek | 1622 teszt 58 fájlban, mind sikeres | `npm test`, PowerShellből, 2026-11-30 |
 | Tiltott események saját tesztekkel | 7-ből 7 | a fenti táblázat |
 | Teljes lefutás | 14 ügyfél, 31 árajánlat, a 21. napig | `src/demo/driver.test.ts` a `src/demo/cast.ts` adataival |
 | Számellenőrzés generált szövegeken | 600 beszúrt tiltott elem, mind visszadobva; 400 újrakevert tiszta szöveg, mind átengedve | `src/core/wording-guard.test.ts`, „generated Wordings” |

@@ -53,7 +53,7 @@ Each has tests that would fail if it happened, and the full three-week run check
 
 | What | Value | How |
 |---|---|---|
-| Automated tests | 1620 in 58 files, all passing | `npm test`, from PowerShell, 2026-11-29 |
+| Automated tests | 1622 in 58 files, all passing | `npm test`, from PowerShell, 2026-11-30 |
 | Never-events with their own tests | 7 of 7 | the table above |
 | Full-story run | 14 customers, 31 quotes, through day 21 | `src/demo/driver.test.ts` on `src/demo/cast.ts` |
 | Number guard on generated texts | 600 inserted violations, all rejected; 400 clean recombinations, all passed | `src/core/wording-guard.test.ts`, "generated Wordings" |

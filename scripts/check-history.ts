@@ -6,8 +6,8 @@
 // last line, HISTORY CHECK PASSED or HISTORY CHECK FAILED; exit code 0 or 1. Read the verdict
 // from the text. The logic is in scripts/history-findings.ts; this file only runs git and prints.
 
-import { checkHistory, headGrepArgs, LOG_ARGS } from './history-findings';
-import type { HistoryInput } from './history-findings';
+import { checkHistory, failedVerdict, headGrepArgs, LOG_ARGS } from './history-findings';
+import type { HistoryInput, HistoryVerdict } from './history-findings';
 import { runProcess } from './process-runner';
 
 const TEN_MINUTES = 10 * 60 * 1000;
@@ -20,28 +20,27 @@ async function git(name: string, repo: string, args: readonly string[], allowedC
   try {
     const result = await runProcess('git', ['-C', repo, ...args], '', TEN_MINUTES);
     if (result.code !== null && allowedCodes.includes(result.code)) return { stdout: result.stdout };
-    const said = result.stderr.trim().split(String.fromCharCode(10))[0] ?? '';
-    return { failure: `git ${name} exited with code ${result.code}${said === '' ? '' : ': ' + said}` };
+    const firstErrorLine = result.stderr.trim().split(String.fromCharCode(10))[0] ?? '';
+    return { failure: `git ${name} exited with code ${result.code}${firstErrorLine === '' ? '' : ': ' + firstErrorLine}` };
   } catch (error) {
     return { failure: `git ${name} could not be run (${error instanceof Error ? error.message : String(error)})` };
   }
 }
 
-async function main(repo: string): Promise<{ passed: boolean; output: readonly string[] }> {
-  const failed = (reason: string) => ({ passed: false, output: [`HISTORY CHECK FAILED: ${reason}`] });
+async function main(repo: string): Promise<HistoryVerdict> {
   const top = await git('rev-parse', repo, ['rev-parse', '--show-toplevel']);
-  if ('failure' in top) return failed(top.failure);
+  if ('failure' in top) return failedVerdict(top.failure);
   const root = top.stdout.trim();
   const log = await git('log', root, LOG_ARGS);
-  if ('failure' in log) return failed(log.failure);
+  if ('failure' in log) return failedVerdict(log.failure);
   // An empty repo has no HEAD commit: rev-parse exits 1 and there is no tree to search.
   const headCommit = await git('rev-parse HEAD', root, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], [0, 1]);
-  if ('failure' in headCommit) return failed(headCommit.failure);
+  if ('failure' in headCommit) return failedVerdict(headCommit.failure);
   let head: HistoryInput['head'] = null;
   const commit = headCommit.stdout.trim();
   if (commit !== '') {
     const grep = await git('grep', root, headGrepArgs(commit), [0, 1]);
-    if ('failure' in grep) return failed(grep.failure);
+    if ('failure' in grep) return failedVerdict(grep.failure);
     head = { commit, grep: grep.stdout };
   }
   return checkHistory({ log: log.stdout, head });

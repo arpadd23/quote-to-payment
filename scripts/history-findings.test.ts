@@ -12,13 +12,17 @@ type Commit = {
   readonly ref?: string;
   readonly author?: string;
   readonly committer?: string;
+  readonly committedAt?: number;
   readonly message?: string;
   readonly patch?: string;
 };
 
+/** The committer time of the commit that moved the test addresses to a reserved domain, in unix seconds. */
+const MOVE = 1795992182;
+
 /** One commit as LOG_ARGS makes git print it: NUL-separated header fields, the message, then the patch. */
-function commit({ sha = SHA_A, ref = 'refs/heads/main', author = NOREPLY, committer = NOREPLY, message = 'Add a file' + NL, patch = '' }: Commit): string {
-  return [NUL + sha, ref, author, committer, message, NL + patch].join(NUL);
+function commit({ sha = SHA_A, ref = 'refs/heads/main', author = NOREPLY, committer = NOREPLY, committedAt = MOVE - 86400, message = 'Add a file' + NL, patch = '' }: Commit): string {
+  return [NUL + sha, ref, author, committer, String(committedAt), message, NL + patch].join(NUL);
 }
 
 /** The patch of a commit that adds one new file with the given lines (git's -U0 output). */
@@ -115,6 +119,7 @@ describe('the history check, on e-mail addresses', () => {
     const allowed = [
       address('98765+someone', 'users.noreply.github.com'),
       address('someone', 'users.noreply.github.com'),
+      address('noreply', 'github.com'),
       address('noreply', 'anthropic.com'),
       address('a', 'example.com'),
       address('a', 'mail.example.net'),
@@ -129,7 +134,7 @@ describe('the history check, on e-mail addresses', () => {
       message: 'Co-Authored-By: Claude <' + address('noreply', 'anthropic.com') + '>' + NL,
       patch: addFile('src/addresses.ts', allowed),
     });
-    expect(checkHistory({ log, head: null })).toEqual({ passed: true, output: ['HISTORY CHECK PASSED: 1 commits, 12 lines scanned'] });
+    expect(checkHistory({ log, head: null })).toEqual({ passed: true, output: ['HISTORY CHECK PASSED: 1 commits, 13 lines scanned'] });
   });
 
   it('does not take a lookalike of a reserved domain for one', () => {
@@ -142,8 +147,14 @@ describe('the history check, on e-mail addresses', () => {
     ]);
   });
 
-  it('does not take package names, versions or decorators for addresses', () => {
-    const lines = ['"@types/node": "^26.6.6",', 'npx vitest' + '@' + '4.1.12 run', '@media (min-width: 40rem) {', 'node_modules/' + '@' + 'vitejs/plugin-react'];
+  it('does not take package names, versions, decorators or image file names for addresses', () => {
+    const lines = [
+      '"@types/node": "^26.6.6",',
+      'npx vitest' + '@' + '4.1.12 run',
+      '@media (min-width: 40rem) {',
+      'node_modules/' + '@' + 'vitejs/plugin-react',
+      ...['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif', 'ico'].map((type) => '<img src="logo' + '@' + '2x.' + type + '">'),
+    ];
     expect(checkHistory({ log: commit({ patch: addFile('package.json', lines) }), head: null }).passed).toBe(true);
   });
 });
@@ -169,6 +180,37 @@ describe('the history check, on the historical example.hu exception', () => {
       `- e-mail address, example.hu still at HEAD: ${OLD} | src/core/engine.test.ts line 12 | commit aaaaaaaaaaaa | reached from HEAD`,
       'excepted 1: example.hu addresses in the history (test addresses from before the move to a reserved domain)',
       'HISTORY CHECK FAILED: 1 findings in 1 commits, 3 lines scanned',
+    ]);
+  });
+
+  it('finds an example.hu address committed at or after the move to a reserved domain, on any branch', () => {
+    const log =
+      commit({ sha: 'a'.repeat(40), committedAt: MOVE - 1, patch: addFile('src/core/a.test.ts', [OLD]) }) +
+      commit({ sha: 'b'.repeat(40), committedAt: MOVE, patch: addFile('src/core/b.test.ts', [OLD]) }) +
+      commit({ sha: 'c'.repeat(40), ref: 'refs/heads/second', committedAt: MOVE + 3600, message: 'Write to ' + OLD + NL });
+    expect(checkHistory({ log, head: null }).output).toEqual([
+      `- e-mail address, example.hu after the move to a reserved domain: ${OLD} | src/core/b.test.ts line 1 | commit bbbbbbbbbbbb | reached from refs/heads/main`,
+      `- e-mail address, example.hu after the move to a reserved domain: ${OLD} | commit message line 1 | commit cccccccccccc | reached from refs/heads/second`,
+      'excepted 1: example.hu addresses in the history (test addresses from before the move to a reserved domain)',
+      'HISTORY CHECK FAILED: 2 findings in 3 commits, 7 lines scanned',
+    ]);
+  });
+});
+
+describe('the history check, on binary files', () => {
+  /** The patch of a commit that adds a binary file: git prints no text for it. */
+  const addBinary = (path: string): string =>
+    [`diff --git a/${path} b/${path}`, 'new file mode 100644', 'index 0000000..1111111', `Binary files /dev/null and b/${path} differ`, ''].join(NL);
+
+  it('counts the images and fonts it could not scan, and finds any other binary file, since it holds text git cannot show', () => {
+    const deleted = ['diff --git a/old.bin b/old.bin', 'deleted file mode 100644', 'index 1111111..0000000', 'Binary files a/old.bin and /dev/null differ', ''].join(NL);
+    const log =
+      commit({ sha: 'a'.repeat(40), patch: addBinary('design/screenshots/hero.png') + addBinary('public/fonts/Inter.WOFF2') + addBinary('a.jpg') }) +
+      commit({ sha: 'b'.repeat(40), ref: 'refs/heads/second', patch: addBinary('notes/run.txt') + deleted });
+    expect(checkHistory({ log, head: null }).output).toEqual([
+      '- binary file: not scanned | notes/run.txt | commit bbbbbbbbbbbb | reached from refs/heads/second',
+      'not scanned: 3 binary file changes (images and fonts)',
+      'HISTORY CHECK FAILED: 1 findings in 2 commits, 7 lines scanned',
     ]);
   });
 });
@@ -232,6 +274,8 @@ describe('the history check, on keys', () => {
       'aws ' + 'AKIA' + 'ABCDEFGHIJKLMNOP',
       '-----BEGIN ' + 'OPENSSH PRIVATE KEY-----',
       'ANTHROPIC_API_KEY' + '=' + 'whatever-it-is',
+      '-----BEGIN ' + 'PGP PRIVATE KEY BLOCK-----',
+      'PuTTY-User-Key-File-' + '3: ssh-ed25519',
     ];
     const log = commit({ patch: addFile('.env', keys) });
     expect(checkHistory({ log, head: null }).output).toEqual([
@@ -241,7 +285,9 @@ describe('the history check, on keys', () => {
       '- key AKIA: AKIA*** (20 characters) | .env line 4 | commit aaaaaaaaaaaa | reached from refs/heads/main',
       '- private-key header: -----BEGIN*** (35 characters) | .env line 5 | commit aaaaaaaaaaaa | reached from refs/heads/main',
       '- key ANTHROPIC_API_KEY=: ANTHROPIC_API_KEY=*** (32 characters) | .env line 6 | commit aaaaaaaaaaaa | reached from refs/heads/main',
-      'HISTORY CHECK FAILED: 6 findings in 1 commits, 8 lines scanned',
+      '- private-key header: -----BEGIN*** (37 characters) | .env line 7 | commit aaaaaaaaaaaa | reached from refs/heads/main',
+      '- PuTTY private-key header: PuTTY-User-Key-File-*** (22 characters) | .env line 8 | commit aaaaaaaaaaaa | reached from refs/heads/main',
+      'HISTORY CHECK FAILED: 8 findings in 1 commits, 10 lines scanned',
     ]);
   });
 
