@@ -5,7 +5,7 @@
 // decides.
 
 import { createEngine } from '../core/index';
-import type { Customer, Decision, Engine, Language, Model, OutgoingMessage, Proposal, Rules, View } from '../core/index';
+import type { Customer, Decision, Engine, Language, Model, OutgoingMessage, ProposalView, Rules } from '../core/index';
 import { cast as defaultCast } from './cast';
 import type { Cast, CastQuote, CastReply } from './cast';
 import { simulatedInvoicing, simulatedMail } from './simulated';
@@ -156,7 +156,7 @@ function invoiceOf(engine: Engine, quoteId: string) {
   return engine.view().invoices.find((invoice) => invoice.quoteId === quoteId);
 }
 
-type Approver = (proposal: Proposal, view: View) => Decision | undefined;
+type Approver = (proposal: ProposalView) => Decision | undefined;
 
 /**
  * Decides, one at a time, every waiting Proposal the Approver has an answer for, until none
@@ -165,9 +165,8 @@ type Approver = (proposal: Proposal, view: View) => Decision | undefined;
 async function decideAll(engine: Engine, approver: Approver): Promise<void> {
   for (;;) {
     let next: { id: string; decision: Decision } | undefined;
-    const view = engine.view();
-    for (const proposal of view.proposals) {
-      const decision = proposal.status === 'waiting' ? approver(proposal, view) : undefined;
+    for (const proposal of engine.view().proposals) {
+      const decision = proposal.status === 'waiting' ? approver(proposal) : undefined;
       if (decision !== undefined) {
         next = { id: proposal.id, decision };
         break;
@@ -182,25 +181,28 @@ async function decideAll(engine: Engine, approver: Approver): Promise<void> {
 function approvers(theCast: Cast): { history: Approver; cast: Approver } {
   const quotes = new Map(theCast.quotes.map((q): [string, CastQuote] => [q.id, q]));
 
-  function replyDecision(proposal: Extract<Proposal, { kind: 'reply' }>, view: View): Decision | undefined {
+  /**
+   * The Cast's verdict, with its agreed net Amount, when it is one of the verdicts the Proposal
+   * offers; noted when it is not. The offered verdicts are the core's, as the view gives them
+   * for the Quote as it stands now. The Cast's verdict falls outside them only when the Quote
+   * is no longer open, after a visitor decided differently or let the Proposal wait until the
+   * Quote expired: then that verdict could not take effect, and noted is what the Ledger can
+   * truly say.
+   */
+  function replyDecision(proposal: Extract<ProposalView, { kind: 'reply' }>): Decision | undefined {
     const reply = quotes.get(proposal.quoteId)?.replies.find((r) => r.text === proposal.replyText);
     if (reply === undefined) return undefined;
     const verdict = verdictFor(reply);
     if (verdict === undefined) return undefined;
-    // A won or lost Quote cannot be won again, so the engine refuses an agreed Amount there.
-    // That happens only after a visitor decided differently from the Cast; the Cast's
-    // Approver then just closes the Proposal with the verdict.
-    const status = view.quotes.find((q) => q.id === proposal.quoteId)?.status;
-    if (status === 'won' || status === 'lost') return { kind: 'reply', verdict: verdict.verdict };
-    return { kind: 'reply', ...verdict };
+    return proposal.verdicts.includes(verdict.verdict) ? { kind: 'reply', ...verdict } : { kind: 'reply', verdict: 'noted' };
   }
 
-  const history: Approver = (proposal, view) => {
+  const history: Approver = (proposal) => {
     switch (proposal.kind) {
       case 'send':
         return { kind: 'send', verdict: 'approve' };
       case 'reply':
-        return replyDecision(proposal, view);
+        return replyDecision(proposal);
       case 'promote':
         // In the weeks before the demo the owner trusted only the first Nudge to go alone;
         // every other promotion is the visitor's to give.
@@ -210,7 +212,7 @@ function approvers(theCast: Cast): { history: Approver; cast: Approver } {
     }
   };
 
-  const cast: Approver = (proposal, view) => {
+  const cast: Approver = (proposal) => {
     switch (proposal.kind) {
       case 'promote':
         return { kind: 'promote', verdict: 'approve' };
@@ -219,7 +221,7 @@ function approvers(theCast: Cast): { history: Approver; cast: Approver } {
       case 'escalate':
         return { kind: 'escalate', verdict: 'hand-over' };
       default:
-        return history(proposal, view);
+        return history(proposal);
     }
   };
 
@@ -227,10 +229,11 @@ function approvers(theCast: Cast): { history: Approver; cast: Approver } {
 }
 
 /**
- * What the Cast's Approver says to a Reply. A scripted Decision wins. A clean accept always
- * reaches the Approver, since no Reading wins a Quote by itself (ADR 0004), and is confirmed
- * with win; a clean decline reaches the Approver only when its Quote was already closed (after
- * a visitor decided differently) and is answered with lose.
+ * What the Cast's Approver would say to a Reply about an open Quote. A scripted Decision wins.
+ * A clean accept always reaches the Approver, since no Reading wins a Quote by itself (ADR
+ * 0004), and is confirmed with win. A clean decline is answered with lose. Whether the verdict
+ * can take effect is the core's to say: when the Quote is no longer open and the verdict is not
+ * one it offers, replyDecision decides noted instead.
  */
 function verdictFor(reply: CastReply): Omit<Extract<Decision, { kind: 'reply' }>, 'kind'> | undefined {
   if (reply.approverDecision !== undefined) return reply.approverDecision;

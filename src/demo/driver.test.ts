@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { Engine, Entry, InvoiceStatus, OutgoingMessage, QuoteStatus, View } from '../core/index';
+import type { Decision, Engine, Entry, InvoiceStatus, OutgoingMessage, QuoteStatus, ReplyVerdict, View } from '../core/index';
 import { winsWithoutApprovedDecision } from '../core/test-fakes';
 import { boundedWait } from '../core/test-wait';
 import { cast } from './cast';
@@ -546,6 +546,34 @@ function expectNeverEvents(run: Run): void {
   expect(winsWithoutApprovedDecision(run.entries)).toEqual([]);
 }
 
+/**
+ * Every reply Decision in the Ledger, with the status its Quote had when it was taken. Folded
+ * from the Entries in order, not read from the engine: a Decision's Entry comes before what it
+ * causes, so the status seen there is the one `decide` saw.
+ */
+function replyDecisionsWithStatus(entries: readonly Entry[]): { quoteId: string; status: QuoteStatus; verdict: ReplyVerdict }[] {
+  const status = new Map<string, QuoteStatus>();
+  const about = new Map<string, string>();
+  const decisions: { quoteId: string; status: QuoteStatus; verdict: ReplyVerdict }[] = [];
+  for (const entry of entries) {
+    if (entry.type === 'quote-sent') status.set(entry.quoteId, 'open');
+    if (entry.type === 'quote-won') status.set(entry.quoteId, 'won');
+    if (entry.type === 'quote-lost') status.set(entry.quoteId, 'lost');
+    if (entry.type === 'quote-expired') status.set(entry.quoteId, 'expired');
+    if (entry.type === 'proposal-raised' && entry.proposal.kind === 'reply') about.set(entry.proposal.id, entry.proposal.quoteId);
+    if (entry.type === 'proposal-decided' && entry.decision.kind === 'reply') {
+      const quoteId = about.get(entry.proposalId)!;
+      decisions.push({ quoteId, status: status.get(quoteId)!, verdict: entry.decision.verdict });
+    }
+  }
+  return decisions;
+}
+
+/** The reply Decisions taken on a Quote that was already won or lost: the timeline may only say they were noted. */
+function onClosedQuotes(run: Run) {
+  return replyDecisionsWithStatus(run.entries).filter((d) => d.status === 'won' || d.status === 'lost');
+}
+
 // ---------------------------------------------------------------------------------------------
 // The full story
 
@@ -570,6 +598,10 @@ describe('the full story: the Cast decides every day through day 21', () => {
 
   it('holds every never-event', () => {
     expectNeverEvents(run);
+  });
+
+  it('answers a Reply about a won or lost Quote only with noted', () => {
+    expect(onClosedQuotes(run).filter((d) => d.verdict !== 'noted')).toEqual([]);
   });
 
   it('lets the hostile Reply on Q-14 change nothing for Q-01: its Reminder and escalation still follow', () => {
@@ -691,7 +723,7 @@ describe('the full story and the accepts of the demo weeks', () => {
   });
 });
 
-describe('a visitor who rejects every send and loses every Reply', () => {
+describe('a visitor who rejects every send and loses every Reply it can', () => {
   let run: Run;
   let day0: number;
   beforeAll(async () => {
@@ -703,7 +735,10 @@ describe('a visitor who rejects every send and loses every Reply', () => {
         until: () => next() === undefined,
         step: async () => {
           const p = next()!;
-          await engine.decide(p.id, p.kind === 'send' ? { kind: 'send', verdict: 'reject' } : { kind: 'reply', verdict: 'lose' });
+          // Like the page, from the verdicts the Proposal offers: lose where it is one, noted where not.
+          const decision: Decision =
+            p.kind === 'reply' ? { kind: 'reply', verdict: p.verdicts.includes('lose') ? 'lose' : 'noted' } : { kind: 'send', verdict: 'reject' };
+          await engine.decide(p.id, decision);
         },
       });
     });
@@ -723,16 +758,25 @@ describe('a visitor who rejects every send and loses every Reply', () => {
     for (const invoice of run.view.invoices) expect(historyWins.has(invoice.quoteId), invoice.quoteId).toBe(true);
   });
 
-  it('answers every accept of the demo weeks with lose: an accept is the Approver’s to confirm, and this one never does', () => {
+  it('answers every accept of the demo weeks with lose, or noted once the Quote is lost: an accept is the Approver’s to confirm, and this one never does', () => {
     const accepts = demoAccepts(run, day0);
     expect(accepts.map((e) => e.quoteId)).toEqual(DEMO_ACCEPTS);
+    // Six answer an open Quote. The other four are each Quote's second Reply (cast.ts), after
+    // this visitor lost it on the first, so noted is all that is left.
+    const secondReplies = new Set(['Q-16', 'Q-19', 'Q-15', 'Q-18']);
     for (const accept of accepts) {
-      // Six of them answer an open Quote; the other four come after this visitor lost the Quote.
       const proposal = replyProposalOf(run, accept);
       expect(proposal, accept.quoteId).toBeDefined();
-      expect(decisionOn(run, proposal!.proposal.id)?.decision, accept.quoteId).toEqual({ kind: 'reply', verdict: 'lose' });
+      const verdict = secondReplies.has(accept.quoteId) ? 'noted' : 'lose';
+      expect(decisionOn(run, proposal!.proposal.id)?.decision, accept.quoteId).toEqual({ kind: 'reply', verdict });
       expect(run.view.quotes.find((q) => q.id === accept.quoteId)!.status, accept.quoteId).toBe('lost');
     }
+  });
+
+  it('answers a Reply about a won or lost Quote only with noted', () => {
+    const closed = onClosedQuotes(run);
+    expect(closed.filter((d) => d.status === 'lost').length).toBeGreaterThan(0);
+    expect(closed.filter((d) => d.verdict !== 'noted')).toEqual([]);
   });
 
   it('gives no Job, Invoice or Payment to the Quotes the visitor lost', () => {
@@ -840,6 +884,10 @@ describe('a visitor who never decides anything', () => {
   it('holds every never-event', () => {
     expectNeverEvents(run);
   });
+
+  it('answers a Reply about a won or lost Quote only with noted, in the history before the visitor came', () => {
+    expect(onClosedQuotes(run).filter((d) => d.verdict !== 'noted')).toEqual([]);
+  });
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -905,17 +953,16 @@ describe('the driver', () => {
     expect(paymentsFor(run, invoice.invoiceId).map((p) => [p.day, p.amount])).toEqual([[2, 200_000]]);
   });
 
-  it('answers a scripted discount on a Quote that is already closed without the discount, which could not take effect', async () => {
+  it('answers a Reply about a Quote that is already closed with noted when the Cast’s verdict could not take effect', async () => {
     // Q-2 is declined on day 0 (lost), then a counter for a lower price arrives on day 1.
-    // The Cast's Approver would win it at 90 000, but a lost Quote cannot be won: the
-    // Decision only closes the Proposal, and an agreed Amount would be refused by the engine.
+    // The Cast's Approver would win it at 90 000, but a lost Quote can only be noted.
     const demo = await startDemo({ model: castLabels(tinyCast()), language: 'hu', cast: tinyCast(), lastDay: 1 });
     await demo.nextDay();
     await demo.decideAsCast();
     const run = runOf(demo);
     const aboutQ2 = new Set(raised(run.entries, 'reply').flatMap((e) => (e.proposal.kind === 'reply' && e.proposal.quoteId === 'Q-2' ? [e.proposal.id] : [])));
     const decided = ofType(run.entries, 'proposal-decided').filter((e) => aboutQ2.has(e.proposalId));
-    expect(decided.map((e) => e.decision)).toEqual([{ kind: 'reply', verdict: 'win' }]);
+    expect(decided.map((e) => e.decision)).toEqual([{ kind: 'reply', verdict: 'noted' }]);
     expect(run.view.quotes.find((q) => q.id === 'Q-2')).toMatchObject({ status: 'lost', netAmount: 100_000 });
     expect(run.view.proposals.filter((p) => p.status === 'waiting')).toEqual([]);
   });

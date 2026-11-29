@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Engine, ReplyKind } from './index';
+import type { Decision, Engine, QuoteStatus, ReplyKind, ReplyVerdict } from './index';
 import { advanceTo, allNudgesAlone, customer, failingModel, quote, readingModel, readsAs, rebuilt, setup } from './test-fakes';
 
 describe('the Reading port', () => {
@@ -395,17 +395,22 @@ describe('stale reply Proposals', () => {
     expect(engine.view().jobs).toEqual([{ id: 'J-Q-1', quoteId: 'Q-1', status: 'open' }]);
   });
 
-  it('a waiting reply Proposal that survived expiry can also be closed with lose or keep-open', async () => {
-    for (const verdict of ['lose', 'keep-open'] as const) {
-      const { engine } = setup({ model: readsAs('question') });
-      await engine.sendQuote(quote('Q-1'));
-      await engine.receiveReply('Q-1', 'Kérdésem lenne.');
-      await advanceTo(engine, 30);
-      await engine.decide('P-1', { kind: 'reply', verdict });
+  it('a Quote that expires while its reply Proposal waits gets the expired verdicts, in the view and in decide', async () => {
+    const { engine } = setup({ model: readsAs('question') });
+    await engine.sendQuote(quote('Q-1'));
+    await engine.receiveReply('Q-1', 'Kérdésem lenne.');
+    expect(verdictsOf(engine, 'P-1')).toEqual(['win', 'lose', 'keep-open']);
+    await advanceTo(engine, 30);
 
-      expect(engine.view().quotes[0]?.status).toBe('expired');
-      expect(engine.view().proposals[0]?.status).toBe('decided');
-    }
+    expect(engine.view().quotes[0]?.status).toBe('expired');
+    expect(verdictsOf(engine, 'P-1')).toEqual(['win', 'noted']);
+    const before = engine.ledger();
+    await expect(engine.decide('P-1', { kind: 'reply', verdict: 'keep-open' })).rejects.toThrow(/expired/);
+    expect(engine.ledger()).toEqual(before);
+    await engine.decide('P-1', { kind: 'reply', verdict: 'noted' });
+
+    expect(engine.view().quotes[0]?.status).toBe('expired');
+    expect(engine.view().proposals[0]?.status).toBe('decided');
   });
 
   it('a reply Proposal about another Quote is left alone', async () => {
@@ -422,26 +427,33 @@ describe('stale reply Proposals', () => {
   });
 });
 
+/** The verdicts the view offers on reply Proposal `proposalId`. */
+function verdictsOf(engine: Engine, proposalId: string): readonly ReplyVerdict[] {
+  const proposal = engine.view().proposals.find((p) => p.id === proposalId);
+  if (proposal?.kind !== 'reply') throw new Error(`no reply Proposal ${proposalId}`);
+  return proposal.verdicts;
+}
+
+/** Brings Q-1 (net 1 050) to `status`, then lets the next Reply be read as `kind`. */
+async function quoteThatIs(status: QuoteStatus, kind: ReplyKind) {
+  const readings: ReplyKind[] = status === 'won' ? ['accept'] : status === 'lost' ? ['decline'] : [];
+  readings.push(kind);
+  const s = setup({ model: readingModel(() => ({ kind: readings.shift(), asks: '' })) });
+  await s.engine.sendQuote(quote('Q-1', { netAmount: 1050 }));
+  if (status === 'expired') await advanceTo(s.engine, 30);
+  if (status === 'won' || status === 'lost') await s.engine.receiveReply('Q-1', 'Első válasz.');
+  // An accept is won only by the Approver's Decision.
+  if (status === 'won') await s.engine.decide(waitingReplyId(s.engine), { kind: 'reply', verdict: 'win' });
+  expect(s.engine.view().quotes[0]?.status).toBe(status);
+  return s;
+}
+
 describe('a Reply about a Quote that is no longer open', () => {
   const KINDS: readonly ReplyKind[] = ['accept', 'decline', 'question', 'counter', 'unclear'];
 
-  /** Brings Q-1 to `status`, then lets the next Reply be read as `kind`. */
-  async function closedQuote(status: 'won' | 'lost' | 'expired', kind: ReplyKind) {
-    const readings: ReplyKind[] = status === 'won' ? ['accept'] : status === 'lost' ? ['decline'] : [];
-    readings.push(kind);
-    const s = setup({ model: readingModel(() => ({ kind: readings.shift(), asks: '' })) });
-    await s.engine.sendQuote(quote('Q-1', { netAmount: 1050 }));
-    if (status === 'expired') await advanceTo(s.engine, 30);
-    else await s.engine.receiveReply('Q-1', 'Első válasz.');
-    // An accept is won only by the Approver's Decision.
-    if (status === 'won') await s.engine.decide(waitingReplyId(s.engine), { kind: 'reply', verdict: 'win' });
-    expect(s.engine.view().quotes[0]?.status).toBe(status);
-    return s;
-  }
-
   for (const status of ['won', 'lost', 'expired'] as const) {
     it.each(KINDS)(`a Reply read as %s about a ${status} Quote raises a reply Proposal and changes nothing else`, async (kind) => {
-      const { engine } = await closedQuote(status, kind);
+      const { engine } = await quoteThatIs(status, kind);
       const jobsBefore = engine.view().jobs;
       await engine.receiveReply('Q-1', 'Még egy üzenet.');
 
@@ -456,7 +468,7 @@ describe('a Reply about a Quote that is no longer open', () => {
   }
 
   it('win on an expired Quote wins it and creates a Job', async () => {
-    const { engine } = await closedQuote('expired', 'accept');
+    const { engine } = await quoteThatIs('expired', 'accept');
     await engine.receiveReply('Q-1', 'Bocsánat a késésért, elfogadjuk.');
     await engine.decide(waitingReplyId(engine), { kind: 'reply', verdict: 'win' });
 
@@ -465,51 +477,80 @@ describe('a Reply about a Quote that is no longer open', () => {
   });
 
   it('win with an agreed net Amount on an expired Quote wins it at that Amount', async () => {
-    const { engine } = await closedQuote('expired', 'counter');
+    const { engine } = await quoteThatIs('expired', 'counter');
     await engine.receiveReply('Q-1', 'Még érvényes az ajánlat kisebb áron?');
     await engine.decide(waitingReplyId(engine), { kind: 'reply', verdict: 'win', agreedNetAmount: 1001 });
 
     expect(engine.view().quotes[0]).toMatchObject({ status: 'won', netAmount: 1001, vatAmount: 270, grossAmount: 1271 });
   });
+});
 
-  it.each(['lose', 'keep-open'] as const)('%s on an expired Quote only closes the Proposal', async (verdict) => {
-    const { engine } = await closedQuote('expired', 'question');
-    await engine.receiveReply('Q-1', 'Kérdésem lenne.');
-    const id = waitingReplyId(engine);
-    await engine.decide(id, { kind: 'reply', verdict });
+describe('the verdicts decide accepts on a reply Proposal, by its Quote’s status when decide runs', () => {
+  // Spec section A, written out here rather than read from the core.
+  const ACCEPTED: Record<QuoteStatus, readonly ReplyVerdict[]> = {
+    open: ['win', 'lose', 'keep-open'],
+    expired: ['win', 'noted'],
+    won: ['noted'],
+    lost: ['noted'],
+  };
+  const VERDICTS: readonly ReplyVerdict[] = ['win', 'lose', 'keep-open', 'noted'];
 
-    expect(engine.view().quotes[0]?.status).toBe('expired');
-    expect(engine.view().proposals.find((p) => p.id === id)?.status).toBe('decided');
-    expect(engine.view().jobs).toEqual([]);
-  });
+  for (const status of ['open', 'expired', 'won', 'lost'] as const) {
+    it(`the view offers exactly ${ACCEPTED[status].join(', ')} on a waiting reply Proposal about a ${status} Quote`, async () => {
+      const { engine } = await quoteThatIs(status, 'question');
+      await engine.receiveReply('Q-1', 'Kérdésem lenne.');
 
-  for (const status of ['won', 'lost'] as const) {
-    it.each(['win', 'lose', 'keep-open'] as const)(`%s on a ${status} Quote only closes the Proposal`, async (verdict) => {
-      const { engine } = await closedQuote(status, 'accept');
-      await engine.receiveReply('Q-1', 'Még egyszer: elfogadom.');
-      const before = engine.view();
-      const entriesBefore = engine.ledger().length;
-      const id = waitingReplyId(engine);
-      await engine.decide(id, { kind: 'reply', verdict });
-
-      const after = engine.view();
-      expect(after.quotes).toEqual(before.quotes);
-      expect(after.jobs).toEqual(before.jobs);
-      expect(after.proposals.find((p) => p.id === id)?.status).toBe('decided');
-      expect(engine.ledger().slice(entriesBefore).map((e) => e.type)).toEqual(['proposal-decided']);
+      expect(verdictsOf(engine, waitingReplyId(engine))).toEqual(ACCEPTED[status]);
     });
 
-    it(`an agreedNetAmount on a ${status} Quote is refused, since it could not take effect`, async () => {
-      const { engine } = await closedQuote(status, 'counter');
-      await engine.receiveReply('Q-1', 'Kaphatnánk kedvezményt?');
+    const refused = VERDICTS.filter((verdict) => !ACCEPTED[status].includes(verdict));
+    it.each(refused)(`decide refuses %s on a ${status} Quote: it throws, records nothing, and the Proposal keeps waiting`, async (verdict) => {
+      const { engine } = await quoteThatIs(status, 'question');
+      await engine.receiveReply('Q-1', 'Kérdésem lenne.');
+      const id = waitingReplyId(engine);
       const before = engine.ledger();
+      // A win that cannot take effect is refused with or without an agreed net Amount.
+      const attempts: Decision[] = [{ kind: 'reply', verdict }];
+      if (verdict === 'win') attempts.push({ kind: 'reply', verdict, agreedNetAmount: 900 });
 
-      await expect(
-        engine.decide(waitingReplyId(engine), { kind: 'reply', verdict: 'win', agreedNetAmount: 900 }),
-      ).rejects.toThrow(status);
+      for (const attempt of attempts) await expect(engine.decide(id, attempt)).rejects.toThrow(status);
       expect(engine.ledger()).toEqual(before);
+      expect(engine.view().proposals.find((p) => p.id === id)).toMatchObject({ status: 'waiting', verdicts: ACCEPTED[status] });
     });
   }
+
+  it.each(['expired', 'won', 'lost'] as const)('noted on a %s Quote records the Decision and nothing else: no Quote, Job or Amount changes', async (status) => {
+    const { engine } = await quoteThatIs(status, 'accept');
+    await engine.receiveReply('Q-1', 'Még egyszer: elfogadom.');
+    const before = engine.view();
+    const entriesBefore = engine.ledger().length;
+    const id = waitingReplyId(engine);
+    await engine.decide(id, { kind: 'reply', verdict: 'noted' });
+
+    const after = engine.view();
+    expect(after.quotes).toEqual(before.quotes);
+    expect(after.jobs).toEqual(before.jobs);
+    expect(after.invoices).toEqual(before.invoices);
+    expect(after.moneyPath).toEqual(before.moneyPath);
+    expect(engine.ledger().slice(entriesBefore)).toEqual([
+      expect.objectContaining({ type: 'proposal-decided', proposalId: id, decision: { kind: 'reply', verdict: 'noted' } }),
+    ]);
+  });
+
+  it('a reply Proposal that is decided or withdrawn offers no verdict', async () => {
+    const { engine } = setup({ model: readsAs('question') });
+    await engine.sendQuote(quote('Q-1'));
+    await engine.receiveReply('Q-1', 'Kérdésem lenne.');
+    await engine.decide('P-1', { kind: 'reply', verdict: 'keep-open' });
+    await engine.receiveReply('Q-1', 'Még egy kérdés.');
+    await engine.receiveReply('Q-1', 'És még egy.');
+
+    expect(engine.view().proposals.map((p) => [p.id, p.status, p.kind === 'reply' ? p.verdicts : undefined])).toEqual([
+      ['P-1', 'decided', []],
+      ['P-2', 'withdrawn', []],
+      ['P-3', 'waiting', ['win', 'lose', 'keep-open']],
+    ]);
+  });
 });
 
 describe('a Reply on an open Quote', () => {
@@ -533,6 +574,7 @@ describe('a Reply on an open Quote', () => {
         reading: { kind: 'accept', asks: 'Megrendeli a munkát.' },
         raisedOn: 1,
         status: 'waiting',
+        verdicts: ['win', 'lose', 'keep-open'],
       },
     ]);
     expect(engine.ledger().map((e) => e.type)).not.toContain('quote-won');
@@ -590,6 +632,7 @@ describe('a Reply on an open Quote', () => {
         reading: { kind, asks: 'Pénteken is jó lenne?' },
         raisedOn: 1,
         status: 'waiting',
+        verdicts: ['win', 'lose', 'keep-open'],
       },
     ]);
   });

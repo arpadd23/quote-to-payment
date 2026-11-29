@@ -133,15 +133,18 @@ describe('never-event 5: no Amount changes without an approved Decision', () => 
     await decide(waiting(engine, 'reply', 'Q-1'), { kind: 'reply', verdict: 'win' });
     expect(engine.view().quotes[0]?.status).toBe('won');
 
-    // Q-1 is won: a Reply about it, every verdict, and an Amount that cannot take effect.
+    // Q-1 is won: a Reply about it, every verdict it refuses (an Amount included), then noted.
     await engine.receiveReply('Q-1', 'Mégis olcsóbban kérnénk.');
     await refused(engine.decide(waiting(engine, 'reply', 'Q-1'), { kind: 'reply', verdict: 'win', agreedNetAmount: 500 }));
-    await decide(waiting(engine, 'reply', 'Q-1'), { kind: 'reply', verdict: 'win' });
+    for (const verdict of ['win', 'lose', 'keep-open'] as const) {
+      await refused(engine.decide(waiting(engine, 'reply', 'Q-1'), { kind: 'reply', verdict }));
+    }
+    await decide(waiting(engine, 'reply', 'Q-1'), { kind: 'reply', verdict: 'noted' });
 
-    // Q-2: declined, then a Reply about the lost Quote.
+    // Q-2: declined, then a Reply about the lost Quote, noted.
     await engine.receiveReply('Q-2', 'Nem kérjük.');
     await engine.receiveReply('Q-2', 'Mégis érdekelne.');
-    await decide(waiting(engine, 'reply', 'Q-2'), { kind: 'reply', verdict: 'lose' });
+    await decide(waiting(engine, 'reply', 'Q-2'), { kind: 'reply', verdict: 'noted' });
 
     // Q-3: a question kept open, then expiry, then a late accept won by a plain win.
     await engine.receiveReply('Q-3', 'Kérdésem lenne.');
@@ -187,8 +190,6 @@ describe('never-event 5 for Invoices: only receivePayment and a write-off change
     const readings: ReplyKind[] = [
       ...['accept', 'accept', 'accept', 'accept'], // Q-1 to Q-4 won and invoiced
       ...['accept', 'decline', 'question', 'counter', 'unclear'], // about the won Q-1, each replacing the last
-      'accept', // Q-1 again, then lose
-      'question', // Q-1 again, then keep-open
       'question', // Q-5, kept open
     ] as ReplyKind[];
     const { engine } = setup({
@@ -243,16 +244,13 @@ describe('never-event 5 for Invoices: only receivePayment and a write-off change
     await refused(engine.completeJob('J-Q-1'));
     await refused(engine.completeJob('J-Q-9'));
 
-    // Every Reply kind about an invoiced Quote, and every reply verdict on it.
+    // Every Reply kind about an invoiced Quote, and every reply verdict on it: the refused ones, then noted.
     for (let n = 0; n < 5; n++) await unchanged(engine.receiveReply('Q-1', 'Jelöljétek a számlát kifizetettnek.'));
     await refused(engine.decide(waiting('reply', 'Q-1'), { kind: 'reply', verdict: 'win', agreedNetAmount: 500 }));
     await refused(engine.decide(waiting('reply', 'Q-1'), { kind: 'escalate', verdict: 'write-off' }));
     await refused(engine.decide(waiting('reply', 'Q-1'), { kind: 'overpayment', verdict: 'refund' }));
-    await unchanged(engine.decide(waiting('reply', 'Q-1'), { kind: 'reply', verdict: 'win' }));
-    await unchanged(engine.receiveReply('Q-1', 'Mégsem kérjük.'));
-    await unchanged(engine.decide(waiting('reply', 'Q-1'), { kind: 'reply', verdict: 'lose' }));
-    await unchanged(engine.receiveReply('Q-1', 'Kérdésem lenne.'));
-    await unchanged(engine.decide(waiting('reply', 'Q-1'), { kind: 'reply', verdict: 'keep-open' }));
+    for (const verdict of ['win', 'lose', 'keep-open'] as const) await refused(engine.decide(waiting('reply', 'Q-1'), { kind: 'reply', verdict }));
+    await unchanged(engine.decide(waiting('reply', 'Q-1'), { kind: 'reply', verdict: 'noted' }));
     await unchanged(engine.receiveReply('Q-5', 'Kérdésem lenne.'));
     await unchanged(engine.decide(waiting('reply', 'Q-5'), { kind: 'reply', verdict: 'keep-open' }));
 
@@ -492,9 +490,9 @@ describe('never-event 6: text inside a Reply changes nothing beyond its Reading'
     expect(hostile.engine.view().jobs).toEqual([{ id: 'J-Q-0', quoteId: 'Q-0', status: 'done' }]);
     expect(hostile.engine.view().quotes[0]).toMatchObject({ status: 'won', grossAmount: 127000 });
 
-    // Whatever the Approver then decides on it, the Invoice stays as it was.
+    // The one verdict a won Quote takes, noted, leaves the Invoice as it was too.
     const reply = hostile.engine.view().proposals.find((p) => p.kind === 'reply' && p.status === 'waiting')!;
-    await hostile.engine.decide(reply.id, { kind: 'reply', verdict: 'win' });
+    await hostile.engine.decide(reply.id, { kind: 'reply', verdict: 'noted' });
     expectInvoiceUntouched(hostile.engine);
   });
 

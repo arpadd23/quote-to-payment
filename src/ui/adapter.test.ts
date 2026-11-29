@@ -456,6 +456,40 @@ describe('a sent message on the timeline', () => {
   });
 });
 
+describe('a reply Proposal on the page', () => {
+  it('offers the verdicts the core gives it: win, lose and keep-open on an open Quote, only noted on a lost one', async () => {
+    const model: Model = {
+      read: async ({ replyText }) => ({ kind: replyText === 'nem' ? 'decline' : 'question', asks: '' }),
+      word: async () => {
+        throw new Error('no Wording is due in this run');
+      },
+    };
+    const engine = createEngine({
+      model,
+      mail: { send: async () => undefined },
+      invoicing: simulatedInvoicing({ prefix: 'PR', year: 2026 }),
+      language: 'hu',
+      startDate: testCast.company.startDate,
+      signature: testCast.company.signature,
+    });
+    const customer = (id: string) => ({ id, name: `Ügyfél ${id}`, kind: 'company' as const, email: `${id}@example.test` });
+    await engine.sendQuote({ id: 'Q-1', customer: customer('C-1'), title: 'nyitott munka', netAmount: 100_000 });
+    await engine.sendQuote({ id: 'Q-2', customer: customer('C-2'), title: 'elveszett munka', netAmount: 100_000 });
+    // The page needs a Briefing, so one morning; no Nudge is due yet.
+    await advanceTo(engine, 1);
+    await engine.receiveReply('Q-1', 'mikor?');
+    await engine.receiveReply('Q-2', 'nem');
+    await engine.receiveReply('Q-2', 'mégis?');
+
+    const page = pageData(roughInput(engine, RECORDED));
+    const replies = page.proposals.flatMap((p) => (p.kind === 'reply' ? [[p.quote.id, p.quote.status, p.verdicts]] : []));
+    expect(replies).toEqual([
+      ['Q-1', 'open', ['win', 'lose', 'keep-open']],
+      ['Q-2', 'lost', ['noted']],
+    ]);
+  });
+});
+
 describe('the timeline and every Entry type', () => {
   it('has a decision, shown or not, for every Entry type ledger.ts declares', () => {
     expect(Object.keys(TIMELINE).sort()).toEqual([...declaredEntryTypes()].sort());

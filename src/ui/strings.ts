@@ -279,6 +279,8 @@ export interface Strings {
       win: string;
       lose: string;
       keepOpen: string;
+      /** On a Quote that is no longer open: the Approver has seen the Reply, and nothing else changes. */
+      noted: string;
       agreedToggle: string;
       agreedLabel: string;
       agreedHint: string;
@@ -351,6 +353,7 @@ export interface Strings {
         replyWinAgreed: string;
         replyLose: string;
         replyKeepOpen: string;
+        replyNoted: string;
         escalateHandOver: string;
         escalateWriteOff: string;
         escalateWait: string;
@@ -851,6 +854,7 @@ const hu: Strings = {
       win: 'Megnyertük',
       lose: 'Elveszett',
       keepOpen: 'Nyitva marad',
+      noted: 'Tudomásul vettem',
       agreedToggle: 'Más összegben állapodtatok meg?',
       agreedLabel: 'Megegyezett nettó összeg',
       agreedHint: 'Üresen hagyva az árajánlat összege marad. Az ÁFÁ-t és a bruttót a rendszer számolja.',
@@ -939,6 +943,7 @@ const hu: Strings = {
         replyWinAgreed: 'Megnyertnek jelölted, megegyezett nettó {net}: {title} ({customer}).',
         replyLose: 'Elveszettnek jelölted: {title} ({customer}).',
         replyKeepOpen: 'Nyitva hagytad: {title} ({customer}).',
+        replyNoted: 'Tudomásul vetted: {title} ({customer}).',
         escalateHandOver: 'Behajtásra adtad: {invoice} ({customer}).',
         escalateWriteOff: 'Leírtad: {invoice} ({customer}).',
         escalateWait: 'Még vársz vele: {invoice} ({customer}).',
@@ -955,6 +960,7 @@ const hu: Strings = {
         replyWinAgreed: 'A cég vezetője megnyertnek jelölte, megegyezett nettó {net}: {title} ({customer}).',
         replyLose: 'A cég vezetője elveszettnek jelölte: {title} ({customer}).',
         replyKeepOpen: 'A cég vezetője nyitva hagyta: {title} ({customer}).',
+        replyNoted: 'A cég vezetője tudomásul vette: {title} ({customer}).',
         escalateHandOver: 'A cég vezetője behajtásra adta: {invoice} ({customer}).',
         escalateWriteOff: 'A cég vezetője leírta: {invoice} ({customer}).',
         escalateWait: 'A cég vezetője még várt vele: {invoice} ({customer}).',
@@ -1449,6 +1455,7 @@ const english: Strings = {
       win: 'We won it',
       lose: 'Lost',
       keepOpen: 'Keep it open',
+      noted: 'Noted',
       agreedToggle: 'Agreed on a different amount?',
       agreedLabel: 'Agreed net amount',
       agreedHint: 'Left empty, the quote’s amount stands. The system computes the VAT and the gross.',
@@ -1558,6 +1565,7 @@ const english: Strings = {
         replyWinAgreed: 'You marked it won at an agreed {net} net: {title} ({customer}).',
         replyLose: 'You marked it lost: {title} ({customer}).',
         replyKeepOpen: 'You kept it open: {title} ({customer}).',
+        replyNoted: 'Noted: {title} ({customer}).',
         escalateHandOver: 'You handed it over for collection: {invoice} ({customer}).',
         escalateWriteOff: 'You wrote it off: {invoice} ({customer}).',
         escalateWait: 'You chose to wait: {invoice} ({customer}).',
@@ -1574,6 +1582,7 @@ const english: Strings = {
         replyWinAgreed: 'The owner marked it won at an agreed {net} net: {title} ({customer}).',
         replyLose: 'The owner marked it lost: {title} ({customer}).',
         replyKeepOpen: 'The owner kept it open: {title} ({customer}).',
+        replyNoted: 'The owner noted it: {title} ({customer}).',
         escalateHandOver: 'The owner handed it over for collection: {invoice} ({customer}).',
         escalateWriteOff: 'The owner wrote it off: {invoice} ({customer}).',
         escalateWait: 'The owner chose to wait: {invoice} ({customer}).',

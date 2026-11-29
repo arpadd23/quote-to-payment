@@ -1,5 +1,6 @@
-// The reply card for a Reply the model read as accept: since ADR 0004 it waits for the Approver
-// like any other reply, and the card says why. Rendered to HTML and read as text.
+// The reply card. Its buttons are exactly the verdicts the core accepts for the Quote as it
+// stands. For a Reply the model read as accept, since ADR 0004 it waits for the Approver like any
+// other reply, and the card says why. Rendered to HTML and read as text.
 
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -20,13 +21,13 @@ function reply(overrides: Partial<ReplyProposalData> = {}): ReplyProposalData {
     reading: { kind: 'accept', asks: 'Megrendeli a munkát.' },
     readingSource: 'model',
     instructionAttempt: false,
+    verdicts: ['win', 'lose', 'keep-open'],
     ...overrides,
   };
 }
 
-/** The card's text, with the markup and the no-break spaces taken out. */
-function cardText(lang: Language, data: ReplyProposalData): string {
-  const html = renderToStaticMarkup(
+function markup(lang: Language, data: ReplyProposalData): string {
+  return renderToStaticMarkup(
     h(ReplyProposal, {
       locale: { lang, startDate: '2026-06-01' },
       data,
@@ -37,11 +38,48 @@ function cardText(lang: Language, data: ReplyProposalData): string {
       onAgreedNetChange: () => undefined,
     }),
   );
-  return html
+}
+
+/** The card's text, with the markup and the no-break spaces taken out. */
+function cardText(lang: Language, data: ReplyProposalData): string {
+  return markup(lang, data)
     .replace(/<[^>]+>/g, ' ')
     .replaceAll('&quot;', '"')
     .replaceAll(String.fromCharCode(160), ' ');
 }
+
+/** The card's buttons in order, each as its class and its text. */
+function buttons(lang: Language, data: ReplyProposalData): [string, string][] {
+  return [...markup(lang, data).matchAll(/<button[^>]*class="([^"]*)"[^>]*>([^<]*)<[/]button>/g)].map((m) => [m[1] ?? '', m[2] ?? '']);
+}
+
+describe('the reply card offers exactly the verdicts the core accepts', () => {
+  // As the core's view gives them for each status (spec section A).
+  const CASES = [
+    ['open', ['win', 'lose', 'keep-open']],
+    ['expired', ['win', 'noted']],
+    ['won', ['noted']],
+    ['lost', ['noted']],
+  ] as const;
+  const NOTED = { hu: 'Tudomásul vettem', en: 'Noted' };
+
+  for (const lang of LANGS) {
+    const t = strings[lang].proposals.reply;
+    const label = { win: t.win, lose: t.lose, 'keep-open': t.keepOpen, noted: NOTED[lang] };
+
+    it.each(CASES)(`${lang}: for a Quote that is %s, one button per verdict in that order, the first primary and the rest quiet`, (status, verdicts) => {
+      const data = reply({ quote: { ...reply().quote, status }, verdicts });
+      expect(buttons(lang, data)).toEqual(verdicts.map((verdict, i) => [i === 0 ? 'btn btn--primary' : 'btn btn--quiet', label[verdict]]));
+    });
+
+    it.each(CASES)(`${lang}: for a Quote that is %s, the agreed net Amount field is there only with win`, (status, verdicts) => {
+      const html = markup(lang, reply({ quote: { ...reply().quote, status }, verdicts }));
+      const withWin = verdicts.some((verdict) => verdict === 'win');
+      expect(html.includes('class="agreed"')).toBe(withWin);
+      expect(html.includes(t.agreedLabel)).toBe(withWin);
+    });
+  }
+});
 
 describe('the reply card for an accept', () => {
   it.each(LANGS)('%s: on an open Quote, says the AI read it as an acceptance and a person must confirm, with the usual verdicts', (lang) => {
@@ -88,7 +126,7 @@ describe('the reply card for an accept', () => {
 
   it.each(LANGS)('%s: an accept about a Quote already closed keeps the usual heading and says the Quote is closed', (lang) => {
     const t = strings[lang].proposals.reply;
-    const text = cardText(lang, reply({ quote: { ...reply().quote, status: 'expired' } }));
+    const text = cardText(lang, reply({ quote: { ...reply().quote, status: 'expired' }, verdicts: ['win', 'noted'] }));
     expect(text).toContain(t.heading);
     expect(text).toContain(t.quoteClosed.expired);
     expect(text).not.toContain(t.acceptNote);

@@ -169,9 +169,12 @@ export type Proposal = ProposalBase & (
   | { kind: 'promote'; category: Category }
 );
 
+/** Which ones `decide` accepts depends on the Quote's status when it runs (see "Replies"). */
+export type ReplyVerdict = 'win' | 'lose' | 'keep-open' | 'noted';
+
 export type Decision =
   | { kind: 'send'; verdict: 'approve' | 'reject'; edited?: Wording }
-  | { kind: 'reply'; verdict: 'win' | 'lose' | 'keep-open'; agreedNetAmount?: Amount }
+  | { kind: 'reply'; verdict: ReplyVerdict; agreedNetAmount?: Amount }
   | { kind: 'escalate'; verdict: 'hand-over' | 'write-off' | 'wait' }
   | { kind: 'overpayment'; verdict: 'refund' | 'keep-as-credit' }
   | { kind: 'promote'; verdict: 'approve' | 'reject' };
@@ -225,12 +228,21 @@ export interface Tally {
   amount: Amount;
 }
 
+/**
+ * A Proposal as the view shows it. A reply Proposal also carries the verdicts `decide` accepts
+ * for it now, in the order a screen offers them, and none once it is decided or withdrawn.
+ * Computed by the view; neither the Ledger nor any Entry stores them.
+ */
+export type ProposalView =
+  | Exclude<Proposal, { kind: 'reply' }>
+  | (Extract<Proposal, { kind: 'reply' }> & { verdicts: readonly ReplyVerdict[] });
+
 export interface View {
   day: Day;
   quotes: readonly QuoteView[];
   jobs: readonly JobView[];
   invoices: readonly InvoiceView[];
-  proposals: readonly Proposal[];
+  proposals: readonly ProposalView[];
   approvalLine: Readonly<Record<Category, CategoryLine>>;
   /** Where the money stands today, left to right. Gross Amounts. */
   moneyPath: {
@@ -311,7 +323,15 @@ A failure is a `WordingProblem`: a code and the text that was found. For `missin
 
 **Signature and spacing.** The core adds the signature under every message; a Wording never contains it. Inside an Amount the thousands separator and the gap before the currency are non-breaking spaces, so a mail client cannot split a sum across lines.
 
-**Replies.** A Reply stops the Cadence for that Quote for good, even if the Quote stays open, and withdraws its waiting `send` Proposals. The core asks the Model for a Reading and acts on `kind` only: on an open Quote `decline` loses it, and anything else, `accept` included, raises a `reply` Proposal (ADR 0004). No Reading wins a Quote: only a `reply` Decision with `win` does. If the Model fails or returns something that is not a Reading, the Reading is `unclear`. In a `reply` Decision, `win` wins the Quote and creates a Job, `lose` loses it, `keep-open` leaves it open for a later Reply; `win` with `agreedNetAmount` is the only way a Quote's Amount changes. A Reply about a Quote that is no longer open is recorded and always raises a `reply` Proposal: `win` can still win an expired Quote, and in every other closed case the Decision only closes the Proposal.
+**Replies.** A Reply stops the Cadence for that Quote for good, even if the Quote stays open, and withdraws its waiting `send` Proposals. The core asks the Model for a Reading and acts on `kind` only: on an open Quote `decline` loses it, and anything else, `accept` included, raises a `reply` Proposal (ADR 0004). No Reading wins a Quote: only a `reply` Decision with `win` does. If the Model fails or returns something that is not a Reading, the Reading is `unclear`. In a `reply` Decision, `win` wins the Quote and creates a Job, `lose` loses it, `keep-open` leaves it open for a later Reply, and `noted` records that the Approver has seen the Reply and changes no Quote, Job or Amount. `win` with `agreedNetAmount` is the only way a Quote's Amount changes. A Reply about a Quote that is no longer open is recorded and always raises a `reply` Proposal. Which verdicts `decide` accepts depends on the Quote's status at the moment it runs:
+
+| Quote status | Accepted verdicts |
+|---|---|
+| open | `win` (optionally with `agreedNetAmount`), `lose`, `keep-open` |
+| expired | `win` (optionally with `agreedNetAmount`), `noted` |
+| won, lost | `noted` |
+
+Any other verdict is refused like a misplaced `agreedNetAmount`: `decide` throws, nothing is recorded and the Proposal keeps waiting. So a Quote that expires while its reply Proposal waits gets the expired verdicts, and the Ledger never says that a won Quote was kept open or a lost one won. In the view, a waiting `reply` Proposal lists these verdicts as `verdicts`, in the order above; a decided or withdrawn one lists none. The page shows exactly those buttons and does not work out the rule itself.
 
 **Expiry and waiting Replies.** When a Quote expires, its waiting `send` Proposals are withdrawn but a waiting `reply` Proposal stays: a customer who wrote and got no Decision must not drop off the Approver's list.
 

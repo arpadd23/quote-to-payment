@@ -57,6 +57,21 @@ async function headingOf(card) {
   return card.locator('h3').innerText();
 }
 
+/**
+ * The first card whose text matches and that shows the button `name`, or undefined. A Reply
+ * about a Quote that is no longer open offers fewer verdicts than one about an open Quote.
+ */
+async function cardOffering(page, pattern, name) {
+  const all = cards(page);
+  const count = await all.count();
+  for (let i = 0; i < count; i++) {
+    const card = all.nth(i);
+    if (!pattern.test(await card.innerText())) continue;
+    if ((await card.getByRole('button', { name, exact: true }).count()) > 0) return card;
+  }
+  return undefined;
+}
+
 // ---- The Hungarian page at desktop width: the whole story by hand ---------------------------
 
 async function hungarianByHand() {
@@ -145,10 +160,10 @@ async function hungarianByHand() {
       done.escalation = true;
     }
 
-    // A mix: approve the first message waiting, keep the first reply open on even days.
+    // A mix: approve the first message waiting, keep open on even days the first reply that can be kept open.
     const send = await cardWith(page, /Jóváhagyom és elküldöm/);
     if (send) await act(page, where(`${day}, approve`), () => send.getByRole('button', { name: 'Jóváhagyom és elküldöm' }).click());
-    const reply = day % 2 === 0 ? await cardWith(page, /^Válasz, amely döntést kér/) : undefined;
+    const reply = day % 2 === 0 ? await cardOffering(page, /^Válasz, amely döntést kér/, 'Nyitva marad') : undefined;
     if (reply) await act(page, where(`${day}, keep open`), () => reply.getByRole('button', { name: 'Nyitva marad' }).click());
     const promote = await cardWith(page, /^Mehet magától[?]/);
     if (promote) await act(page, where(`${day}, promote`), () => promote.getByRole('button', { name: 'Mehet magától' }).click());
@@ -269,11 +284,12 @@ async function rapidClicks() {
     check(where(`next day from ${day}`), (await dayOf(page)) === day + 1, `a double click moved from day ${day} to day ${await dayOf(page)}`);
     covered.add('next-day');
 
-    // Each kind of Decision, each verdict, by a double click, in turn over the days.
+    // Each kind of Decision, each verdict, by a double click, in turn over the days, on the
+    // first card of that kind that offers the verdict.
     for (const [kind, pattern, names] of verdicts) {
-      const card = await cardWith(page, pattern);
-      if (!card) continue;
       const name = names[used[kind] % names.length];
+      const card = await cardOffering(page, pattern, name);
+      if (!card) continue;
       used[kind]++;
       await doubleClickDecision(page, where(`day ${day + 1} ${kind} ${name}`), await card.getAttribute('data-proposal'), name);
       covered.add(`${kind}:${name}`);

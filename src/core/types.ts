@@ -227,9 +227,15 @@ export type ProposalBody =
 
 export type Proposal = ProposalBase & ProposalBody;
 
+/**
+ * A reply Decision's verdict. Which ones `decide` accepts depends on the Quote's status when it
+ * runs; a waiting reply Proposal in the view lists them.
+ */
+export type ReplyVerdict = 'win' | 'lose' | 'keep-open' | 'noted';
+
 export type Decision =
   | { kind: 'send'; verdict: 'approve' | 'reject'; edited?: Wording }
-  | { kind: 'reply'; verdict: 'win' | 'lose' | 'keep-open'; agreedNetAmount?: Amount }
+  | { kind: 'reply'; verdict: ReplyVerdict; agreedNetAmount?: Amount }
   | { kind: 'escalate'; verdict: 'hand-over' | 'write-off' | 'wait' }
   | { kind: 'overpayment'; verdict: 'refund' | 'keep-as-credit' }
   | { kind: 'promote'; verdict: 'approve' | 'reject' };
@@ -311,13 +317,22 @@ export interface MoneyPath {
   paid: Tally;
 }
 
+/**
+ * A Proposal as the view shows it. A reply Proposal also carries the verdicts `decide` accepts
+ * for it at this moment, in the order a screen offers them, and none once it is decided or
+ * withdrawn. The view computes them; neither the Ledger nor the folded state stores them.
+ */
+export type ProposalView =
+  | Exclude<Proposal, { kind: 'reply' }>
+  | (Extract<Proposal, { kind: 'reply' }> & { verdicts: readonly ReplyVerdict[] });
+
 /** A snapshot for a screen. */
 export interface View {
   day: Day;
   quotes: readonly QuoteView[];
   jobs: readonly JobView[];
   invoices: readonly InvoiceView[];
-  proposals: readonly Proposal[];
+  proposals: readonly ProposalView[];
   approvalLine: Readonly<Record<Category, CategoryLine>>;
   moneyPath: MoneyPath;
 }

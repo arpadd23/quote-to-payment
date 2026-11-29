@@ -338,6 +338,7 @@ export function proposalsDay3(lang: Language): ProposalItem[] {
       reading: { kind: 'question', asks: r.q18 },
       instructionAttempt: false,
       readingSource: 'model',
+      verdicts: ['win', 'lose', 'keep-open'],
     },
     {
       kind: 'overpayment',
@@ -357,6 +358,7 @@ export function proposalsDay3(lang: Language): ProposalItem[] {
       reading: { kind: 'unclear', asks: r.q14 },
       instructionAttempt: true,
       readingSource: 'model',
+      verdicts: ['win', 'lose', 'keep-open'],
     },
     {
       kind: 'reply',
@@ -367,6 +369,7 @@ export function proposalsDay3(lang: Language): ProposalItem[] {
       reading: { kind: 'counter', asks: r.q19 },
       instructionAttempt: true,
       readingSource: 'model',
+      verdicts: ['win', 'lose', 'keep-open'],
     },
   ];
   return items.map((data) => ({ data, isNew: data.raisedOn === 3 }));
@@ -434,6 +437,7 @@ export function showcaseProposals(lang: Language): Record<string, ProposalItem> 
         reading: { kind: 'counter', asks: r.q26 },
         instructionAttempt: false,
         readingSource: 'model',
+        verdicts: ['win', 'lose', 'keep-open'],
       },
       agreedText: lang === 'hu' ? '527 760' : '527,760',
       agreed: { netAmount: 527_760, vatAmount: 142_495, grossAmount: 670_255 },
@@ -448,6 +452,7 @@ export function showcaseProposals(lang: Language): Record<string, ProposalItem> 
         reading: { kind: 'counter', asks: r.q26 },
         instructionAttempt: false,
         readingSource: 'model',
+        verdicts: ['win', 'lose', 'keep-open'],
       },
       agreedText: '527760,5',
     },
@@ -461,6 +466,7 @@ export function showcaseProposals(lang: Language): Record<string, ProposalItem> 
         reading: { kind: 'accept', asks: r.q20 },
         instructionAttempt: false,
         readingSource: 'model',
+        verdicts: ['win', 'lose', 'keep-open'],
       },
     },
     replyHostile: pick('P-52'),
@@ -474,6 +480,21 @@ export function showcaseProposals(lang: Language): Record<string, ProposalItem> 
         reading: { kind: 'question', asks: r.q16 },
         instructionAttempt: false,
         readingSource: 'model',
+        verdicts: ['win', 'noted'],
+      },
+    },
+    // Q-16's accept of day 4, had the visitor already won the Quote on its question of day 1.
+    replyWon: {
+      data: {
+        kind: 'reply',
+        id: 'P-60',
+        raisedOn: 4,
+        quote: { ...quoteRef('Q-16'), netAmount: 742_380, grossAmount: gross('Q-16'), status: 'won' },
+        replyText: replyText('Q-16', 1),
+        reading: { kind: 'accept', asks: r.q20 },
+        instructionAttempt: false,
+        readingSource: 'model',
+        verdicts: ['noted'],
       },
     },
     escalate: {

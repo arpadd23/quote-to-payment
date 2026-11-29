@@ -243,6 +243,9 @@ describe('ledgerSentence', () => {
     expect(say(won, hu)).toBe(
       'A cég vezetője megnyertnek jelölte, megegyezett nettó 440 640 Ft: a váróterem és a recepció klímájának cseréje (Mosolyív Fogászat Kft.).',
     );
+    const noted: LedgerItem = { ...before, type: 'proposal-decided', proposal: { kind: 'reply', quote }, verdict: { kind: 'reply', verdict: 'noted' } };
+    expect(say(noted, hu)).toBe('A cég vezetője tudomásul vette: a váróterem és a recepció klímájának cseréje (Mosolyív Fogászat Kft.).');
+    expect(say(noted, en)).toBe('The owner noted it: a váróterem és a recepció klímájának cseréje (Mosolyív Fogászat Kft.).');
     const raised: LedgerItem = { ...before, type: 'proposal-raised', proposal: { kind: 'promote', category: 'nudge-2', cleanRun: 5 } };
     expect(say(raised, hu)).toBe('Javaslat került a cég vezetője elé: második ajánlat-emlékeztető mehet-e magától.');
     expect(say(raised, en)).toBe('A proposal went to the owner: whether the second quote follow-up may go alone.');
@@ -307,6 +310,16 @@ describe('ledgerSentence', () => {
         },
         hu: 'Elveszettnek jelölted: a váróterem és a recepció klímájának cseréje (Mosolyív Fogászat Kft.).',
         en: 'You marked it lost: a váróterem és a recepció klímájának cseréje (Mosolyív Fogászat Kft.).',
+      },
+      {
+        item: {
+          ...base,
+          type: 'proposal-decided',
+          proposal: { kind: 'reply', quote },
+          verdict: { kind: 'reply', verdict: 'noted' },
+        },
+        hu: 'Tudomásul vetted: a váróterem és a recepció klímájának cseréje (Mosolyív Fogászat Kft.).',
+        en: 'Noted: a váróterem és a recepció klímájának cseréje (Mosolyív Fogászat Kft.).',
       },
       {
         item: {

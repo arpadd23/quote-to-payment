@@ -8,7 +8,25 @@ import type { Core } from './context';
 import type { QuoteState } from './ledger';
 import { amountsFromNet, isWholePositiveAmount } from './money';
 import type { Amounts } from './money';
-import type { Amount, Decision, Proposal, Reading, ReplyKind } from './types';
+import type { Amount, Decision, Proposal, QuoteStatus, Reading, ReplyKind, ReplyVerdict } from './types';
+
+/**
+ * The verdicts a reply Decision may have, by the status of its Quote when `decide` runs, in the
+ * order a screen offers them. Only those that take effect: an open Quote can be won, lost or
+ * kept open; an expired one can still be won by a late accept; on a won or lost Quote the
+ * Approver can only note the Reply. `decide` and the view both read this one table, so a
+ * screen can never offer a verdict that `decide` refuses.
+ */
+const REPLY_VERDICTS: Readonly<Record<QuoteStatus, readonly ReplyVerdict[]>> = {
+  open: ['win', 'lose', 'keep-open'],
+  expired: ['win', 'noted'],
+  won: ['noted'],
+  lost: ['noted'],
+};
+
+export function replyVerdictsFor(status: QuoteStatus): readonly ReplyVerdict[] {
+  return REPLY_VERDICTS[status];
+}
 
 export async function receiveReply(core: Core, quoteId: string, text: string): Promise<void> {
   const { state } = core;
@@ -47,8 +65,12 @@ export async function decideReply(
   const { state } = core;
   const quote = state.quotes.get(proposal.quoteId);
   if (!quote) throw new Error(`Ledger is inconsistent: no Quote ${proposal.quoteId}`);
-  // On a won or lost Quote the Decision only closes the Proposal.
-  const canWin = quote.status === 'open' || quote.status === 'expired';
+  // Recording a verdict that cannot take effect would make the Ledger say, for example, that a
+  // won Quote was kept open.
+  const accepted = replyVerdictsFor(quote.status);
+  if (!accepted.includes(decision.verdict)) {
+    throw new Error(`Quote ${quote.id} is ${quote.status}, so a reply Decision on it can only be ${accepted.join(', ')}, not ${decision.verdict}`);
+  }
   const { agreedNetAmount } = decision;
   if (agreedNetAmount !== undefined) {
     // The one door through which a Quote's Amount changes, so it opens only with a win.
@@ -56,15 +78,12 @@ export async function decideReply(
     if (!isWholePositiveAmount(agreedNetAmount)) {
       throw new Error('The agreed net Amount must be a positive whole number of forints');
     }
-    // Accepting it and then dropping it would tell the Approver a price was agreed when nothing changed.
-    if (!canWin) throw new Error(`Quote ${quote.id} is ${quote.status}, so an agreedNetAmount cannot take effect`);
   }
 
   core.append({ type: 'proposal-decided', day: state.day, proposalId: proposal.id, decision });
-  if (decision.verdict === 'win' && canWin) winQuote(core, quote, agreedNetAmount);
-  if (decision.verdict === 'lose' && quote.status === 'open') {
-    closeQuote(core, { type: 'quote-lost', day: state.day, quoteId: quote.id });
-  }
+  // keep-open and noted change nothing but the Proposal.
+  if (decision.verdict === 'win') winQuote(core, quote, agreedNetAmount);
+  if (decision.verdict === 'lose') closeQuote(core, { type: 'quote-lost', day: state.day, quoteId: quote.id });
 }
 
 const REPLY_KINDS: readonly ReplyKind[] = ['accept', 'decline', 'question', 'counter', 'unclear'];

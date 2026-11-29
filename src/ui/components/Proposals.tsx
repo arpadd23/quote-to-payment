@@ -19,6 +19,7 @@ import type {
   ProposalData,
   QuoteRef,
   ReplyProposalData,
+  ReplyVerdict,
   SendProposalData,
   Verdict,
 } from '../model';
@@ -449,6 +450,9 @@ export function ReplyProposal(
   // No Reading wins a Quote by itself (ADR 0004): an accept on an open Quote waits here for the
   // Approver's win, and the card says so. A closed Quote's card already says it is closed.
   const awaitsConfirmation = data.reading.kind === 'accept' && data.quote.status === 'open';
+  // The buttons are the verdicts the core accepts now; the card does not work out the rule.
+  const offersWin = data.verdicts.includes('win');
+  const label: Record<ReplyVerdict, string> = { win: t.win, lose: t.lose, 'keep-open': t.keepOpen, noted: t.noted };
 
   // The engine is asked for the VAT and the gross of a value typed before the card appeared.
   const announced = useRef(false);
@@ -511,71 +515,74 @@ export function ReplyProposal(
           </p>
         ) : null}
       </div>
-      <details ref={disclosure} className="agreed" open={props.agreedText !== '' || undefined}>
-        <summary className="agreed__toggle">{t.agreedToggle}</summary>
-        <label className="agreed__label" htmlFor={`${ids}-net`}>
-          {t.agreedLabel}
-        </label>
-        <p className="agreed__hint" id={`${ids}-hint`}>
-          {t.agreedHint}
-        </p>
-        <div className="agreed__row">
-          <input
-            ref={field}
-            id={`${ids}-net`}
-            className="input input--amount"
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            value={text}
-            aria-describedby={`${ids}-hint ${ids}-sums${showInvalid && invalid ? ` ${ids}-error` : ''}`}
-            aria-invalid={showInvalid && invalid ? true : undefined}
-            onChange={(event) => {
-              const next = event.target.value;
-              setText(next);
-              const read = parseAmountInput(next, lang);
-              if (read.kind !== 'invalid') setShowInvalid(false);
-              props.onAgreedNetChange(read.kind === 'ok' ? read.amount : undefined);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                win();
-              }
-            }}
-            onBlur={() => setShowInvalid(true)}
-          />
-          <dl className="agreed__sums" id={`${ids}-sums`} aria-live="polite">
-            <div>
-              <dt>{t.agreedVat.replace('{percent}', `${props.vatPercent}%`)}</dt>
-              <dd>
-                <Num>{agreed ? formatAmount(agreed.vatAmount, lang) : '–'}</Num>
-              </dd>
-            </div>
-            <div>
-              <dt>{t.agreedGross}</dt>
-              <dd>
-                <Num>{agreed ? formatAmount(agreed.grossAmount, lang) : '–'}</Num>
-              </dd>
-            </div>
-          </dl>
-        </div>
-        {showInvalid && invalid ? (
-          <p className="field-error" id={`${ids}-error`}>
-            {t.agreedInvalid}
+      {offersWin ? (
+        <details ref={disclosure} className="agreed" open={props.agreedText !== '' || undefined}>
+          <summary className="agreed__toggle">{t.agreedToggle}</summary>
+          <label className="agreed__label" htmlFor={`${ids}-net`}>
+            {t.agreedLabel}
+          </label>
+          <p className="agreed__hint" id={`${ids}-hint`}>
+            {t.agreedHint}
           </p>
-        ) : null}
-      </details>
+          <div className="agreed__row">
+            <input
+              ref={field}
+              id={`${ids}-net`}
+              className="input input--amount"
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              value={text}
+              aria-describedby={`${ids}-hint ${ids}-sums${showInvalid && invalid ? ` ${ids}-error` : ''}`}
+              aria-invalid={showInvalid && invalid ? true : undefined}
+              onChange={(event) => {
+                const next = event.target.value;
+                setText(next);
+                const read = parseAmountInput(next, lang);
+                if (read.kind !== 'invalid') setShowInvalid(false);
+                props.onAgreedNetChange(read.kind === 'ok' ? read.amount : undefined);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  win();
+                }
+              }}
+              onBlur={() => setShowInvalid(true)}
+            />
+            <dl className="agreed__sums" id={`${ids}-sums`} aria-live="polite">
+              <div>
+                <dt>{t.agreedVat.replace('{percent}', `${props.vatPercent}%`)}</dt>
+                <dd>
+                  <Num>{agreed ? formatAmount(agreed.vatAmount, lang) : '–'}</Num>
+                </dd>
+              </div>
+              <div>
+                <dt>{t.agreedGross}</dt>
+                <dd>
+                  <Num>{agreed ? formatAmount(agreed.grossAmount, lang) : '–'}</Num>
+                </dd>
+              </div>
+            </dl>
+          </div>
+          {showInvalid && invalid ? (
+            <p className="field-error" id={`${ids}-error`}>
+              {t.agreedInvalid}
+            </p>
+          ) : null}
+        </details>
+      ) : null}
       <div className="actions">
-        <Action className="btn btn--primary" busy={busy} onClick={win}>
-          {t.win}
-        </Action>
-        <Action className="btn btn--quiet" busy={busy} onClick={() => onDecide(data.id, { kind: 'reply', verdict: 'lose' })}>
-          {t.lose}
-        </Action>
-        <Action className="btn btn--quiet" busy={busy} onClick={() => onDecide(data.id, { kind: 'reply', verdict: 'keep-open' })}>
-          {t.keepOpen}
-        </Action>
+        {data.verdicts.map((verdict, index) => (
+          <Action
+            key={verdict}
+            className={index === 0 ? 'btn btn--primary' : 'btn btn--quiet'}
+            busy={busy}
+            onClick={verdict === 'win' ? win : () => onDecide(data.id, { kind: 'reply', verdict })}
+          >
+            {label[verdict]}
+          </Action>
+        ))}
       </div>
     </Card>
   );

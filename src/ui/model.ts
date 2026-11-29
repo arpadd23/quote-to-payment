@@ -2,9 +2,9 @@
 // engine. Where the core already exports a type it is reused; the rest is filled by
 // src/ui/adapter.ts from the engine's View, Briefing and Ledger.
 
-import type { Amount, Category, Day, Language, ReplyKind, WordingProblem, WordingProblemCode } from '../core';
+import type { Amount, Category, Day, Language, ReplyKind, ReplyVerdict, WordingProblem, WordingProblemCode } from '../core';
 
-export type { Amount, Category, Day, Language, ReplyKind, WordingProblem, WordingProblemCode };
+export type { Amount, Category, Day, Language, ReplyKind, ReplyVerdict, WordingProblem, WordingProblemCode };
 
 /**
  * Who read the Replies and wrote the Wordings on this page. `cast-labels` is the stand-in
@@ -128,6 +128,11 @@ export interface ReplyProposalData {
   readingSource: ReadingSource;
   /** The Reply's text tried to instruct the system. Set by whoever knows; the core does not judge it. */
   instructionAttempt: boolean;
+  /**
+   * The verdicts the core accepts on it now, in the order the card offers them, copied from the
+   * core's view. The page does not work out which ones take effect.
+   */
+  verdicts: readonly ReplyVerdict[];
 }
 
 export interface EscalateProposalData {
@@ -173,7 +178,7 @@ export type ProposalData =
 /** The Approver's verdicts, as the buttons name them. Mirrors the core's Decision. */
 export type Verdict =
   | { kind: 'send'; verdict: 'approve' | 'reject'; edited?: { subject: string; body: string } }
-  | { kind: 'reply'; verdict: 'win' | 'lose' | 'keep-open'; agreedNetAmount?: Amount }
+  | { kind: 'reply'; verdict: ReplyVerdict; agreedNetAmount?: Amount }
   | { kind: 'escalate'; verdict: 'hand-over' | 'write-off' | 'wait' }
   | { kind: 'overpayment'; verdict: 'refund' | 'keep-as-credit' }
   | { kind: 'promote'; verdict: 'approve' | 'reject' };

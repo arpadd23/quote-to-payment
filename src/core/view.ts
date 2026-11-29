@@ -5,7 +5,8 @@ import { moneyPathOf } from './briefing';
 import { CATEGORIES } from './cadence';
 import type { Entry, InvoiceState, State } from './ledger';
 import { outstandingOf, statusOf } from './ledger';
-import type { Category, CategoryLine, InvoiceView, Proposal, View } from './types';
+import { replyVerdictsFor } from './replies';
+import type { Category, CategoryLine, InvoiceView, Proposal, ProposalView, View } from './types';
 
 type SendProposal = Extract<Proposal, { kind: 'send' }>;
 
@@ -35,15 +36,27 @@ export function viewOf(state: State, entries: readonly Entry[], current: Current
     })),
     jobs: [...state.jobs.values()].map((job) => ({ ...job })),
     invoices: [...state.invoices.values()].map(invoiceView),
-    // A waiting send Proposal holds a Wording, not a finished message: what it shows is what
-    // approving it now would send. Decided and withdrawn ones show what the fold recorded.
-    proposals: [...state.proposals.values()].map(
-      (proposal): Proposal =>
-        structuredClone(proposal.kind === 'send' && proposal.status === 'waiting' ? { ...proposal, ...current(proposal) } : proposal),
-    ),
+    proposals: [...state.proposals.values()].map((proposal) => structuredClone(proposalView(state, proposal, current))),
     approvalLine,
     moneyPath: moneyPathOf(state, entries),
   };
+}
+
+function proposalView(state: State, proposal: Proposal, current: CurrentRendering): ProposalView {
+  switch (proposal.kind) {
+    case 'send':
+      // A waiting send Proposal holds a Wording, not a finished message: what it shows is what
+      // approving it now would send. Decided and withdrawn ones show what the fold recorded.
+      return proposal.status === 'waiting' ? { ...proposal, ...current(proposal) } : proposal;
+    case 'reply': {
+      // What decide would accept right now, so a Quote that expired meanwhile offers the expired verdicts.
+      const quote = state.quotes.get(proposal.quoteId);
+      if (!quote) throw new Error(`Ledger is inconsistent: no Quote ${proposal.quoteId}`);
+      return { ...proposal, verdicts: proposal.status === 'waiting' ? [...replyVerdictsFor(quote.status)] : [] };
+    }
+    default:
+      return proposal;
+  }
 }
 
 function invoiceView(invoice: InvoiceState): InvoiceView {

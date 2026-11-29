@@ -17,6 +17,7 @@ import type {
   Language,
   MessagePurpose,
   Proposal,
+  ProposalView,
   QuoteView,
   Rules,
   Slots,
@@ -168,7 +169,7 @@ interface Lookup {
   invoice(id: string): InvoiceView;
   quoteRef(id: string): QuoteRef;
   invoiceRef(id: string): InvoiceRef;
-  proposal(id: string): Proposal;
+  proposal(id: string): ProposalView;
   aboutRef(purpose: MessagePurpose, about: string): QuoteRef | InvoiceRef;
   signature: string;
 }
@@ -209,7 +210,7 @@ function categoryOf(purpose: MessagePurpose, step: number): Category {
 
 // ---- Proposals -----------------------------------------------------------------------------
 
-function proposalData(proposal: Proposal, input: PageInput, lookup: Lookup): ProposalData {
+function proposalData(proposal: ProposalView, input: PageInput, lookup: Lookup): ProposalData {
   const { view, rules } = input;
   const base = { id: proposal.id, raisedOn: proposal.raisedOn };
   switch (proposal.kind) {
@@ -242,6 +243,7 @@ function proposalData(proposal: Proposal, input: PageInput, lookup: Lookup): Pro
         reading: { kind: proposal.reading.kind, asks: proposal.reading.asks },
         readingSource: readingSourceOf(input.source),
         instructionAttempt: isInstructionAttempt(input.cast, proposal.quoteId, proposal.replyText),
+        verdicts: [...proposal.verdicts],
       };
     }
     case 'escalate': {

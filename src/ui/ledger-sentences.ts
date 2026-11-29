@@ -176,6 +176,7 @@ function decidedSentence(proposal: ProposalRef, verdict: Verdict, locale: Locale
       const quote = { title: proposal.quote.title, customer: proposal.quote.customer };
       if (verdict.verdict === 'lose') return fill(t.replyLose, quote);
       if (verdict.verdict === 'keep-open') return fill(t.replyKeepOpen, quote);
+      if (verdict.verdict === 'noted') return fill(t.replyNoted, quote);
       return verdict.agreedNetAmount === undefined
         ? fill(t.replyWin, quote)
         : fill(t.replyWinAgreed, { ...quote, net: mono(formatAmount(verdict.agreedNetAmount, lang)) });
