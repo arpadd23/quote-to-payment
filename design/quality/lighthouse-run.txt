@@ -1,3 +1,5 @@
+node design/quality.mjs, run 2026-11-30 00:36 (its printed summary, saved by hand; the median runs' reports are beside it; the build was the one `npm run quality` made at 00:31, whose own Lighthouse pass missed the mobile target)
+
 3 runs each, no compression; the median run by performance score is kept.
 
 | Page | Form factor | Performance (runs) | Accessibility | Best practices | SEO | LCP (runs) | CLS | TBT (runs) | Transfer |
