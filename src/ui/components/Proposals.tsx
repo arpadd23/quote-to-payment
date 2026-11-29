@@ -450,14 +450,16 @@ export function ReplyProposal(
   // No Reading wins or loses a Quote by itself (ADRs 0004 and 0005): an accept or a decline on an
   // open Quote waits here for the Approver's win or lose, and the card says so. A closed Quote's
   // card already says it is closed.
-  const open = data.quote.status === 'open';
+  const quoteIsOpen = data.quote.status === 'open';
   const confirmation =
-    open && data.reading.kind === 'accept'
+    quoteIsOpen && data.reading.kind === 'accept'
       ? { heading: t.headingAccept, note: labelled ? t.acceptNoteLabel : t.acceptNote }
-      : open && data.reading.kind === 'decline'
+      : quoteIsOpen && data.reading.kind === 'decline'
         ? { heading: t.headingDecline, note: labelled ? t.declineNoteLabel : t.declineNote }
         : undefined;
-  // The buttons are the verdicts the core accepts now, in its order; the card does not work out the rule.
+  // The buttons are the verdicts the core accepts now, in the core's order: the card works out
+  // neither which verdicts apply nor their order. Only the heading and the note above are its
+  // own pick, from the Reading and the Quote's status.
   const offersWin = data.verdicts.includes('win');
   const label: Record<ReplyVerdict, string> = { win: t.win, lose: t.lose, 'keep-open': t.keepOpen, noted: t.noted };
 

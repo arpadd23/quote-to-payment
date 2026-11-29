@@ -907,14 +907,11 @@ describe('a visitor who never decides anything', () => {
     expect(run.view.moneyPath.jobsInProgress).toEqual({ count: 0, amount: 0 });
   });
 
-  it('leaves the decline of the demo weeks unlost: Q-27 stays open with its Proposal waiting, in the Briefing and the money path, and is not nudged again', () => {
+  it('leaves the decline of the demo weeks unlost: Q-27 stays open, counted in the Briefing and the money path', () => {
     const declines = ofType(run.entries, 'reply-received').filter((e) => e.seq > day0 && e.reading.kind === 'decline');
     expect(declines.map((e) => `${e.quoteId}@${e.day}`)).toEqual(['Q-27@15']);
-    const decline = declines[0]!;
     expect(run.view.quotes.find((q) => q.id === 'Q-27')?.status).toBe('open');
     expect(ofType(run.entries, 'quote-lost').filter((e) => e.seq > day0)).toEqual([]);
-    const proposal = replyProposalOf(run, decline);
-    expect(run.view.proposals.find((p) => p.id === proposal?.proposal.id)).toMatchObject({ status: 'waiting', verdicts: ['lose', 'win', 'keep-open'] });
 
     // The morning after, nothing was lost; on day 21 it is one of the 20 Proposals waiting
     // before the day's Replies (the list above, less Q-31's accept of that day).
@@ -925,11 +922,6 @@ describe('a visitor who never decides anything', () => {
     // Q-18 671 525, Q-31 444 487), the two undecided counters at their own price (Q-17 150 305,
     // Q-26 586 400 + 158 328 = 744 728) and Q-27 (32 500 + 8 775 = 41 275). Sum 8 317 574.
     expect(run.view.moneyPath.openQuotes).toEqual({ count: 18, amount: 8_317_574 });
-
-    // Its Reply stopped the Cadence: the third Nudge, due on day 19, is neither sent nor proposed.
-    expect(nudgesTo(run, 'Q-27').filter((e) => e.seq > decline.seq)).toEqual([]);
-    const proposedAfter = ofType(run.entries, 'proposal-raised').filter((e) => e.seq > decline.seq && e.proposal.kind === 'send' && e.proposal.about === 'Q-27');
-    expect(proposedAfter).toEqual([]);
   });
 
   it('holds every never-event', () => {

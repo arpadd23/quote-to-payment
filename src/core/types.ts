@@ -319,8 +319,9 @@ export interface MoneyPath {
 
 /**
  * A Proposal as the view shows it. A reply Proposal also carries the verdicts `decide` accepts
- * for it at this moment, in the order a screen offers them, and none once it is decided or
- * withdrawn. The view computes them; neither the Ledger nor the folded state stores them.
+ * for it now, in the order a screen offers them (the one its Reading points to first), and none
+ * once it is decided or withdrawn. The view computes them; neither the Ledger nor the folded
+ * state stores them.
  */
 export type ProposalView =
   | Exclude<Proposal, { kind: 'reply' }>

@@ -26,7 +26,7 @@ const REPLY_VERDICTS: Readonly<Record<QuoteStatus, readonly ReplyVerdict[]>> = {
   lost: ['noted'],
 };
 
-export function replyVerdictsFor(status: QuoteStatus): readonly ReplyVerdict[] {
+function replyVerdictsFor(status: QuoteStatus): readonly ReplyVerdict[] {
   return REPLY_VERDICTS[status];
 }
 

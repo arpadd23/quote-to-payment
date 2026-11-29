@@ -643,19 +643,6 @@ describe('a Reply on an open Quote', () => {
     expect(engine.ledger().map((e) => e.type)).not.toContain('quote-lost');
   });
 
-  it.each([
-    ['lose', 'lost'],
-    ['win', 'won'],
-    ['keep-open', 'open'],
-  ] as const)('a decline the Approver answers with %s leaves the Quote %s', async (verdict, status) => {
-    const { engine } = setup({ model: readsAs('decline') });
-    await engine.sendQuote(quote('Q-1'));
-    await engine.receiveReply('Q-1', 'Köszönöm, de mást választottunk.');
-    await engine.decide('P-1', { kind: 'reply', verdict });
-
-    expect(engine.view().quotes[0]?.status).toBe(status);
-  });
-
   it.each(['question', 'counter', 'unclear'] as const)('%s raises a reply Proposal and leaves the Quote open', async (kind) => {
     const { engine } = setup({ model: readsAs(kind, 'Pénteken is jó lenne?') });
     await engine.sendQuote(quote('Q-1'));

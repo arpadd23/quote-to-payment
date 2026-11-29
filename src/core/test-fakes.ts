@@ -196,15 +196,15 @@ export async function invoiceFor(engine: Engine, id: string, netAmount = 100000,
  * way a Quote is won. Throws unless exactly that Proposal is waiting.
  */
 export async function winByApproval(engine: Engine, id: string, text = 'Elfogadjuk.'): Promise<void> {
-  await answerReply(engine, id, text, 'win');
+  await receiveReplyAndDecide(engine, id, text, 'win');
 }
 
 /** As winByApproval, with lose: the one way a Quote is lost. */
 export async function loseByApproval(engine: Engine, id: string, text = 'Nem kérjük.'): Promise<void> {
-  await answerReply(engine, id, text, 'lose');
+  await receiveReplyAndDecide(engine, id, text, 'lose');
 }
 
-async function answerReply(engine: Engine, id: string, text: string, verdict: 'win' | 'lose'): Promise<void> {
+async function receiveReplyAndDecide(engine: Engine, id: string, text: string, verdict: 'win' | 'lose'): Promise<void> {
   await engine.receiveReply(id, text);
   const waiting = engine.view().proposals.filter((p) => p.kind === 'reply' && p.quoteId === id && p.status === 'waiting');
   if (waiting.length !== 1 || !waiting[0]) throw new Error(`expected one waiting reply Proposal about ${id}, found ${waiting.length}`);

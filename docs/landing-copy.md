@@ -5,7 +5,7 @@ Decided by the Owner on 2026-11-26: the page has to explain itself to a customer
 **Revised 2026-11-27, approved by the Owner at gate 2 (plan, copy, and moving "Az ügyfél válasza." into the Examples section).** The Owner asked for professional sales copy, a contact block in place of "Hogyan indulunk", and the visual language approved in [design/DESIGN_SYSTEM.md](../design/DESIGN_SYSTEM.md) ("The landing around the demo"): high readability, short explanations. What changed against the 2026-11-26 plan:
 
 - "A megoldás" and "Hogyan működik" said the same thing twice. They merge into one section built around the flow diagram (option A).
-- "Az ügyfél válasza." becomes its own section of three demo cases; its message moves into that section's heading and lead, and the fact that a decline closes the quote by itself moves into the diagram. (The Owner confirmed this change on 2026-11-27.)
+- "Az ügyfél válasza." becomes its own section of three demo cases; its message moves into that section's heading and lead, and the fact that a decline closes the quote by itself moves into the diagram. (The Owner confirmed this change on 2026-11-27. Since 2026-11-29 a decline no longer closes the quote by itself: see the revision below.)
 - "Bevezetés / Hogyan indulunk" becomes "Kapcsolat": no offer, one button to the portfolio site.
 - The hero says the benefits first; the last sentence is precise about what needs approval (reminders do; the invoice is issued by the program when the job is done).
 - Every explanation obeys the length budget in the design system: heading at most 8 words, a section lead one sentence, a column or card body at most two sentences.
