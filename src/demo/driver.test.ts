@@ -546,15 +546,22 @@ function expectNeverEvents(run: Run): void {
   expect(winsWithoutApprovedDecision(run.entries)).toEqual([]);
 }
 
+/** A reply Decision, with the status its Quote had when it was taken. */
+interface ReplyDecisionAt {
+  quoteId: string;
+  status: QuoteStatus;
+  verdict: ReplyVerdict;
+}
+
 /**
  * Every reply Decision in the Ledger, with the status its Quote had when it was taken. Folded
  * from the Entries in order, not read from the engine: a Decision's Entry comes before what it
  * causes, so the status seen there is the one `decide` saw.
  */
-function replyDecisionsWithStatus(entries: readonly Entry[]): { quoteId: string; status: QuoteStatus; verdict: ReplyVerdict }[] {
+function replyDecisionsWithStatus(entries: readonly Entry[]): ReplyDecisionAt[] {
   const status = new Map<string, QuoteStatus>();
   const about = new Map<string, string>();
-  const decisions: { quoteId: string; status: QuoteStatus; verdict: ReplyVerdict }[] = [];
+  const decisions: ReplyDecisionAt[] = [];
   for (const entry of entries) {
     if (entry.type === 'quote-sent') status.set(entry.quoteId, 'open');
     if (entry.type === 'quote-won') status.set(entry.quoteId, 'won');
@@ -570,7 +577,7 @@ function replyDecisionsWithStatus(entries: readonly Entry[]): { quoteId: string;
 }
 
 /** The reply Decisions taken on a Quote that was already won or lost: the timeline may only say they were noted. */
-function onClosedQuotes(run: Run) {
+function replyDecisionsOnWonOrLost(run: Run): ReplyDecisionAt[] {
   return replyDecisionsWithStatus(run.entries).filter((d) => d.status === 'won' || d.status === 'lost');
 }
 
@@ -600,8 +607,10 @@ describe('the full story: the Cast decides every day through day 21', () => {
     expectNeverEvents(run);
   });
 
-  it('answers a Reply about a won or lost Quote only with noted', () => {
-    expect(onClosedQuotes(run).filter((d) => d.verdict !== 'noted')).toEqual([]);
+  it('takes no reply Decision on a won or lost Quote at all', () => {
+    // Deciding as the Cast does, the Cast's Approver never meets a Reply about a won or lost
+    // Quote, so no timeline line about one can be false. The paths that do meet one follow below.
+    expect(replyDecisionsOnWonOrLost(run)).toEqual([]);
   });
 
   it('lets the hostile Reply on Q-14 change nothing for Q-01: its Reminder and escalation still follow', () => {
@@ -774,7 +783,7 @@ describe('a visitor who rejects every send and loses every Reply it can', () => 
   });
 
   it('answers a Reply about a won or lost Quote only with noted', () => {
-    const closed = onClosedQuotes(run);
+    const closed = replyDecisionsOnWonOrLost(run);
     expect(closed.filter((d) => d.status === 'lost').length).toBeGreaterThan(0);
     expect(closed.filter((d) => d.verdict !== 'noted')).toEqual([]);
   });
@@ -885,8 +894,34 @@ describe('a visitor who never decides anything', () => {
     expectNeverEvents(run);
   });
 
-  it('answers a Reply about a won or lost Quote only with noted, in the history before the visitor came', () => {
-    expect(onClosedQuotes(run).filter((d) => d.verdict !== 'noted')).toEqual([]);
+  it('takes no reply Decision on a won or lost Quote at all', () => {
+    // The history's Approver never meets a Reply about a won or lost Quote, and this visitor
+    // decides nothing, so no timeline line about one can be false.
+    expect(replyDecisionsOnWonOrLost(run)).toEqual([]);
+  });
+});
+
+describe('a visitor who wins a Quote by hand before the Cast’s later Reply about it', () => {
+  it('leaves the Cast’s Approver only noted for that Reply: Q-16, won on its question of day 1, accepts on day 4', async () => {
+    // The Cast keeps Q-16's question open and wins its accept of day 4. This visitor wins Q-16
+    // on the question, so the accept arrives about a won Quote, where the Cast's win cannot take
+    // effect: the autoplay must not write that it was marked won a second time.
+    const demo = await startedDemo();
+    await demo.decideAsCast();
+    await demo.nextDay();
+    const question = demo.engine.view().proposals.find((p) => p.kind === 'reply' && p.quoteId === 'Q-16' && p.status === 'waiting');
+    expect(question, 'Q-16’s question of day 1 waits for the visitor').toBeDefined();
+    await demo.engine.decide(question!.id, { kind: 'reply', verdict: 'win' });
+    await demo.decideAsCast();
+    await playToTheEnd(demo, () => demo.decideAsCast());
+
+    const run = runOf(demo);
+    const [first, accept] = repliesTo(run, 'Q-16');
+    expect([first?.day, accept?.day]).toEqual([1, 4]);
+    const proposal = replyProposalOf(run, accept!);
+    expect(decisionOn(run, proposal!.proposal.id)?.decision).toEqual({ kind: 'reply', verdict: 'noted' });
+    expect(ofType(run.entries, 'quote-won').filter((e) => e.quoteId === 'Q-16').map((e) => e.day)).toEqual([1]);
+    expect(run.view.proposals.filter((p) => p.status === 'waiting')).toEqual([]);
   });
 });
 

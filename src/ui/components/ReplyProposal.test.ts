@@ -54,7 +54,7 @@ function buttons(lang: Language, data: ReplyProposalData): [string, string][] {
 }
 
 describe('the reply card offers exactly the verdicts the core accepts', () => {
-  // As the core's view gives them for each status (spec section A).
+  // As the core's view gives them for each status (the table in docs/core-interface.md, "Replies").
   const CASES = [
     ['open', ['win', 'lose', 'keep-open']],
     ['expired', ['win', 'noted']],

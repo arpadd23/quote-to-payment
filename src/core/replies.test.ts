@@ -486,7 +486,7 @@ describe('a Reply about a Quote that is no longer open', () => {
 });
 
 describe('the verdicts decide accepts on a reply Proposal, by its Quote’s status when decide runs', () => {
-  // Spec section A, written out here rather than read from the core.
+  // The table in docs/core-interface.md, "Replies", written out here rather than read from the core.
   const ACCEPTED: Record<QuoteStatus, readonly ReplyVerdict[]> = {
     open: ['win', 'lose', 'keep-open'],
     expired: ['win', 'noted'],

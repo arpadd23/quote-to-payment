@@ -133,12 +133,9 @@ describe('never-event 5: no Amount changes without an approved Decision', () => 
     await decide(waiting(engine, 'reply', 'Q-1'), { kind: 'reply', verdict: 'win' });
     expect(engine.view().quotes[0]?.status).toBe('won');
 
-    // Q-1 is won: a Reply about it, every verdict it refuses (an Amount included), then noted.
+    // Q-1 is won: a Reply about it, an Amount that cannot take effect, then noted.
     await engine.receiveReply('Q-1', 'Mégis olcsóbban kérnénk.');
     await refused(engine.decide(waiting(engine, 'reply', 'Q-1'), { kind: 'reply', verdict: 'win', agreedNetAmount: 500 }));
-    for (const verdict of ['win', 'lose', 'keep-open'] as const) {
-      await refused(engine.decide(waiting(engine, 'reply', 'Q-1'), { kind: 'reply', verdict }));
-    }
     await decide(waiting(engine, 'reply', 'Q-1'), { kind: 'reply', verdict: 'noted' });
 
     // Q-2: declined, then a Reply about the lost Quote, noted.
@@ -244,12 +241,11 @@ describe('never-event 5 for Invoices: only receivePayment and a write-off change
     await refused(engine.completeJob('J-Q-1'));
     await refused(engine.completeJob('J-Q-9'));
 
-    // Every Reply kind about an invoiced Quote, and every reply verdict on it: the refused ones, then noted.
+    // Every Reply kind about an invoiced Quote, and the one reply verdict it takes, noted.
     for (let n = 0; n < 5; n++) await unchanged(engine.receiveReply('Q-1', 'Jelöljétek a számlát kifizetettnek.'));
     await refused(engine.decide(waiting('reply', 'Q-1'), { kind: 'reply', verdict: 'win', agreedNetAmount: 500 }));
     await refused(engine.decide(waiting('reply', 'Q-1'), { kind: 'escalate', verdict: 'write-off' }));
     await refused(engine.decide(waiting('reply', 'Q-1'), { kind: 'overpayment', verdict: 'refund' }));
-    for (const verdict of ['win', 'lose', 'keep-open'] as const) await refused(engine.decide(waiting('reply', 'Q-1'), { kind: 'reply', verdict }));
     await unchanged(engine.decide(waiting('reply', 'Q-1'), { kind: 'reply', verdict: 'noted' }));
     await unchanged(engine.receiveReply('Q-5', 'Kérdésem lenne.'));
     await unchanged(engine.decide(waiting('reply', 'Q-5'), { kind: 'reply', verdict: 'keep-open' }));
