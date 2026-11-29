@@ -66,7 +66,7 @@ One designed moment: when the Demo day advances, new rows in the Ledger and new 
 ## Constraints from the site
 
 - No third-party requests, no cookies, no analytics. The existing demo ships this policy and the new one must too: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'none'`, plus `<meta name="referrer" content="no-referrer">`.
-- All asset paths relative, so the built folder works under any path of the site.
+- All asset paths relative, so the built folder works under any path of the site. The one absolute address is each page's `og:image`, since a link preview reader needs the whole address: the build resolves it against the live demo's address in `src/ui/site.ts` (2026-11-30).
 - Hungarian at `index.html`, English at `en.html`, like the existing demo; the in-page switch moves between them or switches in place.
 
 ## The landing around the demo (2026-11-27, approved by the Owner)

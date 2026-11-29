@@ -189,7 +189,7 @@ Changes made while running the page through the measured quality gate (`design/q
 
 ## Head and edge states
 
-- `<title>` and description were already there. Added: Open Graph title, description, type, locale and a 1200 by 630 image per language (`public/og-image.png`, `public/og-image-en.png`), captured by `design/og-image.mjs` from the running demo on day 10 (played the Cast's way to day 9, then day 10 by hand, so a counter-offer is waiting); `twitter:card`; an SVG favicon of the money path's dots (the missing favicon was the one console error Lighthouse found). No canonical link: the folder works under any path. **confirm**: Open Graph readers want an absolute image URL; Vite writes `./og-image.png`, which works only for readers that resolve it against the page. Once the demo's address on the site is fixed, the two `og:image` lines can carry it.
+- `<title>` and description were already there. Added: Open Graph title, description, type, locale and a 1200 by 630 image per language (`public/og-image.png`, `public/og-image-en.png`), captured by `design/og-image.mjs` from the running demo on day 10 (played the Cast's way to day 9, then day 10 by hand, so a counter-offer is waiting); `twitter:card`; an SVG favicon of the money path's dots (the missing favicon was the one console error Lighthouse found). No canonical link: the folder works under any path. **confirm**: Open Graph readers want an absolute image URL; Vite writes `./og-image.png`, which works only for readers that resolve it against the page. Once the demo's address on the site is fixed, the two `og:image` lines can carry it. *Resolved 2026-11-30:* the address is `https://arpaddemeter.com/demo/quote-to-cash/` (the Owner's choice), defined once in `src/ui/site.ts`; the build resolves each page's `og:image` against it, and every other path stays relative (the design system's "Constraints from the site").
 - **Without JavaScript** the page says so in one sentence in its language (`noscript`, styled by `.noscript` in `base.css`: the page's font, colours and reading width).
 
 ## Last pass
@@ -307,7 +307,7 @@ Lighthouse 13.6.0 (`npm run quality`, 3 runs, median by performance, no compress
 
 **Not fixed: outside the landing's CSS, markup and page head.** Proposed: `hydrateRoot` in `main.tsx`, so React adopts the prerendered nodes instead of replacing them. That needs the prerender to match the client's first render exactly (today it renders with `interactive: false`, without the skip link, the theme switch and back to top), and the host to serve the build compressed. **confirm**
 
-SEO, checked on the built `index.html` and `en.html` and in the running page: one `h1` each; no skipped heading level (31 headings static, 36 running); `title`, `description`, `og:title`, `og:description` and `og:image` present; `lang` is `hu` and `en`. `og:image` is still relative (`./og-image.png`), the open point of the hardening slice.
+SEO, checked on the built `index.html` and `en.html` and in the running page: one `h1` each; no skipped heading level (31 headings static, 36 running); `title`, `description`, `og:title`, `og:description` and `og:image` present; `lang` is `hu` and `en`. `og:image` is still relative (`./og-image.png`), the open point of the hardening slice. *(2026-11-30: now absolute, under the live address; see "Head and edge states".)*
 
 `npm run quality` rewrites the eight tracked reports `design/quality/lighthouse-{index,en}-{mobile,desktop}.report.{json,html}`; git does not ignore them.
 
