@@ -2,6 +2,7 @@
   "name": "quote-to-cash",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Quote follow-up, invoice reminders and a morning briefing for a small service company. The model writes words; code owns every amount, date and send.",
   "scripts": {

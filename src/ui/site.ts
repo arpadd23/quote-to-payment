@@ -5,4 +5,23 @@ import type { Language } from './model';
 
 export const PORTFOLIO_URL = 'https://arpaddemeter.com/';
 
+/** The live demo's folder. The build itself stays relative; only the link preview image needs it. */
+export const LIVE_URL = 'https://arpaddemeter.com/demo/quote-to-cash/';
+
 export const LANGUAGE_HREF: Readonly<Record<Language, string>> = { hu: 'index.html', en: 'en.html' };
+
+const OG_IMAGE = /(<meta property="og:image" content=")([^"]*)(")/g;
+
+/**
+ * The page with its og:image resolved against the live address. Many link preview readers
+ * cannot use a relative image path. The page names the image as a path from the demo's own
+ * folder (`/og-image.png`, a file of `public/`), so the leading slash means that folder, not
+ * the site's root. The build (vite.config.ts) runs this on index.html and en.html.
+ */
+export function withAbsoluteOgImage(html: string): string {
+  const found = html.match(OG_IMAGE)?.length ?? 0;
+  if (found !== 1) throw new Error(`expected exactly one og:image, found ${found}`);
+  return html.replace(OG_IMAGE, (_, start: string, path: string, end: string) =>
+    `${start}${new URL(path.replace(/^[/]/, ''), LIVE_URL).href}${end}`,
+  );
+}

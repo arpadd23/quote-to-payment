@@ -6,7 +6,7 @@ Ez a rendszer utánköveti a nyitott árajánlatokat, emlékezteti a késve fize
 
 ![A demó 1. napja: a pénz útja, a reggeli összefoglaló, a döntésre váró javaslatok és a főkönyv](design/screenshots/page-hu-dark-1440-day1.png)
 
-A demó böngészőben fut, regisztráció nélkül kipróbálható. <!-- link: live demo --> A benne szereplő klímaszerelő cég, a Hűsfalvi Klíma Kft. kitalált, ahogy az ügyfelei, a leveleik és minden összeg is.
+A demó böngészőben fut, regisztráció nélkül kipróbálható: [arpaddemeter.com/demo/quote-to-cash](https://arpaddemeter.com/demo/quote-to-cash/). A benne szereplő klímaszerelő cég, a Hűsfalvi Klíma Kft. kitalált, ahogy az ügyfelei, a leveleik és minden összeg is.
 
 ## Mit érdemes kipróbálni két perc alatt
 
@@ -51,7 +51,7 @@ Mindegyikhez tartoznak tesztek, amelyek elbuknának, ha megtörténne, a teljes 
 
 | Mi | Érték | A mérés módja |
 |---|---|---|
-| Automatikus tesztek | 1615 teszt 57 fájlban, mind sikeres | `npm test`, PowerShellből, 2026-11-29 |
+| Automatikus tesztek | 1620 teszt 58 fájlban, mind sikeres | `npm test`, PowerShellből, 2026-11-29 |
 | Tiltott események saját tesztekkel | 7-ből 7 | a fenti táblázat |
 | Teljes lefutás | 14 ügyfél, 31 árajánlat, a 21. napig | `src/demo/driver.test.ts` a `src/demo/cast.ts` adataival |
 | Számellenőrzés generált szövegeken | 600 beszúrt tiltott elem, mind visszadobva; 400 újrakevert tiszta szöveg, mind átengedve | `src/core/wording-guard.test.ts`, „generated Wordings” |
@@ -114,7 +114,7 @@ Az `npm run record` futtatásához Anthropic API-kulcs kell az `ANTHROPIC_API_KE
 
 **Hogyan készült.** Az irányt és a termékdöntéseket a fejlesztő adta: mi épüljön, hol húzódjon a jóváhagyási vonal, mi számít késznek. Egy MI-modell volt a tervező és a bíráló: megírta a motor szerződését és minden szelet feladatleírását. A kódot MI-fejlesztőügynökök írták szeletenként, tesztvezérelt szabályok szerint. A következő szelet előtt a bíráló modell maga futtatta újra minden szelet tesztjeit; a motor, a vezérlő és a modellréteg kódját átolvasta, az oldalt pedig a tesztjein, a böngészős futáson és képernyőképeken ellenőrizte.
 
-<!-- licence: none chosen yet -->
+**Licenc.** MIT; lásd: [LICENSE](LICENSE).
 
 ## Ami következik
 

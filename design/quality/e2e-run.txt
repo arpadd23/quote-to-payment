@@ -1,4 +1,4 @@
-node design/e2e.mjs, run 2026-11-29 23:18
+node design/e2e.mjs, run 2026-11-30 00:04
 Double-clicked: promote, next-day, send:Jóváhagyom és elküldöm, reply:Nyitva marad, edit, take-back, send:Nem küldöm, reply:Elveszett, overpayment:Jóváírásként marad, reply:Megnyertük, escalate:Még várok, restart, theme, ledger-toggle, autoplay.
 Page actions: 200 (click 106, double click 53, next day 38, reload 1, back 1, forward 1).
 Passes and section labels: 71.

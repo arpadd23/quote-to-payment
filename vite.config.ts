@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig, runnerImport, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { withAbsoluteOgImage } from './src/ui/site';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
 const PRERENDER = '/src/ui/prerender.tsx';
@@ -47,10 +48,25 @@ function devOnlyInlineScripts(): Plugin {
   };
 }
 
+// Link preview readers need an absolute og:image, so each page's image is resolved against the
+// live address (src/ui/site.ts). It runs before Vite rewrites the page's paths, which leaves an
+// absolute address alone; every other path stays relative.
+function absoluteOgImage(): Plugin {
+  return {
+    name: 'absolute-og-image',
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html, context) {
+        return STATIC_PAGES[context.path] ? withAbsoluteOgImage(html) : html;
+      },
+    },
+  };
+}
+
 export default defineConfig({
   // Relative asset paths, so the built folder works under any path of the Owner's site.
   base: './',
-  plugins: [react(), devOnlyInlineScripts(), prerenderLanding()],
+  plugins: [react(), devOnlyInlineScripts(), absoluteOgImage(), prerenderLanding()],
   build: {
     outDir: 'dist',
     emptyOutDir: true,

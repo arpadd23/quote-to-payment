@@ -6,7 +6,7 @@ This project follows up open quotes, reminds customers who pay late, and tells t
 
 ![The demo on day 1: the money path, the morning briefing, the proposals waiting for a decision, and the ledger](design/screenshots/page-en-dark-1440-day1.png)
 
-The demo runs in the browser, with no account. <!-- link: live demo --> The company in it, Hűsfalvi Klíma Kft., an air-conditioning installer, is invented, and so are its customers, their messages and every amount.
+The demo runs in the browser, with no account, at [arpaddemeter.com/demo/quote-to-cash](https://arpaddemeter.com/demo/quote-to-cash/en.html). The company in it, Hűsfalvi Klíma Kft., an air-conditioning installer, is invented, and so are its customers, their messages and every amount.
 
 ## What to try in two minutes
 
@@ -53,7 +53,7 @@ Each has tests that would fail if it happened, and the full three-week run check
 
 | What | Value | How |
 |---|---|---|
-| Automated tests | 1615 in 57 files, all passing | `npm test`, from PowerShell, 2026-11-29 |
+| Automated tests | 1620 in 58 files, all passing | `npm test`, from PowerShell, 2026-11-29 |
 | Never-events with their own tests | 7 of 7 | the table above |
 | Full-story run | 14 customers, 31 quotes, through day 21 | `src/demo/driver.test.ts` on `src/demo/cast.ts` |
 | Number guard on generated texts | 600 inserted violations, all rejected; 400 clean recombinations, all passed | `src/core/wording-guard.test.ts`, "generated Wordings" |
@@ -116,7 +116,7 @@ npm run record -- --dry-run # what a recording run would ask; sends nothing
 
 **How the work was done.** The developer set the direction and made the product decisions: what to build, where the approval line sits, what counts as done. An AI model acted as architect and reviewer: it wrote the contract for the engine and a brief for each slice. AI builder agents wrote the code slice by slice under test-first rules. Before the next slice began, the reviewing model re-ran every slice's tests itself; it read the engine, driver and model code, and checked the page through its tests, the browser run and screenshots.
 
-<!-- licence: none chosen yet -->
+**Licence.** MIT; see [LICENSE](LICENSE).
 
 ## Next
 
