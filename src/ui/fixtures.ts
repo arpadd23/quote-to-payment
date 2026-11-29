@@ -1,5 +1,7 @@
-// Fixture data for showcase.html only: every component in every state. The demo page itself
-// runs on the engine (src/ui/App.tsx).
+// Layout values for the showcase only: made-up values that put every component in every
+// state. Only showcase.html renders them, and only the dev server serves it (`npm run dev`).
+// The public pages never show them: they run on the engine (src/ui/App.tsx), with the
+// committed recording for their language or the Cast-labels stand-in where there is none.
 // Customers, job titles and reply texts come from the Cast. Amounts are the Cast's net
 // Amounts with 27% VAT rounded half up, worked out once outside the page and written here,
 // because no screen adds Amounts itself. The representative day is Demo day 3
@@ -822,7 +824,10 @@ export const closingSummary: ClosingSummaryData = {
 
 export const sourceCastLabels: ModelOutputSource = { kind: 'cast-labels' };
 
-/** Layout values for the showcase only; the real run is recorded in slice 5. */
+/**
+ * Sample values for the showcase's recorded-run footer, made up for layout. The public pages
+ * show their own source instead: the committed recording's meta, or the Cast-labels line.
+ */
 export const sourceRecordedSample: ModelOutputSource = {
   kind: 'recorded',
   recordedOn: '2026-11-20',

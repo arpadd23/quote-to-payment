@@ -55,10 +55,12 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     rolldownOptions: {
+      // Only the two public pages. showcase.html renders every component from made-up
+      // fixture values, so it is left out of the build: only the dev server serves it
+      // (`npm run dev`, at /showcase.html), and it never reaches the public site.
       input: {
         index: 'index.html',
         en: 'en.html',
-        showcase: 'showcase.html',
       },
     },
   },

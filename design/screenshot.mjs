@@ -1,7 +1,6 @@
-// Captures the running demo in real states, and the component showcase, from the built
-// folder served under a sub-path. Run with `npm run screenshots` (builds first). PNGs go to
-// design/screenshots/, and the quality pass's (day 1 at six widths, days 0, 1 and 21 in both
-// themes) to design/quality/.
+// Captures the running demo in real states, from the built folder served under a sub-path.
+// Run with `npm run screenshots` (builds first). PNGs go to design/screenshots/, and the
+// quality pass's (day 1 at six widths, days 0, 1 and 21 in both themes) to design/quality/.
 //
 // Besides the pictures it reports, for every page: console errors and warnings, any request
 // that left the local server, fonts that did not load, more than one h1, lost values in the
@@ -32,7 +31,7 @@ async function open(file, { width, theme = 'dark', height = 900 }) {
   }));
   if (!check.sans || !check.mono) problems.push(`${label}: fonts not loaded (sans ${check.sans}, mono ${check.mono})`);
   if (check.theme !== theme) problems.push(`${label}: theme is ${check.theme}, expected ${theme}`);
-  if (file !== 'showcase.html' && check.h1 !== 1) problems.push(`${label}: ${check.h1} h1 elements`);
+  if (check.h1 !== 1) problems.push(`${label}: ${check.h1} h1 elements`);
   return opened;
 }
 
@@ -169,12 +168,6 @@ for (const [file, name, options] of [
     await shoot(21);
     await context.close();
   }
-}
-
-for (const theme of ['dark', 'light']) {
-  const { page, context } = await open('showcase.html', { width: 1440, theme });
-  await capturePage(page, `showcase-${theme}-1440`);
-  await context.close();
 }
 
 await browser.close();
