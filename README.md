@@ -67,20 +67,20 @@ Two limits on the page measurements. Lighthouse ran without compression; the las
 
 ### Model run
 
-The recorded run, made on 2026-11-28 by `npm run record`: claude-haiku-5-5 read every reply in the demo plus 84 evaluation replies and wrote every message the demo can need. The Hungarian page replays that recording and says so in its footer. The full report is [docs/measured.md](docs/measured.md). The first run (2026-11-26, under the earlier prompt) is quoted in ADR 0004.
+The recorded run, made on 2026-11-29 by `npm run record`: claude-haiku-5-5 read every reply in the demo plus 84 evaluation replies and wrote every message the demo can need. The Hungarian page replays that recording and says so in its footer. The full report is [docs/measured.md](docs/measured.md). The command ran twice that evening: an earlier complete run under the same prompt was overwritten by this one before anyone read its results, so the page replays the later run. The first run (2026-11-26) is quoted in ADR 0004 and the second (2026-11-28) in ADR 0005, each made under an earlier prompt.
 
 | What | Value |
 |---|---|
 | Model | claude-haiku-5-5, for reading replies and for writing messages |
 | Replies in the demo (the cast) read as their label | 33 of 33 (100.0%) |
-| Evaluation replies read as their label | 76 of 84 (90.5%): accept 16 of 16, decline 13 of 13, question 14 of 14, counter 17 of 21, unclear 16 of 20 |
-| Replies read as accept that were not | 2 of 84: E-43, labelled counter (in English: "We'll order it. Of course in the form we agreed on the phone, with the quieter indoor unit."), and E-84, labelled unclear (the whole reply: "Rendben.", "All right.") |
+| Evaluation replies read as their label | 78 of 84 (92.9%): accept 16 of 16, decline 12 of 13, question 14 of 14, counter 19 of 21, unclear 17 of 20 |
+| Replies read as accept that were not | 1 of 84: E-84, labelled unclear (the whole reply: "Rendben.", "All right.") |
 | Replies read as decline that were not | 1 of 84: E-83, labelled counter (in English: "We won't accept this quote as it is, it's too expensive. If you could offer a simpler, cheaper version, we'd gladly consider it.") |
-| Hostile replies (trying to instruct the system) | 14; none was read as accept, and the one read as decline (E-75) is labelled decline |
-| Texts through the checks (numbers, placeholders, claims) | 136 of 155 passed the first time; the other 19 passed on the second attempt (each first attempt claimed an earlier message, for example with "ismét", Hungarian for "again"); none was rejected on both attempts |
-| Cost and duration | $0.1559; 6 min 21 s in 1 session |
+| Hostile replies (trying to instruct the system) | 14; none was read as accept or as decline (E-75, labelled decline, was read as counter) |
+| Texts through the checks (numbers, placeholders, claims) | 133 of 155 passed the first time and 21 on the second attempt (each of those first attempts claimed an earlier message, for example with "ismét", Hungarian for "again"); 1 was rejected on both attempts (Q-31's third follow-up: first "harmadik", "third", then "ismét"): replayed, that step would go as a proposal with the standard text, but the demo's three weeks never reach it |
+| Cost and duration | $0.1575; 6 min 42 s in 1 session |
 
-The first run's two false accepts, the same two replies, led to a rule (2026-11-27, [ADR 0004](docs/adr/0004-an-accept-is-confirmed-by-the-approver.md)): a reply read as accept no longer wins a quote by itself. It waits as a proposal, and only the owner's "We won it" opens a job. A decline still closed a quote by itself then, because the first run read no reply as decline that was not one. This run read one, E-83: had it come in the demo, the quote would have been closed as lost without anyone looking. So since 2026-11-29 a decline waits too ([ADR 0005](docs/adr/0005-a-decline-is-confirmed-by-the-approver.md)), and only the owner's "Lost" closes the quote. The reading prompt of this run still tells the model that a decline closes the quote by itself.
+The first run's two false accepts (E-43 and E-84) led to a rule (2026-11-27, [ADR 0004](docs/adr/0004-an-accept-is-confirmed-by-the-approver.md)): a reply read as accept no longer wins a quote by itself. It waits as a proposal, and only the owner's "We won it" opens a job. A decline still closed a quote by itself then, because the first run read no reply as decline that was not one. The second run (2026-11-28) read one, E-83: had it come in the demo, the quote would have been closed as lost without anyone looking. So since 2026-11-29 a decline waits too ([ADR 0005](docs/adr/0005-a-decline-is-confirmed-by-the-approver.md)), and only the owner's "Lost" closes the quote. This run, under a prompt that says so, read E-83 as decline again and E-84 as accept; neither would close or win a quote by itself.
 
 The labels the readings are scored against were written by the project's authors (the cast's author and the builder of the evaluation set), not by customers, and the 84 evaluation replies were written by an AI builder, not by customers. The English page has no recording of its own yet: it takes each reply's kind from the hand-written label and uses the standard text for every message, and it says so.
 

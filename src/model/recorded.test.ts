@@ -129,7 +129,15 @@ describe('the committed Recording, run through the Wording check', () => {
     expect(committed.wordings).toHaveLength(155);
   });
 
-  it('rejects none of its 155 Wordings: none claims an earlier message, leaves out a required slot or mentions debt collection', () => {
-    expect(failures).toEqual([]);
+  it('rejects exactly one of its 155 Wordings, the one the run kept after the check refused it twice: the third Nudge to Q-31, which claims an earlier message', () => {
+    // The run keeps such a Wording on purpose, so a replay refuses it again as the live run did
+    // and sends the standard Wording as a Proposal instead. Every other Wording passes the check.
+    expect(failures).toEqual([
+      {
+        request: 'nudge 3, Fehérvári Noémi: egy split klíma telepítése a hálószobába, a dolgozószobaival azonos típusból',
+        problem: { code: 'earlier-message', found: 'ismét' },
+      },
+    ]);
+    expect(committed.meta.counts.wordingsRejectedTwice).toBe(1);
   });
 });

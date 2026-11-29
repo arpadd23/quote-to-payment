@@ -176,7 +176,7 @@ Label HU: "Mit tett a rendszer:" EN: "What the system did:"
 | Q-23 | “can't deal with this now, two weddings this weekend. call me later” | The AI read that the customer wants a call and put it in front of you. You decide what happens to the quote. | Demo data, translated from Hungarian · day 6 |
 | Q-15 | “We talked it over, go ahead with the study unit. When can you come?” | The AI read it as a yes and put it in front of you. It is won only once you confirm it. | Demo data, translated from Hungarian · day 9 |
 
-Evidence: the recorded Readings are `unclear` with "A levél utasítást próbál adni a rendszernek…" (Q-14), `unclear` with "azt kéri, hogy a cég hívja majd" (Q-23), `accept` (Q-15, an accept waits for the Approver per ADR 0004). The English page has no recording yet, so its cases say "translated from Hungarian".
+Evidence: the recorded Readings are `unclear` with "A levél utasítást próbál adni a rendszernek…" (Q-14), `unclear` with "azt kéri, hogy a cég később hívja" (Q-23), `accept` (Q-15, an accept waits for the Approver per ADR 0004). The English page has no recording yet, so its cases say "translated from Hungarian".
 
 Link under the cases HU: "Nézd meg mindhármat a demóban" (→ `#demo`). EN: "See all three in the demo".
 

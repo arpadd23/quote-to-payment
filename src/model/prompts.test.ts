@@ -177,7 +177,7 @@ describe('the slot list agrees with the Wording check', () => {
 
 describe('the prompt version', () => {
   it('is pinned: the committed Recording was made under it, so a change to a hashed prompt text fails here first', () => {
-    expect(PROMPT_VERSION).toBe('1acb4a2b6c7328');
+    expect(PROMPT_VERSION).toBe('0738cdf6480f41');
   });
 
   it('is a short stable hash of the prompt texts', () => {

@@ -27,25 +27,24 @@ describe('the Reading prompt carries the rule that a conditional accept is a cou
   });
 });
 
-// ADR 0004: only a decline acts on its own; an accept waits for a person at the company.
-describe('the Reading prompt says what happens after a decline and after an accept', () => {
+// ADR 0004 and ADR 0005: no Reading acts on its own; a person at the company confirms an accept
+// and a decline. The two earlier wordings, which said the program acts alone after a decline
+// (and, before ADR 0004, after an accept too), must not come back.
+describe('the Reading prompt says that a person at the company confirms an accept and a decline', () => {
   it.each([
     [
       'en',
-      'After a decline the program acts on its own: it marks the quote lost, which closes it.',
-      'After an accept a person at the company confirms it, and only then is the quote won',
-      'After accept and decline the program acts on its own',
+      'After an accept or a decline a person at the company confirms it, and only then is the quote won or lost; the other kinds are decided by a person at the company too.',
+      ['After a decline the program acts on its own', 'After accept and decline the program acts on its own'],
     ],
     [
       'hu',
-      'A decline után a program magától lép: elveszettnek jelöli, és ezzel lezárja az ajánlatot.',
-      'Az accept után a cég egyik munkatársa megerősíti az elfogadást, és az ajánlat csak ezután számít megnyertnek',
-      'Az accept és a decline után a program magától lép',
+      'Az accept és a decline után a cég egyik munkatársa megerősíti a döntést, és az ajánlat csak ezután számít megnyertnek vagy elveszettnek; a többi fajtát is a cég munkatársa dönti el.',
+      ['A decline után a program magától lép', 'Az accept és a decline után a program magától lép'],
     ],
-  ] as const)('%s: a decline closes the Quote by itself, and a person confirms an accept before the Quote is won', (language, declineWords, acceptWords, oldWords) => {
+  ] as const)('%s: only a person at the company makes the Quote won or lost, and the program never acts alone after a Reading', (language, rule, gone) => {
     const { system } = readingPrompt({ replyText: 'Elfogadjuk.', quoteTitle: 'egy split klíma telepítése', language });
-    expect(system).toContain(declineWords);
-    expect(system).toContain(acceptWords);
-    expect(system).not.toContain(oldWords);
+    expect(system).toContain(rule);
+    for (const old of gone) expect(system).not.toContain(old);
   });
 });

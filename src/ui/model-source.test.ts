@@ -51,8 +51,8 @@ async function playedOn(model: Model, decide: boolean) {
 describe('the model the page runs on', () => {
   it('with today’s committed recording, the Hungarian page replays the recorded model output, and the footer says so', async () => {
     const hu = chooseModel('hu');
-    // The real run of 2026-11-28 (docs/measured.md).
-    expect(hu.source).toEqual({ kind: 'recorded', recordedOn: '2026-11-28', model: 'claude-haiku-5-5', costUsd: expect.closeTo(0.1559, 4) });
+    // The real run of 2026-11-29 (docs/measured.md).
+    expect(hu.source).toEqual({ kind: 'recorded', recordedOn: '2026-11-29', model: 'claude-haiku-5-5', costUsd: expect.closeTo(0.1575, 4) });
 
     // The Reading is the recorded one, word for word; the Cast-labels stand-in answers with empty asks.
     const committed = parseRecording(COMMITTED_RECORDINGS['./recorded/hu.json']);
@@ -64,7 +64,7 @@ describe('the model the page runs on', () => {
     await expect(hu.model.word(asked.request)).resolves.toEqual(asked.wording);
 
     const footer = footerText('hu', hu.source);
-    expect(footer).toContain('2026. november 28.');
+    expect(footer).toContain('2026. november 29.');
     expect(footer).toContain('claude-haiku-5-5');
     expect(footer).toContain('0,16 USD');
     expect(footer).not.toContain(strings.hu.footer.sourceCastLabels);
