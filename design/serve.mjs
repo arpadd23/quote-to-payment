@@ -1,5 +1,6 @@
 // A plain static server for the built folder, under a sub-path, so the checks also prove the
-// build works away from the site root. Shared by screenshot.mjs and e2e.mjs.
+// build works away from the site root. Shared by the scripts in design/ that serve the build,
+// and by run-file.mjs, which takes the repo's root from it.
 
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';

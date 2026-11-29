@@ -1,4 +1,4 @@
-node design/a11y.mjs, run 2026-11-29 22:55
+node design/a11y.mjs, run 2026-11-29 23:20
 PASS  hu 1440: every text in the page around the demo meets its contrast floor in the dark theme (178 texts, lowest 6.67)
 PASS  hu 1440 dark: the whole landing (bar, 7 sections, the demo's introduction) has no text under 14px (167 texts)
 PASS  hu 1440 dark: its reading text is at least 17px (the comparison table 16px); only labels, meta lines and sources are smaller
@@ -104,7 +104,7 @@ PASS  hu 1440 day 1: every status dot is hidden from screen readers and sits bes
 PASS  hu 1440 day 1: no positive tabindex (tab order is document order)  [0]
 PASS  hu 1440 day 1: every control, form field and named region has an accessible name  [1776 nodes]
 PASS  hu 1440 day 1: the first Tab stop is the skip link, shown with the focus ring  [Ugrás a jóváhagyásra váró javaslatokhoz]
-PASS  hu 1440 day 1: Tab reaches every visible control (45 of 45)  [Ugrás a jóváhagyásra váró javaslatokhoz > Ajánlattól a befizetésig > A probléma > Hogyan működik > Példák > Próbáld ki]
+PASS  hu 1440 day 1: Tab reaches every visible control (46 of 46)  [Ugrás a jóváhagyásra váró javaslatokhoz > Ajánlattól a befizetésig > A probléma > Hogyan működik > Példák > Próbáld ki]
 PASS  hu 1440 day 1: every focused control shows the focus ring
 PASS  en 1440 day 0: one h1, headings start at h1 and never skip a level  [{"h1":1,"jumps":0}]
 PASS  en 1440 day 0: landmarks (header, main, footer, nav)  [{"main":1,"footer":1,"nav":2}]

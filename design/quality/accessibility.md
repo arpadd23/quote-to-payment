@@ -1,6 +1,6 @@
 # Accessibility pass (hardening slice, 2026-11-24)
 
-The built page, served under a sub-path, Hungarian and English, in Playwright's Chromium. Most rows are automated in `design/a11y.mjs`, which writes each run's full output, its number of checks included, to `a11y-run.txt` beside this file; double clicks, reload, back and language switch are in `design/e2e.mjs`, whose run is `e2e-run.txt` beside this file; contrast in `design/contrast.mjs`. Lighthouse's accessibility audit (axe) is in the reports beside this file.
+The built page, served under a sub-path, Hungarian and English, in Playwright's Chromium. Most rows are automated in `design/a11y.mjs`, which writes each run's full output, its number of checks included, to `a11y-run.txt` beside this file; double clicks, reload, back and language switch are in `design/e2e.mjs`, whose run is `e2e-run.txt` beside this file; contrast in `design/contrast.mjs`. Lighthouse's accessibility audit (axe) is in the reports beside this file. The table records the pass of 2026-11-24; the page has grown since (the landing around the demo), so where a count in it differs from the run file, the run file is today's.
 
 | What was checked | How | Result |
 |---|---|---|
