@@ -1,4 +1,5 @@
-// The one place in the project that starts a process: the command-line transport's runner.
+// The one place in the project that starts a process: the command-line transport's runner, which
+// the history check also runs git with.
 // Kept out of src/ so the page bundle can never reach child_process.
 
 import { spawn } from 'node:child_process';

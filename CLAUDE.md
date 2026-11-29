@@ -34,6 +34,7 @@ Run them from PowerShell. Measured 2026-11-24: under Git Bash after `cd /c/Mr_Ri
 - `npm test`: every test once (Vitest; tests sit next to the code as `*.test.ts`); `npm run test:watch` watches; `npm run coverage` adds coverage.
 - `npm run typecheck` checks `src/`; `npx tsc --noEmit -p scripts/tsconfig.json` checks `scripts/`.
 - `npm run check:readme`: runs the tests, then checks that both READMEs state the measured test and file counts.
+- `npm run check:history`: scans the whole git history (every ref, local branches included) for e-mail addresses, user-folder paths and keys; the last line is `HISTORY CHECK PASSED` or `HISTORY CHECK FAILED`, read from the text. `npx tsx scripts/check-history.ts <repo>` checks another repo.
 - `npm run dev`: the demo page at `http://localhost:5173/`, and the component showcase at `/showcase.html` (hand-written fixture values, so the build leaves it out). `npm run build`: the static build in `dist/`.
 - `npm run e2e`: builds, then plays the demo in a real browser.
 - `node design/a11y.mjs` (after a build): accessibility and readability checks. `node design/contrast.mjs`: text contrast in both themes.

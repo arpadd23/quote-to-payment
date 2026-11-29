@@ -15,6 +15,7 @@
     "e2e": "npm run build && node design/e2e.mjs",
     "quality": "npm run build && node design/a11y.mjs && node design/quality.mjs",
     "record": "tsx scripts/record.ts",
+    "check:history": "tsx scripts/check-history.ts",
     "check:readme": "vitest run --reporter=default --reporter=json --outputFile.json=node_modules/.cache/check-readme/vitest.json && tsx scripts/check-readme.ts node_modules/.cache/check-readme/vitest.json README.md README.hu.md"
   },
   "dependencies": {
