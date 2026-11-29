@@ -93,7 +93,7 @@ The labels the readings are scored against were written by the project's authors
 - **No calendar or appointment booking.**
 - **Version 1 simplifications.** Weekends and holidays are ignored; late interest and the flat recovery cost are neither charged nor mentioned; the demo data is Hungarian only.
 
-The number guard reads words, not meaning; `src/core/number-guard.ts` lists its limits. A number said without a number ("the price we discussed minus the usual") passes, as do vague quantities, relative days, seasons and holidays, Roman numerals, most ordinals, number words disguised by typos, spaces or look-alike letters, and numbers in scripts without decimal digits. Words from the customer's name or the job title are allowed anywhere.
+The number guard reads words, not meaning; `src/core/number-guard.ts` lists its limits. A number said without a number ("the price we discussed minus the usual") passes, as do vague quantities, relative days, seasons and holidays, Roman numerals, "egy" and "one" in every meaning (also as a number), the articles "a" and "an", ordinals (except most of those that share a stem with their cardinal: "harmadik" and "fourth" are caught), number words disguised by typos, spaces or look-alike letters, and numbers in scripts without decimal digits. Words from the customer's name or the job title are allowed anywhere.
 
 ## For the reviewer
 

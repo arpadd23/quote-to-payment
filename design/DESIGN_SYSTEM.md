@@ -25,7 +25,7 @@ Dark is the site's default theme; light is switched with `data-theme="light"` on
 | Done, paid | `--central-ink` on `--central-bg` with `--central-line` | `#a2edca` / `#203b30` / `#447962` | `#0f5c43` / `#e4f6ed` / `#7ec8a6` |
 | Code and message text background | `--code-bg` | `#0d1318` | `#f4f7f8` |
 
-Colour carries meaning in exactly three places: accent for what the visitor can press, signal for what needs a human, the paid green for money that arrived. Everything else is text on background with hairlines. No gradients.
+Colour carries meaning in exactly three places: accent for what the visitor can press, signal for what needs a human, the paid green for money that arrived. Everything else is text on background with hairlines. No gradients. (The flow diagram's connectors draw their 1px line with a one-colour `linear-gradient` in `landing.css`; nothing on the page blends two colours.)
 
 The builder measures every text and background pair for WCAG AA in both themes and reports the ratios; a pair that fails gets a darker or lighter step of the same hue, noted in `design/DECISIONS.md`.
 
@@ -33,6 +33,7 @@ The builder measures every text and background pair for WCAG AA in both themes a
 
 - **Plex Sans** (400, 500, 600) for everything, **Plex Mono** (500) only for what code inserted or computed: Amounts, dates, invoice numbers, message keys, the Demo day. That split is the page's one typographic idea: mono means "a number the code owns".
 - The font files are the site's own, copied into `public/fonts/`. Use the site's `@font-face` rules with `font-display: swap` and the same family names (`'Plex Sans'`, `'Plex Mono'`), with the fallbacks `system-ui, -apple-system, 'Segoe UI', Arial, sans-serif` and `ui-monospace, Consolas, monospace`. No external font service.
+- **Metric-matched fallbacks**, second in each stack (`--font-sans`, `--font-mono` in `tokens.css`): while a Plex file is on its way, `'Plex Sans Fallback'` sets text in a local Arial, Helvetica, Liberation Sans or Arimo (their bold faces for 600), and `'Plex Mono Fallback'` in a local Courier New, Liberation Mono or Cousine, each scaled to Plex's width and line metrics in `fonts.css`, so the swap to Plex moves nothing. The fallbacks above still follow for a system without those fonts.
 - Scale (added; the site's body is 17px with line-height 1.6): 13, 14, 15, 17, 20, 26 px. Body 15 in dense lists and 17 in reading text, line-height 1.5 to 1.6. Headings 600, labels 500. One `h1`. Line length under 75 characters in message bodies.
 - Sentence case everywhere. The site's small uppercase eyebrow style is not used inside the application.
 
@@ -45,12 +46,12 @@ The builder measures every text and background pair for WCAG AA in both themes a
 ## Borders, radius, shadow
 
 - Hairline `1px solid var(--line)` separates regions. Panels are separated by lines and background steps, not by cards floating on shadows.
-- Radius: 3px for buttons, inputs and message boxes (the site's button), 6px for the language switch, 999px only for the theme switch and status dots. Nothing else is rounded.
-- No box shadow.
+- Radius: 3px for buttons, inputs and message boxes (the site's button), 6px for the language switch, 999px only for the theme switch and status dots. On the landing also: 6px (`--radius-node`) for the flow diagram's nodes and the demo cases, 4px for the diagram legend's swatches, and 999px for the diagram's station markers. Nothing else is rounded.
+- No box shadow. `box-shadow` draws only solid rings, never a shadow: the 1px inset ring of a hollow status dot, and a 4px ring in the panel colour that clears the money path's track around its station dots.
 
 ## Motion
 
-One designed moment: when the Demo day advances, new rows in the Ledger and new Proposals appear with a short fade and 4px rise, staggered slightly, so the visitor sees what the day brought. Nothing else animates. Under `prefers-reduced-motion: reduce` there is no motion at all.
+One designed moment: when the Demo day advances, new rows in the Ledger and new Proposals appear with a short fade and 4px rise, staggered slightly, so the visitor sees what the day brought. The one other motion answers the visitor's own action: a decided Proposal closes up over 280 ms (opacity and height, ease-in; `leave` in `components.css`) instead of vanishing, so the list below it does not jump. Nothing else animates. Under `prefers-reduced-motion: reduce` there is no motion at all.
 
 ## Components
 
@@ -83,7 +84,18 @@ Decided by the Owner on 2026-11-27, from three reference screenshots of a dark p
 
 ### Readability rules (these win over everything below)
 
-- Reading text is at least 17px; the hero lead 20px. 14px only for sources and meta lines. Nothing at 13px on the landing.
+- Reading text is at least 17px; the hero lead 20px. The one exception is the comparison table, at 16px (five columns of short phrases; its phone cards are 17px).
+- 14px only for labels:
+  - the header bar (its links and the language switch);
+  - buttons, back to top among them;
+  - the comparison table's column heads, and the same labels on its phone cards;
+  - the offer's kind;
+  - the demo cases' labels;
+  - the day hints' day label;
+  - the flow diagram's actor labels (in a node, and the lanes' names);
+  - sources and meta lines.
+
+  Nothing under 14px on the landing. `design/a11y.mjs` measures these rules, with this list as its labels.
 - Explanations are in `--text` or `--soft`. `--muted` is for labels, sources and meta lines only, never for a sentence the visitor has to understand.
 - Line length: prose at most 60ch, text inside a column at most 36ch.
 - Length budget: a heading at most 8 words and it states the answer, not the topic; a section lead one sentence, at most 20 words; a column or card body at most 2 sentences, at most 30 words. Detail that does not fit goes to the demo or the repo docs.
@@ -117,7 +129,7 @@ No new colour. Who acts at a station is shown by a label in words and by line st
 
 ### Components (added)
 
-1. **Column row** (reference 1). Two to four columns, separated by vertical hairlines (a left border on every column but the first, 32px padding on each side of the line). Title in `--t-h3` and `--text`, body 17px in `--soft`, an optional meta line at the bottom in 14px `--muted`, aligned across columns. Below 768px the columns stack and the vertical lines become horizontal ones. No card, no background. Used where the content is parallel: the problem, the reasons to choose it.
+1. **Column row** (reference 1). Two to four columns, separated by vertical hairlines (a left border on every column but the first, 32px padding on each side of the line). Title in `--t-h3` and `--text`, body 17px in `--soft`, an optional meta line at the bottom in 14px `--muted`, aligned across columns. Below 768px the columns stack and the vertical lines become horizontal ones. No card, no background. Used where the content is parallel: the problem, the reasons to choose it. The problem's two survey figures sit in a row of their own from 768px, split by a vertical hairline with the same 32px on each side.
 2. **Flow diagram** (reference 3), the page's one bold element. It merges what the solution and how-it-works sections now say twice: the five money-path stations, the same names as the demo, and at each one who does what. Nodes have a 1px border and a 6px radius (an exception to "nothing else is rounded", recorded in DECISIONS.md); connectors are 1px `--control-line` lines with a small arrowhead. The content is a semantic ordered list; lines and arrows are decoration with `aria-hidden`. Two layouts go to the Owner on the style tile: (A) three actor lanes across the five stations, (B) one row of stations with the actors stacked under each. Below 768px both become one vertical list.
 3. **Demo case** (replaces the reference's quote cards). `--panel` background, no border, no shadow, 6px radius, 32 to 48px padding. On top the customer's words in `--t-quote` between Hungarian quotation marks, at most 25 words, shortened with […] where needed without changing the meaning. Under it "Mit tett a rendszer:" and at most 2 sentences in 17px `--text`. At the bottom a meta line in 14px `--muted`: "Demóadat · 3. nap", and a link "Nézd meg a demóban". Two or three cases; from 1024px the first spans two thirds of the row.
 4. **Contact block** (replaces "Hogyan indulunk"). A heading in `--t-h2`, one sentence, the primary button whose label says where it goes. Nothing else.

@@ -91,7 +91,7 @@ A címkéket, amelyekhez az olvasatokat mérjük, a projekt készítői írták 
 - **Nincs naptár és időpontfoglalás.**
 - **Az első változat egyszerűsítései.** A hétvégéket és ünnepnapokat a rendszer nem veszi figyelembe; késedelmi kamatot és behajtási költségátalányt nem számít fel és nem is említ; a demó adatai csak magyarul léteznek.
 
-A számellenőrzés szavakat olvas, nem jelentést; a korlátait a `src/core/number-guard.ts` sorolja fel. Átmegy a szám nélkül kimondott szám („a múltkor megbeszélt ár, mínusz a szokásos”), a homályos mennyiség („néhány”, „pár”), a viszonylagos nap („holnap”), az évszak és az ünnep, a római szám, a legtöbb sorszámnév, az elírással, szóközzel vagy hasonló idegen betűvel álcázott számnév, és a tízes számjegy nélküli írásrendszerek számai. Az ügyfél nevének és a munka megnevezésének szavai bárhol állhatnak.
+A számellenőrzés szavakat olvas, nem jelentést; a korlátait a `src/core/number-guard.ts` sorolja fel. Átmegy a szám nélkül kimondott szám („a múltkor megbeszélt ár, mínusz a szokásos”), a homályos mennyiség („néhány”, „pár”), a viszonylagos nap („holnap”), az évszak és az ünnep, a római szám, az „egy” és a „one” minden jelentésében (számként is), az angol „a” és „an” névelő, a sorszámnév (kivéve a tőszámnévvel közös tövűek többségét: a „harmadik” és a „fourth” fennakad), az elírással, szóközzel vagy hasonló idegen betűvel álcázott számnév, és a tízes számjegy nélküli írásrendszerek számai. Az ügyfél nevének és a munka megnevezésének szavai bárhol állhatnak.
 
 ## Fejlesztőknek és szakmai bírálóknak
 

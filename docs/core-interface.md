@@ -128,6 +128,8 @@ export interface Engine {
   briefing(day: Day): Briefing;
   /** The counts and Tallies of the Entries dated fromDay to toDay inclusive, by the same code as `Briefing.yesterday`; throws for a reversed span, a day that is not whole, or a span outside the Ledger's days. */
   totals(fromDay: Day, toDay: Day): Briefing['yesterday'];
+  /** Runs the Wording check on an Approver's edit of a waiting send Proposal, with its Quote's or Invoice's customer name and job title, before it is submitted. Records nothing. */
+  checkEdit(proposalId: string, edited: Wording): { ok: true } | { ok: false; problem: WordingProblem };
   /** The resolved Rules (defaults with the overrides merged in), as a copy, so a screen can name the VAT and the promotion threshold. */
   rules(): Rules;
   /** Net, VAT and gross for a net Amount under the engine's VAT rule, as a win at that agreed net Amount would record them; throws unless it is a positive whole number. Records nothing. */
@@ -300,7 +302,12 @@ Every number in the View, the Briefing and `totals` is a sum over Entries; no sc
 1. **The text and the slots it may carry.** The subject and the body must not be empty. Every slot must be one of the six above, written with both braces, and allowed for the purpose:
    - a Nudge allows `{quoteDate}` and `{grossAmount}`;
    - a Reminder allows `{invoiceNumber}`, `{outstandingAmount}`, `{dueDate}`, `{daysOverdue}` and `{grossAmount}`.
-2. **The Number guard.** Outside its slots a Wording may not contain a digit, a percent, a currency, a word for a discount or a free service, a spelled-out number, or the name of a weekday or month. Words that appear in the request's customer name or job title are allowed, since the core put them there.
+2. **The Number guard.** Outside its slots a Wording may not contain a digit, a percent, a currency, a word for a discount or a free service, a spelled-out number, or the name of a weekday or month. Words that appear in the request's customer name or job title are allowed, since the core put them there. Its exceptions:
+   - "egy" and "one" pass in every meaning, also as a number;
+   - the articles "a" and "an" pass (and the Hungarian "a" and "az");
+   - ordinals pass, except most of those that share a stem with their cardinal, which the guard catches by that stem: "harmadik", "fourth" and "fifth" are rejected; "első", "második", "first", "second" and "third" pass, and so does "tenth" (the guard takes "ten" as a whole word only, for "tenant").
+
+   Its other known limits (a number said without a number, relative days, number words hidden by typos) are listed in `src/core/number-guard.ts`.
 3. **The claims a Wording may not make.** Two word lists, each in Hungarian and English:
    - **Collection words, in a Reminder** (`collection`): late interest, other charges for paying late and the flat recovery cost, legal steps, lawyers, courts, enforcement and debt collection. Version 1 charges no interest and no recovery cost and takes no legal step; handing an Invoice over is the Approver's `escalate` Decision (`hand-over`), not a Reminder's threat.
    - **Earlier-message words, in every Nudge and Reminder** (`earlier-message`): "ismét" and the words built on it, "újra", "újból", "újfent", "megint", "again", "once more", and a word for resending. A word for "earlier" ("korábbi", "előző", "legutóbbi", "previous", "earlier", "prior", "last") counts only near a word for a message (levél, emlékeztető, megkeresés, felszólítás, üzenet; email, reminder, message, letter). Catch-up or a rejected Proposal may have skipped the step before, so no message may say that an earlier one went out. "A korábban küldött árajánlatunk" passes: it says that the Quote was sent, which is true.

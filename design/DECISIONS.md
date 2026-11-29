@@ -55,7 +55,7 @@ No site token was changed.
 - The UI never formats through `Intl`. `src/ui/format.ts` prints Amounts exactly as the core prints them in messages (non-breaking spaces, "Ft" / "HUF"), and dates from the start date with UTC arithmetic.
 - A value that ends in a period ("Kft.", "június 4.") followed by the sentence's own period keeps one period, the same rule the core's `fillSlots` applies in messages.
 - Hungarian sentence templates never put a customer name or a job title where it would need a suffix: they sit after a colon, in brackets, or before "részére" / "részéről".
-- Fixture numbers for day 3 were worked out once from the Cast (27% VAT, half up) and written into `src/ui/fixtures.ts` with the derivation in comments; the page adds nothing up. Invoice numbers (`HK-2026-0114` ...) are invented in a plausible style until the Invoicing port provides real ones. The showcase's "recorded run" footer uses sample values, labelled as such in the showcase; the real pages show the "no recording yet" variant, which is true today.
+- Fixture numbers for day 3 were worked out once from the Cast (27% VAT, half up) and written into `src/ui/fixtures.ts` with the derivation in comments; the page adds nothing up. Invoice numbers (`HK-2026-0114` ...) are invented in a plausible style until the Invoicing port provides real ones. The showcase's "recorded run" footer uses sample values, labelled as such in the showcase; the real pages show the "no recording yet" variant, which is true today. *(2026-11-30: no longer so. The Hungarian page plays the recording of 2026-11-29 and its footer says so; the English page works from the Cast's labels and its footer says that. The showcase is served only by the dev server.)*
 
 ## Contrast (measured)
 
@@ -178,7 +178,7 @@ Changes made while running the page through the measured quality gate (`design/q
 ## Loading and type
 
 - **Two fonts preloaded:** Plex Sans 400 and 600, Latin. They set the first screen's body text (the largest paint is the day-0 sentence under the header) and its headings. The other five files load when used, as before.
-- **Metric-matched fallbacks** (`'Plex Sans Fallback'`, `'Plex Mono Fallback'` in `fonts.css`, second in each stack): while a Plex file is on its way, text is set in local Arial (bold for 600) or Courier New scaled to Plex's measured width and line metrics, so the swap moves nothing. Measured with `design/measure.mjs` on a slowed phone: layout shift on `en.html` went from 0.020 to 0.000. The fallbacks the design system names still follow for a system without those fonts. **confirm** (a stack the design system did not list)
+- **Metric-matched fallbacks** (`'Plex Sans Fallback'`, `'Plex Mono Fallback'` in `fonts.css`, second in each stack): while a Plex file is on its way, text is set in local Arial (bold for 600) or Courier New scaled to Plex's measured width and line metrics, so the swap moves nothing. Measured with `design/measure.mjs` on a slowed phone: layout shift on `en.html` went from 0.020 to 0.000. The fallbacks the design system names still follow for a system without those fonts. **confirm** (a stack the design system did not list) *Resolved 2026-11-30: recorded in the design system, "Type".*
 - **Breakpoints in `em`, not `px`** (same widths at the default 16px). A visitor whose browser text size is 200 percent now gets the layout for that text, not a desktop layout with doubled text that cut the money path's Amounts off.
 
 ## Interaction
