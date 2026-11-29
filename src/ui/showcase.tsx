@@ -1,6 +1,5 @@
-// Every component in every state, from fixtures. Not linked from the demo, and served only by
-// the dev server (`npm run dev`); the build leaves it out. The showcase's own labels are
-// English tooling text; the components inside speak the chosen language.
+// Every component in every state, from fixtures. Not linked from the demo. The showcase's
+// own labels are English tooling text; the components inside speak the chosen language.
 
 import { StrictMode, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';

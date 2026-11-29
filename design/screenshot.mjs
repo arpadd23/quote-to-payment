@@ -3,7 +3,7 @@
 // quality pass's (day 1 at six widths, days 0, 1 and 21 in both themes) to design/quality/.
 //
 // Besides the pictures it reports, for every page: console errors and warnings, any request
-// that left the local server, fonts that did not load, more than one h1, lost values in the
+// that left the local server, fonts that did not load, not exactly one h1, lost values in the
 // page text, and sideways page scroll at 360, 390, 768, 1024, 1440 and 1920.
 
 import { mkdir } from 'node:fs/promises';

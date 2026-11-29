@@ -55,9 +55,9 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     rolldownOptions: {
-      // Only the two public pages. showcase.html renders every component from made-up
-      // fixture values, so it is left out of the build: only the dev server serves it
-      // (`npm run dev`, at /showcase.html), and it never reaches the public site.
+      // Only the two public pages. The showcase renders every component from hand-written
+      // fixture values, among them a sample recorded-run footer, so the build leaves it out:
+      // only the dev server serves it (`npm run dev`, at /showcase.html).
       input: {
         index: 'index.html',
         en: 'en.html',

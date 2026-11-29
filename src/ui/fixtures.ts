@@ -1,7 +1,8 @@
-// Layout values for the showcase only: made-up values that put every component in every
-// state. Only showcase.html renders them, and only the dev server serves it (`npm run dev`).
-// The public pages never show them: they run on the engine (src/ui/App.tsx), with the
-// committed recording for their language or the Cast-labels stand-in where there is none.
+// Layout values for the showcase only: hand-written values that put every component in
+// every state. Only the showcase renders them, and the build leaves the showcase out
+// (vite.config.ts). The public pages never show them: they run on the engine
+// (src/ui/App.tsx), with the committed recording for their language or the Cast-labels
+// stand-in where there is none.
 // Customers, job titles and reply texts come from the Cast. Amounts are the Cast's net
 // Amounts with 27% VAT rounded half up, worked out once outside the page and written here,
 // because no screen adds Amounts itself. The representative day is Demo day 3
