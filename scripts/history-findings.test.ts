@@ -183,6 +183,16 @@ describe('the history check, on the historical example.hu exception', () => {
     ]);
   });
 
+  it('does not print a key in a line of HEAD’s tree as an example.hu address: the history already shows it, masked', () => {
+    const line = 'git clone https://' + 'ghp_' + 'H'.repeat(36) + '@' + 'example.hu/o/r.git';
+    const log = commit({ patch: addFile('notes.txt', [line]) });
+    const grep = SHA_A + ':notes.txt' + NUL + '1' + NUL + line + NL;
+    expect(checkHistory({ log, head: { commit: SHA_A, grep } }).output).toEqual([
+      '- key ghp_: ghp_*** (40 characters) | notes.txt line 1 | commit aaaaaaaaaaaa | reached from refs/heads/main',
+      'HISTORY CHECK FAILED: 1 findings in 1 commits, 3 lines scanned',
+    ]);
+  });
+
   it('finds an example.hu address committed at or after the move to a reserved domain, on any branch', () => {
     const log =
       commit({ sha: 'a'.repeat(40), committedAt: MOVE - 1, patch: addFile('src/core/a.test.ts', [OLD]) }) +
@@ -255,6 +265,18 @@ describe('the history check, on user-folder paths', () => {
       '- key sk-ant-: sk-ant-*** (33 characters) | run.json line 3 | commit aaaaaaaaaaaa | reached from refs/heads/main',
       '- key ghp_: ghp_*** (40 characters) | run.json line 4 | commit aaaaaaaaaaaa | reached from refs/heads/main',
       'HISTORY CHECK FAILED: 4 findings in 1 commits, 6 lines scanned',
+    ]);
+  });
+
+  it('finds a key and a user folder standing right after a JSON unicode escape, and prints no address from the key', () => {
+    const lines = [
+      '{"a": "' + BS + 'u003c' + 'ghp_' + 'G'.repeat(36) + '@' + 'github.com' + BS + 'u003e"}',
+      '"path": "' + BS + 'u00a0' + ['C:', 'Users', 'someone', 'x.json'].join(BS + BS) + '"',
+    ];
+    expect(checkHistory({ log: commit({ patch: addFile('run.json', lines) }), head: null }).output).toEqual([
+      '- key ghp_: ghp_*** (40 characters) | run.json line 1 | commit aaaaaaaaaaaa | reached from refs/heads/main',
+      `- user-folder path: ${['C:', 'Users', 'someone'].join(BS + BS)} | run.json line 2 | commit aaaaaaaaaaaa | reached from refs/heads/main`,
+      'HISTORY CHECK FAILED: 2 findings in 1 commits, 4 lines scanned',
     ]);
   });
 

@@ -116,9 +116,11 @@ const MEDIA = /[.](?:png|jpe?g|gif|webp|ico|avif|woff2?|ttf|otf)$/i;
 
 /**
  * A left-hand bound for a pattern: no character of the given class right before it, unless that
- * character is itself escaped by a backslash, as the n of a newline in a JSON string is.
+ * character ends an escape: a letter escaped by a backslash, as the n of a newline in a JSON
+ * string is, or the last hex digit of a unicode escape (backslash, u, four hex digits), as the c
+ * of an escaped angle bracket is.
  */
-const notAfter = (characters: string): string => '(?<!(?<!' + BS + BS + ')[' + characters + '])';
+const notAfter = (characters: string): string => '(?<!(?<!' + BS + BS + ')(?<!' + BS + BS + 'u[0-9A-Fa-f]{3})[' + characters + '])';
 
 // User-folder paths: a drive's Users folder with forward slashes or backslashes (one or two, as a
 // JSON string escapes them), the same under Git Bash's drive mount, a macOS Users folder and a
@@ -169,6 +171,19 @@ const FAKE_KEYS: readonly { readonly file: string; readonly value: string; reado
 /** A key is shown only by its pattern's fixed prefix and its length. */
 const masked = (rule: KeyRule, value: string): string => `${rule.prefix}*** (${value.length} characters)`;
 
+type KeyMatch = { readonly rule: KeyRule; readonly match: RegExpExecArray };
+
+/** Every key in a line, with the rule that found it. */
+const keysIn = (text: string): readonly KeyMatch[] => KEYS.flatMap((rule) => [...text.matchAll(rule.pattern)].map((match) => ({ rule, match })));
+
+/**
+ * Whether a match overlaps none of the keys. An address or a user-folder path that overlaps a key
+ * is part of that key (a token before `@host` in a clone URL, say), so it is not reported again:
+ * that would print the key's secret part unmasked.
+ */
+const outsideKeys = (keys: readonly KeyMatch[], match: RegExpExecArray): boolean =>
+  keys.every(({ match: key }) => match.index + match[0].length <= key.index || match.index >= key.index + key[0].length);
+
 /** What the scan found, how many of each named exception it let through, and how many images and fonts it could not read. */
 class Scan {
   readonly findings: Finding[] = [];
@@ -192,31 +207,27 @@ class Scan {
     if (value !== '') this.scanAddress(value, place, committedAt);
   }
 
-  /**
-   * One line of a message, a file name or an added line. Keys are found first. An address or a
-   * user-folder path that overlaps a key is part of that key (a token before `@host` in a clone
-   * URL, say), so it is not reported again: that would print the key's secret part unmasked.
-   */
+  /** One line of a message, a file name or an added line. Keys are found first; what overlaps one is not reported again. */
   scanLine(text: string, place: Place, committedAt: number): void {
-    const keySpans: { readonly start: number; readonly end: number }[] = [];
-    for (const rule of KEYS) {
-      for (const match of text.matchAll(rule.pattern)) {
-        keySpans.push({ start: match.index, end: match.index + match[0].length });
-        const fake = FAKE_KEYS.find((key) => key.file === place.file && key.value === match[0]);
-        if (fake !== undefined) this.except(fake.reason);
-        else this.findings.push({ kind: rule.kind, value: masked(rule, match[0]), place });
-      }
+    const keys = keysIn(text);
+    for (const { rule, match } of keys) {
+      const fake = FAKE_KEYS.find((key) => key.file === place.file && key.value === match[0]);
+      if (fake !== undefined) this.except(fake.reason);
+      else this.findings.push({ kind: rule.kind, value: masked(rule, match[0]), place });
     }
-    const outsideKeys = (match: RegExpExecArray): boolean =>
-      keySpans.every((span) => match.index + match[0].length <= span.start || match.index >= span.end);
-    for (const match of text.matchAll(ADDRESS)) if (outsideKeys(match)) this.scanAddress(match[0], place, committedAt);
-    for (const match of text.matchAll(USER_FOLDER)) if (outsideKeys(match)) this.findings.push({ kind: 'user-folder path', value: match[0], place });
+    for (const match of text.matchAll(ADDRESS)) if (outsideKeys(keys, match)) this.scanAddress(match[0], place, committedAt);
+    for (const match of text.matchAll(USER_FOLDER)) if (outsideKeys(keys, match)) this.findings.push({ kind: 'user-folder path', value: match[0], place });
   }
 
-  /** One line of HEAD's tree: an example.hu address there is a finding, not a historical exception. */
+  /**
+   * One line of HEAD's tree: an example.hu address there is a finding, not a historical exception.
+   * An address that overlaps a key is not one; the key itself is not reported here, since the
+   * history scan already reports it from the commit that added it.
+   */
   scanHeadLine(text: string, place: Place): void {
+    const keys = keysIn(text);
     for (const match of text.matchAll(ADDRESS)) {
-      if (classifyAddress(match[0]) === 'example.hu') this.findings.push({ kind: 'e-mail address, example.hu still at HEAD', value: match[0], place });
+      if (outsideKeys(keys, match) && classifyAddress(match[0]) === 'example.hu') this.findings.push({ kind: 'e-mail address, example.hu still at HEAD', value: match[0], place });
     }
   }
 

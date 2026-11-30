@@ -5,8 +5,8 @@
 // confirm. No call was made while building this.
 //
 // The page never imports this file. It holds no Node import either: the process runner that
-// spawns `claude` is passed in by the run script (scripts/process-runner.ts), which is the
-// only place child_process is used.
+// spawns `claude` is passed in by the run script (scripts/process-runner.ts), the one place in
+// src/ and scripts/ that starts a process.
 
 import type { TransportAnswer, TransportCall, Transport } from './transport';
 import { AnswerError, TransportError } from './transport';
