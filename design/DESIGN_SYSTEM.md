@@ -51,7 +51,7 @@ The builder measures every text and background pair for WCAG AA in both themes a
 
 ## Motion
 
-One designed moment: when the Demo day advances, new rows in the Ledger and new Proposals appear with a short fade and 4px rise, staggered slightly, so the visitor sees what the day brought. The one other motion answers the visitor's own action: a decided Proposal closes up over 280 ms (opacity and height, ease-in; `leave` in `components.css`) instead of vanishing, so the list below it does not jump. Apart from the buttons' 0.2s colour change on hover (Components), nothing else animates. Under `prefers-reduced-motion: reduce` there is no motion at all.
+One designed moment: when the Demo day advances, new rows in the Ledger and new Proposals appear with a short fade and 4px rise, staggered slightly, so the visitor sees what the day brought. The one other motion answers the visitor's own action: a decided Proposal closes up over 280 ms (opacity and height, ease-in; `leave` in `components.css`) instead of vanishing, so the list below it does not jump. Apart from the buttons' 0.2s colour change on hover (Components) and the smooth scroll of the landing's in-page links (navigation, brand, hero buttons, back to top), nothing else animates. Under `prefers-reduced-motion: reduce` there is no motion at all.
 
 ## Components
 

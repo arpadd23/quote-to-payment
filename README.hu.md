@@ -63,7 +63,7 @@ A teljes lefutás tesztje háromféleképpen játssza le a három hetet (a demó
 
 Az oldal méréseinek két korlátja van. A Lighthouse tömörítés nélkül futott; tömörítéssel utoljára az oldal átépítése előtt, 2026-11-24-én mértünk. Az akadálymentességi ellenőrzések csak Chromiumban futottak: képernyőolvasóval senki nem hallgatta meg az oldalt, Firefoxban és Safariban pedig nem volt kipróbálva.
 
-2026-11-30-án egy első Lighthouse-futás, közvetlenül a táblázatbeli előtt, mobilon 88-at adott a magyar oldalra (a három futás 94, 81 és 88), ami a 90-es cél alatt van. Az újrafuttatás ugyanazon a buildön adta a fenti számokat, és a jelentései felülírták az első futáséit.
+2026-11-30-án egy első Lighthouse-futás, az `npm run quality` része, közvetlenül a táblázatbeli előtt, a magyar oldalt mobilon a 90-es cél alá mérte. Az újrafuttatás ugyanazon a buildön adta a fenti számokat, és a jelentései felülírták az első futáséit, így az első futás számait a repó nem őrzi.
 
 ### A modell futtatása
 

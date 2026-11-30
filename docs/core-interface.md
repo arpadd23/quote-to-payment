@@ -128,7 +128,7 @@ export interface Engine {
   briefing(day: Day): Briefing;
   /** The counts and Tallies of the Entries dated fromDay to toDay inclusive, by the same code as `Briefing.yesterday`; throws for a reversed span, a day that is not whole, or a span outside the Ledger's days. */
   totals(fromDay: Day, toDay: Day): Briefing['yesterday'];
-  /** Runs the Wording check on an Approver's edit of a waiting send Proposal, with its Quote's or Invoice's customer name and job title, before it is submitted. Records nothing; throws for an unknown Proposal, one that is not a send Proposal, or one already decided. */
+  /** Runs the Wording check on an Approver's edit of a waiting send Proposal, with its Quote's or Invoice's customer name and job title, before it is submitted. Records nothing; throws for an unknown Proposal, one that is not a send Proposal, or one that is no longer waiting (decided or withdrawn). */
   checkEdit(proposalId: string, edited: Wording): { ok: true } | { ok: false; problem: WordingProblem };
   /** The resolved Rules (defaults with the overrides merged in), as a copy, so a screen can name the VAT and the promotion threshold. */
   rules(): Rules;
