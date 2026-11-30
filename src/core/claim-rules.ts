@@ -125,6 +125,9 @@ function nearMessageWord(code: ClaimCode, earlier: WordTest, message: WordTest):
   };
 }
 
+/** A word for a charge after "late" or "late payment": "late fee", "late payment charges". */
+const LATE_CHARGE = startsWith(['fee', 'charge', 'cost']);
+
 /**
  * Every claim rule, in the order a word is classified. Decisions on words that also have an
  * innocent meaning are next to the entry; each entry and each deliberate exclusion has a case
@@ -144,8 +147,8 @@ const CLAIM_RULES: readonly ClaimRule[] = [
   oneWord('collection', startsWith(['kötbér', 'penal'])),
   oneWord('collection', wordIs(['interest'])),
   inARow('collection', wordIs(['késedelmi']), startsWith(['díj', 'pótdíj', 'pótlék', 'költség', 'bírság'])),
-  inARow('collection', wordIs(['late']), startsWith(['fee', 'charge', 'cost'])),
-  inARow('collection', wordIs(['late']), wordIs(['payment']), startsWith(['fee', 'charge', 'cost'])),
+  inARow('collection', wordIs(['late']), LATE_CHARGE),
+  inARow('collection', wordIs(['late']), wordIs(['payment']), LATE_CHARGE),
   inARow('collection', wordIs(['recovery']), startsWith(['cost'])),
   // Legal steps. "legal" and "legally" as whole words: Hungarian superlatives start so
   // ("legalább", "legalacsonyabb"). "per" (lawsuit) is also English ("as per"), so only its own
@@ -178,6 +181,8 @@ const CLAIM_RULES: readonly ClaimRule[] = [
   oneWord('earlier-message', startsWith(['ismét', 'megismét'])),
   // Whole words: "against" is another word, and a compound with "újra" names an action
   // ("újratöltés", a refrigerant refill, is a job), except "újraküld" and "resend".
+  // "újbóli" passes, a known limit pinned in claim-rules.test.ts, because its one recorded use
+  // says something true about the Quote.
   oneWord('earlier-message', wordIs(['újra', 'újból', 'újfent', 'megint', 'megintcsak', 'again'])),
   oneWord('earlier-message', startsWith(['újraküld', 'resend'])),
   inARow('earlier-message', wordIs(['once']), wordIs(['more'])),
