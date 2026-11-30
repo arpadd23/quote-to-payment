@@ -6,9 +6,11 @@
 //   minus the usual" passes, and so do vague quantities ("néhány", "pár", "a few", "a couple").
 // - Relative-day words ("holnap", "tomorrow", "next week", "a jövő hónapban"), seasons
 //   and holidays are out of scope and pass ("jövő héten" fails only because of "hét").
-// - "egy" and "one" pass in every meaning, also as a number, and so do most ordinals.
-//   An ordinal is rejected only where it shares a stem with its cardinal ("fourth",
-//   "harmadik"); "second", "third" and "második" pass. Roman numerals are out of scope.
+// - "egy" and "one" pass in every meaning, also as a number. Ordinals pass where the
+//   cardinal lists do not catch them: "első", "második", "first", "second" and "third", and
+//   a few that share the stem, such as "ninth" and "tenth". Most that share a stem are
+//   rejected: in Hungarian every one from "harmadik" to "tizedik", in English "fourth" to
+//   "eighth". Roman numerals are out of scope.
 // - A number word hidden by a typo passes: "haromm", "tizz", "t i z" with spaces, a hyphen
 //   inside the word, or look-alike letters from another script. A missing accent does not
 //   hide one: "harom" and "pentekig" are caught.

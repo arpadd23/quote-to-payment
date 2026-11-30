@@ -1,8 +1,9 @@
 // The Wording check's claim rules: what a Wording may not claim. A Reminder may not mention
-// late interest, legal steps, lawyers, courts, enforcement or debt collection, and no Nudge or
-// Reminder may claim an earlier message. Such a Wording fails like any other: from the Model
-// it becomes a wording-rejected Proposal with the standard Wording, also in a Category that
-// goes alone; from the Approver's edit it is refused, and nothing is recorded.
+// late interest or other late charges, legal steps, lawyers, courts, enforcement or debt
+// collection, and no Nudge or Reminder may claim an earlier message. Such a Wording fails like
+// any other: from the Model it becomes a wording-rejected Proposal with the standard Wording,
+// also in a Category that goes alone; from the Approver's edit it is refused, and nothing is
+// recorded.
 
 import { describe, expect, it } from 'vitest';
 import { checkWording } from './index';
@@ -185,8 +186,15 @@ describe('checkWording: earlier-message words, in every Nudge and Reminder', () 
     }
   });
 
+  it('known limit: "újbóli" passes, though "újból" is listed', () => {
+    // Its one use in the committed Recording says something true, about the Quote, which was
+    // sent: catching it would reject that sentence.
+    expect(check('Kérjük, tekintse ezt a levelet az ajánlatunk újbóli felvetésének.', nudgeRequest)).toEqual({ ok: true });
+  });
+
   it('decision: a listed word in another sense is rejected with the claim; a false rejection is safe', () => {
-    // The customer's own enquiry: "megkeresés" is on the spec's list of words for a message.
+    // The customer's own enquiry: "megkeresés" is a word for a message in the core contract
+    // (docs/core-interface.md, the Wording check).
     expect(check('Köszönjük korábbi megkeresését.', nudgeRequest)).toEqual({ ok: false, problem: { code: 'earlier-message', found: 'korábbi megkeresését' } });
     // "last" also means final.
     expect(check('This is our last reminder about the invoice.', reminderRequest)).toEqual({ ok: false, problem: { code: 'earlier-message', found: 'last reminder' } });
@@ -202,6 +210,11 @@ const COLLECTION_WORDS: Claim[] = [
   ['Késedelmi díjat számolunk fel.', 'Késedelmi díjat'],
   ['Késedelmi pótdíjat számolunk fel.', 'Késedelmi pótdíjat'],
   ['Késedelmi pótlékot számolunk fel.', 'Késedelmi pótlékot'],
+  ['Késedelmi költség terheli.', 'Késedelmi költség'],
+  ['Késedelmi bírságot számolunk fel.', 'Késedelmi bírságot'],
+  ['Bírságot szabunk ki.', 'Bírságot'],
+  ['Bírsággal jár a késés.', 'Bírsággal'],
+  ['A pénzbírság sem kizárt.', 'pénzbírság'],
   ['A szerződés szerinti kötbért érvényesítjük.', 'kötbért'],
   ['Late interest will be charged.', 'interest'],
   ['Interest is added daily.', 'Interest'],
@@ -209,9 +222,16 @@ const COLLECTION_WORDS: Claim[] = [
   ['Late charges apply.', 'Late charges'],
   ['A late payment fee applies.', 'late payment fee'],
   ['Late payment charges apply.', 'Late payment charges'],
+  ['Late costs will be added.', 'Late costs'],
+  ['A late payment cost applies.', 'late payment cost'],
+  ['Late payment costs apply.', 'Late payment costs'],
   ['A penalty applies.', 'penalty'],
   // The flat recovery cost (docs/BRIEF.md: not charged or mentioned in version 1).
   ['A behajtási költségátalányt is felszámítjuk.', 'behajtási'],
+  ['A költségátalányt is felszámítjuk.', 'költségátalányt'],
+  ['Koltsegatalanyt is felszamitunk.', 'Koltsegatalanyt'],
+  ['A kezelésiköltségátalány is terheli.', 'kezelésiköltségátalány'],
+  ['A késedelmi költségeket és a költségátalányt is felszámítjuk.', 'késedelmi költségeket'],
   ['Recovery costs will be added.', 'Recovery costs'],
   ['A recovery cost applies.', 'recovery cost'],
   // Legal steps.
@@ -281,6 +301,8 @@ const COLLECTION_WORDS: Claim[] = [
 /** Reminder text that mentions no collection step, each a deliberate exclusion: a sentence, and why it passes. */
 const NO_COLLECTION: [sentence: string, why: string][] = [
   ['Késedelmes napok száma: {daysOverdue}', 'a data label: "késedelmes" is not "késedelmi"'],
+  ['A késedelmi napok száma alább látható.', '"késedelmi" counts only before a word for a charge; alone it can count the days overdue'],
+  ['A munka költsége a számlán szerepel.', '"költség" alone is the cost of the job'],
   ['A számla a munkadíjat is tartalmazza.', '"munkadíj" is the labour on the invoiced job'],
   ['A kiszállási díj a számlán szerepel.', '"díj" alone'],
   ['Kérjük, rendezze a tartozást mielőbb.', '"tartozás" names what is owed (from the committed Recording)'],

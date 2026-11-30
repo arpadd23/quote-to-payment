@@ -1,7 +1,8 @@
 // The Wording check's claim rules: what a Wording may not claim.
 //
-// - Collection words, in a Reminder: late interest, legal steps, lawyers, courts, enforcement
-//   and debt collection. Version 1 charges no interest and takes no legal step; handing an
+// - Collection words, in a Reminder: late interest, other charges for paying late and the
+//   flat recovery cost, legal steps, lawyers, courts, enforcement and debt collection.
+//   Version 1 charges no interest or late charge and takes no legal step; handing an
 //   Invoice over is the Approver's escalate Decision, never a Reminder's threat.
 // - Earlier-message words, in every Nudge and Reminder. Catch-up or a rejection may have
 //   skipped the step before, so no message knows that an earlier one went out.
@@ -133,16 +134,18 @@ const CLAIM_RULES: readonly ClaimRule[] = [
   // Late interest, in any compound or form ("kamatot", "késedelmikamat-fizetés"). Written,
   // not folded: "kamat" has no accent to leave off, and "munkámat" folds to "munkamat".
   oneWord('collection', contains(['kamat'], 'written')),
-  // The other charges for paying late, and the flat recovery cost ("behajtási
-  // költségátalány" is caught with "behajt" below); version 1 charges and mentions neither.
-  // "díj" alone is not on the list ("munkadíj" is the labour on the invoiced job,
-  // "kiszállási díj" the call-out), and "késedelmes" is not "késedelmi" ("Késedelmes napok
-  // száma" labels the days overdue). "interest" as a whole word: "interested" passes.
+  // The other charges for paying late, and the flat recovery cost, in any compound or form
+  // ("pénzbírság", "költségátalányt"); version 1 charges and mentions neither. "díj" and
+  // "költség" alone are not on the list ("munkadíj" is the labour on the invoiced job,
+  // "kiszállási díj" the call-out, "a munka költsége" the job's cost), and "késedelmi" counts
+  // only before a word for a charge, so "késedelmi napok" (the days overdue) passes, as does
+  // "késedelmes" ("Késedelmes napok száma"). "interest" as a whole word: "interested" passes.
+  oneWord('collection', contains(['bírság', 'költségátalány'])),
   oneWord('collection', startsWith(['kötbér', 'penal'])),
   oneWord('collection', wordIs(['interest'])),
-  inARow('collection', wordIs(['késedelmi']), startsWith(['díj', 'pótdíj', 'pótlék'])),
-  inARow('collection', wordIs(['late']), startsWith(['fee', 'charge'])),
-  inARow('collection', wordIs(['late']), wordIs(['payment']), startsWith(['fee', 'charge'])),
+  inARow('collection', wordIs(['késedelmi']), startsWith(['díj', 'pótdíj', 'pótlék', 'költség', 'bírság'])),
+  inARow('collection', wordIs(['late']), startsWith(['fee', 'charge', 'cost'])),
+  inARow('collection', wordIs(['late']), wordIs(['payment']), startsWith(['fee', 'charge', 'cost'])),
   inARow('collection', wordIs(['recovery']), startsWith(['cost'])),
   // Legal steps. "legal" and "legally" as whole words: Hungarian superlatives start so
   // ("legalább", "legalacsonyabb"). "per" (lawsuit) is also English ("as per"), so only its own
