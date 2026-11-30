@@ -1,5 +1,6 @@
-node design/e2e.mjs, run 2026-11-30 00:28
+node design/e2e.mjs, run 2026-11-30 01:29
 Double-clicked: promote, next-day, send:Jóváhagyom és elküldöm, reply:Nyitva marad, edit, take-back, send:Nem küldöm, reply:Elveszett, overpayment:Jóváírásként marad, reply:Megnyertük, escalate:Még várok, restart, theme, ledger-toggle, autoplay.
 Page actions: 200 (click 106, double click 53, next day 38, reload 1, back 1, forward 1).
+Page actions followed by the page check: 159 of 200.
 Passes and section labels: 71.
-E2E PASSED: the static HTML hydrated in place, no console errors or warnings, no outside requests, no sideways scroll, no lost values, focus kept after every action (except where a double click’s second click lands on plain text), every double click acted once.
+E2E PASSED: the static HTML hydrated in place, no console errors or warnings with JavaScript on, no outside requests, no sideways scroll and no lost values at any page check, focus kept after every page action followed by the page check (counted above; except the reload, the back and where a double click’s second click lands on plain text), every double click acted once.
