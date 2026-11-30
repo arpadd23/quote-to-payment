@@ -115,6 +115,23 @@ describe('the history check, on e-mail addresses', () => {
     ]);
   });
 
+  it('finds an address built by concatenation, with single or double quotes', () => {
+    const log = commit({ patch: addFile('src/a.ts', ["const email = name + '" + '@' + "company.hu';", 'const email = name + "' + '@' + 'company.hu";']) });
+    expect(checkHistory({ log, head: null }).output).toEqual([
+      `- e-mail address: ${address('', 'company.hu')} | src/a.ts line 1 | commit aaaaaaaaaaaa | reached from refs/heads/main`,
+      `- e-mail address: ${address('', 'company.hu')} | src/a.ts line 2 | commit aaaaaaaaaaaa | reached from refs/heads/main`,
+      'HISTORY CHECK FAILED: 2 findings in 1 commits, 4 lines scanned',
+    ]);
+  });
+
+  it('does not take an at sign after a space or at the start of a line for an address with an empty local part', () => {
+    const log = commit({
+      message: 'Fix the check' + NL + NL + 'It found a fake token before ' + '@' + 'github.com in prose.' + NL,
+      patch: addFile('notes.md', ['@' + 'github.com hosts the repo', 'mention ' + '@' + 'company.hu here']),
+    });
+    expect(checkHistory({ log, head: null })).toEqual({ passed: true, output: ['HISTORY CHECK PASSED: 1 commits, 6 lines scanned'] });
+  });
+
   it('lets through GitHub noreply addresses, the Anthropic noreply address and the reserved domains', () => {
     const allowed = [
       address('98765+someone', 'users.noreply.github.com'),

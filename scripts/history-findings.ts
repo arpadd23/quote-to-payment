@@ -73,9 +73,14 @@ type Place = { readonly commit: string; readonly ref: string; readonly where: st
 
 type Finding = { readonly kind: string; readonly value: string; readonly place: Place };
 
-// E-mail addresses. The local part may be empty, so an address built in a template literal, with
-// an expression right before the at sign, is found too.
-const ADDRESS = /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*@([A-Za-z0-9-]+(?:[.][A-Za-z0-9-]+)*[.][A-Za-z]{2,})(?![A-Za-z0-9-])/g;
+// E-mail addresses. The local part may be empty when the at sign follows a character that can end
+// code, so an address built in a template literal (an expression right before the at sign) or by
+// concatenation (a quote right before it) is found too. An empty local part after whitespace or at
+// the start of a line is prose, such as a mention of a domain, and cannot hold an address.
+const ADDRESS = new RegExp(
+  '(?<![A-Za-z0-9._%+-])(?:[A-Za-z0-9._%+-]+|(?<=[^ ' + TAB + CR + NL + ']))@([A-Za-z0-9-]+(?:[.][A-Za-z0-9-]+)*[.][A-Za-z]{2,})(?![A-Za-z0-9-])',
+  'g',
+);
 
 const EXAMPLE_HU = 'example.hu addresses in the history (test addresses from before the move to a reserved domain)';
 
