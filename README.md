@@ -122,4 +122,4 @@ npm run record -- --dry-run # what a recording run would ask; sends nothing
 
 ## Next
 
-An English cast with its own recorded model run, and the first real invoicing adapter.
+An English cast with its own recording, and the first real invoicing adapter.
