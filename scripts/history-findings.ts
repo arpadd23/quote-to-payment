@@ -19,11 +19,13 @@ const BS = String.fromCharCode(92);
  * committer time in unix seconds and the raw message, each followed by NUL, then its patch. -U0 leaves out context lines, so a line
  * is scanned once, in the commit that added it. A merge shows only what its resolution added
  * (dense combined diff). Renames show as a deletion and an addition, so every added line carries
- * the path it was added under.
+ * the path it was added under. log.showRoot is pinned on, since with it off in a user's config git
+ * shows no patch for a root commit, and its lines would go unscanned.
  */
 export const LOG_ARGS: readonly string[] = [
   '-c', 'core.quotepath=off',
   '-c', 'i18n.logOutputEncoding=utf-8',
+  '-c', 'log.showRoot=true',
   'log', '--all', '--source', '--encoding=UTF-8', '--no-show-signature', '--no-notes',
   '-p', '-U0', '--diff-merges=dense-combined', '--no-renames', '--no-color', '--no-ext-diff', '--no-textconv',
   '--src-prefix=a/', '--dst-prefix=b/',
@@ -112,6 +114,12 @@ function classifyAddress(address: string): 'let through' | 'example.hu' | 'findi
 /** Binary files with these name endings are images and fonts: counted as not scanned, not findings. */
 const MEDIA = /[.](?:png|jpe?g|gif|webp|ico|avif|woff2?|ttf|otf)$/i;
 
+/**
+ * A left-hand bound for a pattern: no character of the given class right before it, unless that
+ * character is itself escaped by a backslash, as the n of a newline in a JSON string is.
+ */
+const notAfter = (characters: string): string => '(?<!(?<!' + BS + BS + ')[' + characters + '])';
+
 // User-folder paths: a drive's Users folder with forward slashes or backslashes (one or two, as a
 // JSON string escapes them), the same under Git Bash's drive mount, a macOS Users folder and a
 // Linux home folder. The match runs to the end of the user name. A name that starts like a
@@ -121,21 +129,27 @@ const SEPARATOR = '[/' + BS + BS + ']+';
 const NOT_IN_NAME = '/' + BS + BS + ' ' + TAB + CR + NL + '"' + "'" + '`<>:*?|';
 const USER_NAME = '[^' + NOT_IN_NAME + '$%{[().][^' + NOT_IN_NAME + ']*';
 const USER_FOLDER = new RegExp(
-  '(?:(?<![A-Za-z0-9])[A-Za-z]:' + SEPARATOR + '[Uu][Ss][Ee][Rr][Ss]' + SEPARATOR + '|/[A-Za-z]/[Uu]sers/|/Users/|/home/)' + USER_NAME,
+  '(?:' + notAfter('A-Za-z0-9') + '[A-Za-z]:' + SEPARATOR + '[Uu][Ss][Ee][Rr][Ss]' + SEPARATOR + '|/[A-Za-z]/[Uu]sers/|/Users/|/home/)' + USER_NAME,
   'g',
 );
 
 type KeyRule = { readonly kind: string; readonly prefix: string; readonly pattern: RegExp };
 
-/** The key patterns. Each is bounded on both sides, so a run of base64 does not produce one by chance. */
+/**
+ * The key patterns. All but the private-key header have a left-hand bound (notAfter), so a prefix
+ * inside a longer word or a run of base64 is not a key. ghp_ and AKIA also have a right-hand bound:
+ * no letter or digit may follow them. sk-ant-, github_pat_ and ANTHROPIC_API_KEY= have none and
+ * take the whole run of key characters after the prefix. The PuTTY header ends at its colon, and
+ * the private-key header is bounded only by its own dashes.
+ */
 const KEYS: readonly KeyRule[] = [
-  { kind: 'key sk-ant-', prefix: 'sk-ant-', pattern: /(?<![A-Za-z0-9_-])sk-ant-[A-Za-z0-9_-]+/g },
-  { kind: 'key ghp_', prefix: 'ghp_', pattern: /(?<![A-Za-z0-9_])ghp_[A-Za-z0-9]+(?![A-Za-z0-9_])/g },
-  { kind: 'key github_pat_', prefix: 'github_pat_', pattern: /(?<![A-Za-z0-9_])github_pat_[A-Za-z0-9_]+/g },
-  { kind: 'key AKIA', prefix: 'AKIA', pattern: /(?<![A-Za-z0-9])AKIA[0-9A-Z]{16}(?![A-Za-z0-9])/g },
+  { kind: 'key sk-ant-', prefix: 'sk-ant-', pattern: new RegExp(notAfter('A-Za-z0-9_-') + 'sk-ant-[A-Za-z0-9_-]+', 'g') },
+  { kind: 'key ghp_', prefix: 'ghp_', pattern: new RegExp(notAfter('A-Za-z0-9_') + 'ghp_[A-Za-z0-9]+(?![A-Za-z0-9_])', 'g') },
+  { kind: 'key github_pat_', prefix: 'github_pat_', pattern: new RegExp(notAfter('A-Za-z0-9_') + 'github_pat_[A-Za-z0-9_]+', 'g') },
+  { kind: 'key AKIA', prefix: 'AKIA', pattern: new RegExp(notAfter('A-Za-z0-9') + 'AKIA[0-9A-Z]{16}(?![A-Za-z0-9])', 'g') },
   { kind: 'private-key header', prefix: '-----BEGIN', pattern: /-{5}BEGIN[ A-Z0-9]*PRIVATE KEY(?: BLOCK)?-{5}/g },
-  { kind: 'PuTTY private-key header', prefix: 'PuTTY-User-Key-File-', pattern: /(?<![A-Za-z0-9])PuTTY-User-Key-File-[0-9]+:/g },
-  { kind: 'key ANTHROPIC_API_KEY=', prefix: 'ANTHROPIC_API_KEY=', pattern: /(?<![A-Za-z0-9_])ANTHROPIC_API_KEY=["']?[A-Za-z0-9_-]+/g },
+  { kind: 'PuTTY private-key header', prefix: 'PuTTY-User-Key-File-', pattern: new RegExp(notAfter('A-Za-z0-9') + 'PuTTY-User-Key-File-[0-9]+:', 'g') },
+  { kind: 'key ANTHROPIC_API_KEY=', prefix: 'ANTHROPIC_API_KEY=', pattern: new RegExp(notAfter('A-Za-z0-9_') + 'ANTHROPIC_API_KEY=["' + "']?[A-Za-z0-9_-]+", 'g') },
 ];
 
 /** The two fake keys the transport tests use, each let through only in its own file. */
@@ -178,17 +192,25 @@ class Scan {
     if (value !== '') this.scanAddress(value, place, committedAt);
   }
 
-  /** One line of a message, a file name or an added line. */
+  /**
+   * One line of a message, a file name or an added line. Keys are found first. An address or a
+   * user-folder path that overlaps a key is part of that key (a token before `@host` in a clone
+   * URL, say), so it is not reported again: that would print the key's secret part unmasked.
+   */
   scanLine(text: string, place: Place, committedAt: number): void {
-    for (const match of text.matchAll(ADDRESS)) this.scanAddress(match[0], place, committedAt);
-    for (const match of text.matchAll(USER_FOLDER)) this.findings.push({ kind: 'user-folder path', value: match[0], place });
+    const keySpans: { readonly start: number; readonly end: number }[] = [];
     for (const rule of KEYS) {
       for (const match of text.matchAll(rule.pattern)) {
+        keySpans.push({ start: match.index, end: match.index + match[0].length });
         const fake = FAKE_KEYS.find((key) => key.file === place.file && key.value === match[0]);
         if (fake !== undefined) this.except(fake.reason);
         else this.findings.push({ kind: rule.kind, value: masked(rule, match[0]), place });
       }
     }
+    const outsideKeys = (match: RegExpExecArray): boolean =>
+      keySpans.every((span) => match.index + match[0].length <= span.start || match.index >= span.end);
+    for (const match of text.matchAll(ADDRESS)) if (outsideKeys(match)) this.scanAddress(match[0], place, committedAt);
+    for (const match of text.matchAll(USER_FOLDER)) if (outsideKeys(match)) this.findings.push({ kind: 'user-folder path', value: match[0], place });
   }
 
   /** One line of HEAD's tree: an example.hu address there is a finding, not a historical exception. */

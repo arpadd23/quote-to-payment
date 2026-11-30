@@ -1,4 +1,4 @@
-// The one place in the project that starts a process: the command-line transport's runner, which
+// The one place in src/ and scripts/ that starts a process: the command-line transport's runner, which
 // the history check also runs git with.
 // Kept out of src/ so the page bundle can never reach child_process.
 

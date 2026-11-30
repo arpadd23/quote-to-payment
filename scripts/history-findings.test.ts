@@ -242,6 +242,22 @@ describe('the history check, on user-folder paths', () => {
     ]);
   });
 
+  it('finds a user folder and a key standing right after an escape such as a newline in a JSON string', () => {
+    const lines = [
+      '"out": "saved' + BS + 'n' + ['C:', 'Users', 'someone', 'x.json'].join(BS + BS) + '"',
+      '"out": "saved' + BS + 't' + ['C:', 'Users', 'someone', 'x.json'].join(BS) + '"',
+      '"err": "bad' + BS + 'n' + 'sk-ant-' + 'api03-' + 'A'.repeat(20) + '"',
+      '"err": "bad' + BS + 'r' + 'ghp_' + 'F'.repeat(36) + '"',
+    ];
+    expect(checkHistory({ log: commit({ patch: addFile('run.json', lines) }), head: null }).output).toEqual([
+      `- user-folder path: ${['C:', 'Users', 'someone'].join(BS + BS)} | run.json line 1 | commit aaaaaaaaaaaa | reached from refs/heads/main`,
+      `- user-folder path: ${['C:', 'Users', 'someone'].join(BS)} | run.json line 2 | commit aaaaaaaaaaaa | reached from refs/heads/main`,
+      '- key sk-ant-: sk-ant-*** (33 characters) | run.json line 3 | commit aaaaaaaaaaaa | reached from refs/heads/main',
+      '- key ghp_: ghp_*** (40 characters) | run.json line 4 | commit aaaaaaaaaaaa | reached from refs/heads/main',
+      'HISTORY CHECK FAILED: 4 findings in 1 commits, 6 lines scanned',
+    ]);
+  });
+
   it('finds a user folder in a commit message and in a file name', () => {
     const fileName = path('backup', 'home', 'someone', 'a.txt');
     const log = commit({ message: 'Copied from ' + path('C:', 'Users', 'someone', 'old') + NL, patch: addFile(fileName, ['x']) });
@@ -252,7 +268,7 @@ describe('the history check, on user-folder paths', () => {
     ]);
   });
 
-  it('does not take a placeholder or a web address for a user folder', () => {
+  it('does not take a placeholder, an empty user name or a lower-case users segment of a web address for a user folder', () => {
     const lines = [
       path('C:', 'Users', '<you>', 'project'),
       path('', 'home', '$USER', 'x'),
@@ -299,6 +315,20 @@ describe('the history check, on keys', () => {
   it('does not take a name that only mentions a key for a key', () => {
     const lines = ['needs a key in `' + 'ANTHROPIC_API_KEY' + '`', "process.env['" + 'ANTHROPIC_API_KEY' + "']", 'keys start with ' + 'sk-ant-' + '...', 'ANTHROPIC_API_KEY' + '=' + '$KEY'];
     expect(checkHistory({ log: commit({ patch: addFile('README.md', lines) }), head: null }).passed).toBe(true);
+  });
+
+  it('shows a key followed by an at sign and a host only as that key, masked, and never as an address', () => {
+    const lines = [
+      'git clone https://' + 'ghp_' + 'C'.repeat(36) + '@' + 'github.com/o/r.git',
+      'https://' + 'github_pat_' + '11ABC_' + 'd'.repeat(59) + '@' + 'github.com/o/r.git',
+      'sk-ant-' + 'api03-' + 'e'.repeat(20) + '@' + 'mail.hu',
+    ];
+    expect(checkHistory({ log: commit({ patch: addFile('notes.txt', lines) }), head: null }).output).toEqual([
+      '- key ghp_: ghp_*** (40 characters) | notes.txt line 1 | commit aaaaaaaaaaaa | reached from refs/heads/main',
+      '- key github_pat_: github_pat_*** (76 characters) | notes.txt line 2 | commit aaaaaaaaaaaa | reached from refs/heads/main',
+      '- key sk-ant-: sk-ant-*** (33 characters) | notes.txt line 3 | commit aaaaaaaaaaaa | reached from refs/heads/main',
+      'HISTORY CHECK FAILED: 3 findings in 1 commits, 5 lines scanned',
+    ]);
   });
 
   it('lets the two known fake test keys through only in their own file, and says why', () => {
