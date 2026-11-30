@@ -2,7 +2,9 @@
 // sub-path. Run with `npm run e2e` (builds first). It plays the three weeks as a visitor
 // would, then fails on any console error or warning, any request leaving the server, any
 // sideways page scroll or lost value or raw slot in the page text at a page check, and any
-// checked action after which keyboard focus fell back to the page body. It checks that React
+// page action whose focus it checks (every one the page check follows but the reload, the back
+// and the double clicks whose first click moves or removes their button) after which keyboard
+// focus fell back to the page body. It checks that React
 // hydrates the static HTML instead of painting it again (the hero's h1 is the node the static HTML had before the
 // bundle ran), in both languages and both themes, with no layout shift and no flash of the
 // wrong theme, once more on a development build, whose React reports any attribute that differs
@@ -20,8 +22,9 @@
 // layout, the contact button to the portfolio site, no sideways scroll), opens the pages with
 // JavaScript off (the page still reads and its links still jump, and nothing that needs
 // JavaScript shows), and serves the same folder at the server root and under a second sub-path.
-// It prints the page actions it performed, by kind, how many of them the page check followed,
-// and apart from them its passes and section labels, and writes what it prints to
+// It prints the page actions it performed, by kind, how many of them the page check followed
+// and after how many of those it checked focus, and apart from them its passes and section
+// labels, and writes what it prints to
 // design/quality/e2e-run.txt as well.
 
 import { spawn } from 'node:child_process';
@@ -47,10 +50,11 @@ const problems = [];
  */
 const actions = { click: 0, 'double click': 0, 'next day': 0, reload: 0, back: 0, forward: 0 };
 /**
- * How many of the counted page actions the page check (`pageProblems`) followed: every one run
- * through `act`, plus the reload and back, whose check leaves out focus. Counted where it runs.
+ * How many of the counted page actions the page check (`pageProblems`) followed (every one run
+ * through `act`, plus the reload and back), and after how many of those it also checked that
+ * focus did not fall back to the page body. Counted in `checkAfter`, where the check runs.
  */
-let checkedActions = 0;
+const checkedActions = { page: 0, focus: 0 };
 /** The passes and section labels: a width, a theme, a served path, a summary. Not page actions. */
 const passes = [];
 
@@ -69,17 +73,26 @@ function check(where, condition, message) {
 }
 
 /**
+ * Runs the page check after a performed page action of `kind` (a key of `actions`), with the
+ * focus check or without it, and counts the action and the checks.
+ */
+async function checkAfter(page, where, kind, { focus }) {
+  for (const problem of await pageProblems(page, { afterAction: focus })) fail(where, problem);
+  checkedActions.page++;
+  if (focus) checkedActions.focus++;
+  performed(kind);
+}
+
+/**
  * Runs an action of `kind` (a key of `actions`), waits for it to settle, checks the page after
- * it, and counts it. `focusKept: false` for a double click whose first click removed the
- * button: the second lands on whatever moved under the pointer, and a click on plain text puts
- * focus on the page body in any browser.
+ * it, and counts it. `focusKept: false` for a double click whose first click moves or removes
+ * its button: the second lands on whatever moved under the pointer, and a click on plain text
+ * puts focus on the page body in any browser.
  */
 async function act(page, where, kind, action, { focusKept = true } = {}) {
   await action();
   await settle(page);
-  for (const problem of await pageProblems(page, { afterAction: focusKept })) fail(where, problem);
-  checkedActions++;
-  performed(kind);
+  await checkAfter(page, where, kind, { focus: focusKept });
 }
 
 async function headingOf(card) {
@@ -408,9 +421,7 @@ async function navigation() {
   await page.waitForSelector('.header__day-number');
   await settle(page);
   check('reload', (await dayOf(page)) === 0, `a reload in the middle of the demo opened on day ${await dayOf(page)}`);
-  for (const problem of await pageProblems(page)) fail('reload', problem);
-  checkedActions++;
-  performed('reload');
+  await checkAfter(page, 'reload', 'reload', { focus: false });
   check('reload', (await cardWith(page, /^Mehet magától[?]/)) !== undefined, 'the reloaded demo does not open with the Promotion');
   await act(page, 'reload then next day', 'next day', () => nextDay(page));
 
@@ -429,9 +440,7 @@ async function navigation() {
   await settle(page);
   check('back', (await page.evaluate(() => document.documentElement.lang)) === 'hu', 'back did not return to the Hungarian page');
   check('back', /index[.]html$/.test(page.url()), `back went to ${page.url()}`);
-  for (const problem of await pageProblems(page)) fail('back', problem);
-  checkedActions++;
-  performed('back');
+  await checkAfter(page, 'back', 'back', { focus: false });
   await act(page, 'back then next day', 'next day', () => nextDay(page));
   check('back', (await dayOf(page)) >= 1, 'the page after back does not work');
   await page.goForward({ waitUntil: 'networkidle' });
@@ -1034,7 +1043,7 @@ try {
 
 const total = Object.values(actions).reduce((sum, n) => sum + n, 0);
 console.log(`Page actions: ${total} (${Object.entries(actions).map(([kind, n]) => `${kind} ${n}`).join(', ')}).`);
-console.log(`Page actions followed by the page check: ${checkedActions} of ${total}.`);
+console.log(`Page actions followed by the page check: ${checkedActions.page} of ${total}; focus checked after ${checkedActions.focus} of them.`);
 console.log(`Passes and section labels: ${passes.length}.`);
 // The early end counts as one problem; it is said once, on its own line, above the verdict.
 const failures = problems.length + (early ? 1 : 0);
@@ -1043,5 +1052,5 @@ if (failures > 0) {
   runFile.verdict(`E2E FAILED (${failures}):`, ...problems.map((problem) => `  ${problem}`));
   process.exitCode = 1;
 } else {
-  runFile.verdict('E2E PASSED: the static HTML hydrated in place, no console errors or warnings with JavaScript on, no outside requests, no sideways scroll and no lost values at any page check, focus kept after every page action followed by the page check (counted above; except the reload, the back and where a double click’s second click lands on plain text), every double click acted once.');
+  runFile.verdict('E2E PASSED: the static HTML hydrated in place, no console errors or warnings with JavaScript on, no outside requests, no sideways scroll and no lost values at any page check, focus kept after every page action whose focus was checked (counted above: every one followed by the page check but the reload, the back and the double clicks whose first click moves or removes their button), every double click acted once.');
 }
