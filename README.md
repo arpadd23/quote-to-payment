@@ -6,7 +6,7 @@ This project follows up open quotes, reminds customers who pay late, and tells t
 
 ![The demo on day 1: the money path, the morning briefing, the proposals waiting for a decision, and the ledger](design/screenshots/page-en-dark-1440-day1.png)
 
-The demo runs in the browser, with no account, at [arpaddemeter.com/demo/quote-to-cash](https://arpaddemeter.com/demo/quote-to-cash/en.html). The company in it, Hűsfalvi Klíma Kft., an air-conditioning installer, is invented, and so are its customers, their messages and every amount.
+The demo runs in the browser, with no account, at [arpaddemeter.com/demo/quote-to-cash](https://arpaddemeter.com/demo/quote-to-cash/en). The company in it, Hűsfalvi Klíma Kft., an air-conditioning installer, is invented, and so are its customers, their messages and every amount.
 
 ## What to try in two minutes
 
@@ -53,11 +53,11 @@ Each has tests that would fail if it happened, and the full three-week run check
 
 | What | Value | How |
 |---|---|---|
-| Automated tests | 1643 in 58 files, all passing | `npm test`, from PowerShell, 2026-11-30 |
+| Automated tests | 1645 in 58 files, all passing | `npm test`, from PowerShell, 2026-12-01 |
 | Never-events with their own tests | 7 of 7 | the table above |
 | Full-story run | 14 customers, 31 quotes, through day 21 | `src/demo/driver.test.ts` on `src/demo/cast.ts` |
 | Number guard on generated texts | 600 inserted violations, all rejected; 400 clean recombinations, all passed | `src/core/wording-guard.test.ts`, "generated Wordings" |
-| Browser test | passed: 200 page actions (106 clicks, 53 double clicks, 38 next days, 1 reload, 1 back, 1 forward) over 71 passes through the page and section labels; 15 controls also double-clicked, each acting once; the browser adopts the static HTML without repainting it | `npm run e2e`, 2026-11-30; the run in `design/quality/e2e-run.txt` |
+| Browser test | passed: 200 page actions (106 clicks, 53 double clicks, 38 next days, 1 reload, 1 back, 1 forward) over 71 passes through the page and section labels; 15 controls also double-clicked, each acting once; the browser adopts the static HTML without repainting it | `npm run e2e`, 2026-12-01; the run in `design/quality/e2e-run.txt` |
 | Lighthouse 13.6, Hungarian and English page | mobile: performance 96 (Hungarian) and 97 (English), accessibility 100, best practices 100, SEO 100, largest paint 1.2 s, layout shift 0; desktop: performance 100 | `node design/quality.mjs` (the Lighthouse part of `npm run quality`, run again on the same build), median of three runs on a local server without compression, 2026-11-30; the run in `design/quality/lighthouse-run.txt`, the reports beside it |
 | Accessibility checks | 152 of 152 passed, the readability rules included (nothing under 14px on the landing, reading text at least 17px, the comparison table 16px); lowest text contrast among the theme's colour pairs 6.50 in the dark theme and 5.09 in the light | `node design/a11y.mjs`, `node design/contrast.mjs`, 2026-11-30; the runs in `design/quality/a11y-run.txt` and `contrast-run.txt`, method and limits in `design/quality/accessibility.md` |
 

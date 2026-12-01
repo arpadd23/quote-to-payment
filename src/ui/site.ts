@@ -8,7 +8,12 @@ export const PORTFOLIO_URL = 'https://arpaddemeter.com/';
 /** The live demo's folder. The build itself stays relative; only the link preview image needs it. */
 export const LIVE_DEMO_URL = 'https://arpaddemeter.com/demo/quote-to-cash/';
 
-export const LANGUAGE_HREF: Readonly<Record<Language, string>> = { hu: 'index.html', en: 'en.html' };
+/**
+ * The language switch's targets: the addresses the host serves the pages at. The host serves a
+ * page at its address without `.html` and redirects the `.html` address there, so the file names
+ * would cost each switch a redirect. Relative, so the built folder works under any path.
+ */
+export const LANGUAGE_HREF: Readonly<Record<Language, string>> = { hu: './', en: 'en' };
 
 const OG_IMAGE = /(<meta property="og:image" content=")([^"]*)(")/g;
 

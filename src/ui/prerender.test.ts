@@ -55,6 +55,18 @@ describe('the static HTML the build writes into each page', () => {
       expect(html).toMatch(/<a class="back-to-top" href="#top" hidden="">/);
       expect(html).toContain('class="lang-switch"');
     });
+
+    it(`${lang}: links each language at the address the host serves it, relative, never by its file name, so a switch costs no redirect`, () => {
+      const html = renderStaticPage(lang);
+      const languageLinks = [...html.matchAll(/<a href="([^"]*)" hrefLang="([a-z]+)"/g)].map((m) => [m[2], m[1]]);
+      expect(languageLinks).toEqual([
+        ['hu', './'],
+        ['en', 'en'],
+      ]);
+      for (const page of [{ hu: indexHtml, en: enHtml }[lang], html]) {
+        expect(page).not.toMatch(/(index|en)[.]html/);
+      }
+    });
   }
 });
 
