@@ -28,12 +28,12 @@ const TYPES = {
  * Throws for anything else, which the server answers with 404. The host's redirects from a
  * `.html` address to the address without it are not imitated: the scripts open pages by file name.
  */
-async function fileFor(requested) {
-  const found = await stat(requested).catch(() => undefined);
-  if (found?.isFile()) return requested;
-  if (found?.isDirectory()) return join(requested, 'index.html');
-  if (!found && extname(requested) === '') return `${requested}.html`;
-  throw new Error(`nothing to serve at ${requested}`);
+async function fileFor(requestedPath) {
+  const found = await stat(requestedPath).catch(() => undefined);
+  if (found?.isFile()) return requestedPath;
+  if (found?.isDirectory()) return join(requestedPath, 'index.html');
+  if (!found && extname(requestedPath) === '') return `${requestedPath}.html`;
+  throw new Error(`nothing to serve at ${requestedPath}`);
 }
 
 /**
@@ -49,13 +49,13 @@ export async function serve({ subPath = SUB_PATH, compress = false, folder = dis
       response.writeHead(404).end('Not under the sub-path');
       return;
     }
-    const requested = normalize(join(folder, decodeURIComponent(url.pathname.slice(subPath.length))));
-    if (!requested.startsWith(normalize(folder))) {
+    const requestedPath = normalize(join(folder, decodeURIComponent(url.pathname.slice(subPath.length))));
+    if (!requestedPath.startsWith(normalize(folder))) {
       response.writeHead(403).end();
       return;
     }
     try {
-      const file = await fileFor(requested);
+      const file = await fileFor(requestedPath);
       const body = await readFile(file);
       const type = TYPES[extname(file)] ?? 'application/octet-stream';
       const gzip = compress && /text|svg/.test(type) && /gzip/.test(request.headers['accept-encoding'] ?? '');
