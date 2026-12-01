@@ -9,13 +9,14 @@ import { SECTION_IDS } from './landing';
 import { renderStaticPage } from './prerender';
 import { strings } from './strings';
 
+const PAGES = { hu: indexHtml, en: enHtml };
+
 describe('the head of each page', () => {
   // docs/landing-copy.md, "Page head: description": it follows the hero, not "by itself".
   const DESCRIPTION = {
     hu: 'Három hét egy kitalált klímaszerelő cégnél: a rendszer rákérdez az árajánlatokra és emlékezteti a késve fizetőket. Emlékeztető csak akkor megy ki a nevedben, ha engeded.',
     en: 'Three weeks at an invented air-conditioning installer: the system follows up quotes and reminds late payers. No reminder goes out in your name unless you let it.',
   };
-  const PAGES = { hu: indexHtml, en: enHtml };
 
   for (const lang of ['hu', 'en'] as const) {
     it(`${lang}: describes the page the same way for search and for link previews`, () => {
@@ -54,6 +55,18 @@ describe('the static HTML the build writes into each page', () => {
       expect(html).toMatch(/<button type="button" role="switch" aria-checked="false" class="theme-switch">/);
       expect(html).toMatch(/<a class="back-to-top" href="#top" hidden="">/);
       expect(html).toContain('class="lang-switch"');
+    });
+
+    it(`${lang}: links the languages at ./ and en, relative, and names no page by its file name`, () => {
+      const html = renderStaticPage(lang);
+      const languageLinks = [...html.matchAll(/<a href="([^"]*)" hrefLang="([a-z]+)"/g)].map((m) => [m[2], m[1]]);
+      expect(languageLinks).toEqual([
+        ['hu', './'],
+        ['en', 'en'],
+      ]);
+      for (const markup of [PAGES[lang], html]) {
+        expect(markup).not.toMatch(/(index|en)[.]html/);
+      }
     });
   }
 });

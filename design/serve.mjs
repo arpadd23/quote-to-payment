@@ -22,6 +22,21 @@ const TYPES = {
 };
 
 /**
+ * The file a request names, found as the production host (Cloudflare Pages) finds it: an
+ * existing file as itself, a folder as its index.html, and a path without an extension as its
+ * .html file when one exists, so the pages answer at the addresses they link (`en` for en.html).
+ * Throws for anything else, which the server answers with 404. The host's redirects from a
+ * `.html` address to the address without it are not imitated: the scripts open pages by file name.
+ */
+async function fileFor(requestedPath) {
+  const found = await stat(requestedPath).catch(() => undefined);
+  if (found?.isFile()) return requestedPath;
+  if (found?.isDirectory()) return join(requestedPath, 'index.html');
+  if (!found && extname(requestedPath) === '') return `${requestedPath}.html`;
+  throw new Error(`nothing to serve at ${requestedPath}`);
+}
+
+/**
  * Starts the server on a free port; resolves to { server, origin, base }. `subPath` is where
  * the built folder is mounted: a path that starts and ends with a slash, `/` for the root.
  * `compress` gzips text files for a browser that asks, as a production host would. `folder`
@@ -34,14 +49,13 @@ export async function serve({ subPath = SUB_PATH, compress = false, folder = dis
       response.writeHead(404).end('Not under the sub-path');
       return;
     }
-    let path = decodeURIComponent(url.pathname.slice(subPath.length)) || 'index.html';
-    const file = normalize(join(folder, path));
-    if (!file.startsWith(normalize(folder))) {
+    const requestedPath = normalize(join(folder, decodeURIComponent(url.pathname.slice(subPath.length))));
+    if (!requestedPath.startsWith(normalize(folder))) {
       response.writeHead(403).end();
       return;
     }
     try {
-      if ((await stat(file)).isDirectory()) path = join(path, 'index.html');
+      const file = await fileFor(requestedPath);
       const body = await readFile(file);
       const type = TYPES[extname(file)] ?? 'application/octet-stream';
       const gzip = compress && /text|svg/.test(type) && /gzip/.test(request.headers['accept-encoding'] ?? '');

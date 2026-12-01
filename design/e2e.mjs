@@ -429,7 +429,7 @@ async function navigation() {
   // forward are checked by what they open, not by pageProblems; they are counted all the same.
   await page.locator('.lang-switch a[hreflang="en"]').click();
   performed('click');
-  await page.waitForURL(/en[.]html$/);
+  await page.waitForURL(/[/]en$/);
   await page.waitForSelector('.header__day-number');
   await settle(page);
   check('language', (await page.evaluate(() => document.documentElement.lang)) === 'en', 'the switch did not open the English page');

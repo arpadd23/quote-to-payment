@@ -51,11 +51,11 @@ Mindegyikhez tartoznak tesztek, amelyek elbuknának, ha megtörténne, a teljes 
 
 | Mi | Érték | A mérés módja |
 |---|---|---|
-| Automatikus tesztek | 1643 teszt 58 fájlban, mind sikeres | `npm test`, PowerShellből, 2026-11-30 |
+| Automatikus tesztek | 1645 teszt 58 fájlban, mind sikeres | `npm test`, PowerShellből, 2026-12-01 |
 | Tiltott események saját tesztekkel | 7-ből 7 | a fenti táblázat |
 | Teljes lefutás | 14 ügyfél, 31 árajánlat, a 21. napig | `src/demo/driver.test.ts` a `src/demo/cast.ts` adataival |
 | Számellenőrzés generált szövegeken | 600 beszúrt tiltott elem, mind visszadobva; 400 újrakevert tiszta szöveg, mind átengedve | `src/core/wording-guard.test.ts`, „generated Wordings” |
-| Böngészős teszt | sikeres: 200 művelet az oldalon (106 kattintás, 53 dupla kattintás, 38 következő nap, 1 újratöltés, 1 visszalépés, 1 előrelépés) 71 menetben és szakaszcímkében; 15 vezérlő dupla kattintással is, mindegyik egyszer hatott; a statikus HTML-t a böngésző újrarajzolás nélkül veszi át | `npm run e2e`, 2026-11-30; a futás: `design/quality/e2e-run.txt` |
+| Böngészős teszt | sikeres: 200 művelet az oldalon (106 kattintás, 53 dupla kattintás, 38 következő nap, 1 újratöltés, 1 visszalépés, 1 előrelépés) 71 menetben és szakaszcímkében; 15 vezérlő dupla kattintással is, mindegyik egyszer hatott; a statikus HTML-t a böngésző újrarajzolás nélkül veszi át | `npm run e2e`, 2026-12-01; a futás: `design/quality/e2e-run.txt` |
 | Lighthouse 13.6, a magyar és az angol oldalon | mobilon: teljesítmény 96 (magyar) és 97 (angol), akadálymentesség 100, bevált gyakorlatok 100, SEO 100, legnagyobb tartalom megjelenése 1,2 mp, elrendezés-elmozdulás 0; asztali nézetben: teljesítmény 100 | `node design/quality.mjs` (az `npm run quality` Lighthouse-része, ugyanazon a buildön újrafuttatva), három futás mediánja helyi szerveren, tömörítés nélkül, 2026-11-30; a futás: `design/quality/lighthouse-run.txt`, mellette a jelentések |
 | Akadálymentességi ellenőrzések | 152-ből 152 sikeres, köztük az olvashatósági szabályok (a nyitóoldalon semmi 14 px alatt, az olvasószöveg legalább 17 px, az összevető táblázat 16 px); a téma színpárjai közül a legkisebb szövegkontraszt sötét módban 6,50, világos módban 5,09 | `node design/a11y.mjs`, `node design/contrast.mjs`, 2026-11-30; a futások: `design/quality/a11y-run.txt` és `contrast-run.txt`, a módszer és a korlátok: `design/quality/accessibility.md` |
 
